@@ -1,0 +1,154 @@
+# Launch policy. Internal tool defaults are in limits.py; this file may override them.
+# Precedence: built-ins < defaults < profiles (left to right) < environment < CLI.
+# Inspect: toolchain/run.sh python rlcrafter/limits.py --profile function_learning --show
+# Changes require a restart and fresh concurrency gates, never resize live gates.
+version: 1
+
+defaults:
+  training:
+    memory_mib: 409600          # 400 GiB, entire offline training container (Chang, 2026-10-20; 320 GiB from 2026-10-18)
+    pids: 8192                  # processes and threads: each binary may start 64 Python workers
+    cpus: 128                 # this host: 64 physical cores / 128 logical CPUs
+    tmpfs_mib: 1024
+  concurrency:
+    pool_workers: 4
+    function_slots: 16         # default bound on independently evaluated functions; profiles override it
+    python_workers: 4          # threads within each function (relation work, stages run ahead); nested work stays serial
+    replay_workers: 32         # threads reading the rule log when a process first replays it (DESIGN 20.213)
+    check_workers: 1           # stage programs the native engine checks at once before a publication (DESIGN 20.222)
+    flowlog_workers: 8
+    oracle_jobs: 8
+    cargo_builds: 1            # candidate builds compiling at once per oracle root, each its own target directory (DESIGN 20.57)
+    docker_jobs: 16
+  learning:
+    batch_functions: 8
+    # DESIGN 20.112 (Chang, 2026-11-01): the workspace keeps the job artifacts of the newest N
+    # completed checks; older ones go at job completion (records stay).
+    retained_checks: 20
+    # DESIGN 20.212 (Chang, 2026-11-17): saved optimizer inputs are kept this many hours; 0 keeps them.
+    retained_input_hours: 24
+    batch_seconds: 0           # 0 disables; not the campaign duration
+    batch_checks: 0
+    batch_tool_calls: 0
+    model_turns: 0
+    auto_correctness: false
+    staging_guard: false
+    stateless_runs: false       # DESIGN 20.43: each run a fresh conversation, begun at the run boundary
+    # DESIGN 20.126 (Chang, 2026-11-02): the Oxidizer mark that moves a function episode on: every Oxidizer-eval
+    # metric at Oxidizer's own value on the function or within this share of it, type F1 within these points.
+    oxidizer_mark_ratio: 0.10
+    oxidizer_mark_f1_points: 5.0
+  reader:
+    # One target body and entry per input. In function-context mode additional
+    # bytes and bodies are queried on demand without changing target coverage.
+    training_read: function
+  pipeline:
+    seconds: 600.0             # one function, after acquiring its slot
+    memory: "16G"
+    container_memory_fraction: 0.9  # DESIGN 20.37: the container's soft limit; the evaluation holding the most stops there (0 disables)
+    max_facts: 0               # all input/derived facts; time and memory govern execution
+    stages_ahead: false        # compute a stage ahead of its turn once its declared producers have landed (DESIGN 20.213)
+    max_derivations: 8
+    knowledge_resident_functions: 4  # resident complete function graphs
+    rule_snapshots: 16         # parsed revisions per repository; complete sources also kept on disk
+    completed_programs: 256    # retained completed evaluations; resident graphs stay bounded above
+    reading_cache_mib: 2048    # per process: read interface texts, built stages, stage sets, accepted engine checks; each store this many MiB of text (DESIGN 20.222)
+    stage_memo_mib: 0          # per process: runner answers of Python stages kept for the same code on the same input; 0 runs every stage again (DESIGN 20.222)
+
+profiles:
+  function_learning:
+    # function_slots bounds the function evaluations of the whole training container (its lock files
+    # are shared by every process in it). Five SDK learners share the native
+    # process and current cumulative batch, one capability topic each (DESIGN 20.196).
+    # The roster defines the tracks; pool_workers bounds their count. Each batch adds eight
+    # functions and checks every earlier function at all four levels (DESIGN 20.243).
+    # Individual label tasks share 64 function slots; evaluation requests have no
+    # separate admission cap (DESIGN 20.180–20.181). Oracle/build resource bounds remain:
+    # 32 labels are built, tested and graded at once, 16 of them compiling (Chang, 2026-11-17,
+    # DESIGN 20.213; 8 and 8 before, which judged a 16-label batch in two waves).
+    concurrency: {pool_workers: 5, function_slots: 64, oracle_jobs: 32,
+                  cargo_builds: 16, docker_jobs: 1, python_workers: 8, flowlog_workers: 2,
+                  check_workers: 16}
+    # The cumulative O3 scorecard and every label's original target-sensitive cases govern advancement.
+    learning: {workspace: true, evaluation_process: true, batch_functions: 8, auto_correctness: true,
+               batch_checks: 0, batch_tool_calls: 0, batch_seconds: 0, model_turns: 0, stateless_runs: false,
+               rotation_test_pass_rate: 0.50, rotation_instruction_coverage_rate: 0.90,
+               rotation_readability_factor: 2.00, rotation_source_loc_factor: 3.00,
+               rotation_readability_lines: 0.0, rotation_readability_complexity: 0.0,
+               rotation_readability_calls: 0.0}
+    # Codex selects the model context window and compaction policy.
+    llm: {socket_seconds: 0, drain_seconds: 0,
+          tool_calls_per_turn: 0, prose_only_turns: 0, message_chars: 15000}
+    optimization: {seconds: 600}
+    # DESIGN 20.213 (Chang, 2026-11-17): within one label, up to python_workers - 1 later stages whose
+    # producers have landed run beside the stage in hand; results land in pipeline order.
+    # DESIGN 20.222 (Chang, 2026-11-19): a Python stage with the same code and the same input as an earlier
+    # run of the process takes that run's answer; 16 GiB of answers are kept per process, in memory only.
+    pipeline: {stages_ahead: true, stage_memo_mib: 16384}
+    oracle: {search_seconds: 90}
+    feedback: {process_summaries: false, page_chars: 2000000, inline_chars: 2000000, read_chars: 2000000,
+               query_rows: 1000000, query_default_rows: 2000}
+    toolchain: {output_bytes: 16777216}
+  pool:
+    learning: {batch_checks: 50, rotate_turns: 200, cast_penalty: true}
+    llm: {compact_at_tokens: 400000, socket_seconds: 1800}
+    pipeline: {seconds: 300.0}
+    oracle: {search_seconds: 45, unit_seconds: 540}
+  solo:
+    concurrency: {pool_workers: 1}
+  managed:
+    learning: {batch_checks: 50, batch_tool_calls: 50, batch_seconds: 1800, monitor_seconds: 1800, auto_correctness: true}
+    llm: {context_tokens: 380000, compact_at_tokens: 300000, socket_seconds: 0, drain_seconds: 0}
+    concurrency: {pool_workers: 1, function_slots: 64, oracle_jobs: 32, docker_jobs: 32}
+    oracle: {search_seconds: 90}
+  debug:
+    learning: {batch_functions: 1}
+    concurrency: {pool_workers: 1, function_slots: 1, oracle_jobs: 1, docker_jobs: 1}
+    feedback: {process_summaries: false}
+  single_program:
+    # Present one program at O0–O3; each ELF has its own complete fact program.
+    learning: {batch_functions: 1}
+    concurrency: {pool_workers: 1, function_slots: 16, python_workers: 16, flowlog_workers: 8, oracle_jobs: 4, docker_jobs: 4}
+    feedback: {process_summaries: false}
+  stripped_preparation:
+    concurrency: {function_slots: 4}
+    oracle: {container_memory_gib: 32}
+  workspace:
+    # Complete policy for existing controllers with workspace tools/background checks.
+    # Team size and assignments come from the roster, not concurrency.pool_workers.
+    # The node slots bound independent function programs across every evaluation.
+    # Raise to 128 slots with two FlowLog workers per function (DESIGN 20.86).
+    # Python retains four workers per function; FlowLog caches stay disabled.
+    # One evaluation may use every slot; simultaneous evaluations share them.
+    # Whole-evaluation admission was removed in DESIGN 20.180; function tasks
+    # from every request share the same bounded queue.
+    # Eight Cargo build directories since 2026-10-23 (DESIGN 20.57; Chang: "the next fix is the
+    # builds, we should use parallel to speed things up"): with one, every candidate of every
+    # evaluation compiled one at a time, about three seconds each, two builds per candidate
+    # while the reachability controls were measured (an opening of 118 candidates: 13.6 min).
+    concurrency: {function_slots: 128, python_workers: 4, flowlog_workers: 2, oracle_jobs: 32, docker_jobs: 32,
+                  cargo_builds: 8}
+    # evaluation_process (DESIGN 20.107, Chang 2026-10-31): function programs and oracle readings
+    # run in one evaluator process beside the learner controllers' process.
+    learning: {workspace: true, evaluation_process: true, batch_functions: 1, auto_correctness: true,
+               batch_checks: 0, batch_tool_calls: 0, batch_seconds: 0, model_turns: 0,
+               # DESIGN 20.43 (Chang, 2026-10-21): every codex exec run starts a fresh conversation.
+               stateless_runs: true}
+    # message_chars (2026-10-31): the Codex SDK shows the model one native delivery
+    # -- a batch of results and notices -- up to its tool_output_token_limit
+    # (codex-sdk/sdk_runtime.py, about 80,000 characters) and cut the rest
+    # silently; on 2026-10-31 a 433,028-character page and the 52,505-character
+    # opening delivery were cut. Each message is delivered whole up to this size.
+    llm: {context_tokens: 380000, compact_at_tokens: 300000, socket_seconds: 0, drain_seconds: 0,
+          tool_calls_per_turn: 0, prose_only_turns: 0, message_chars: 15000}
+    oracle: {search_seconds: 90}
+    # No presentation ceiling (Chang, 2026-10-14: important information must
+    # not fall after a cut).  A result is delivered whole up to what the model
+    # can see of it: the conversation's own capacity (MessageDesk.limit: twice
+    # the compaction point in characters) and the front end's view of one
+    # message (llm.message_chars); above that the stored copy is paged
+    # losslessly with a continuation.  Query pages and shell captures follow
+    # the same rule.
+    feedback: {process_summaries: false, page_chars: 2000000, inline_chars: 2000000, read_chars: 2000000,
+               query_rows: 1000000, query_default_rows: 2000}
+    toolchain: {output_bytes: 16777216}

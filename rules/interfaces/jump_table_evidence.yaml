@@ -1,0 +1,63 @@
+control: fixpoint
+group: stack and control flow
+guideline: Recover bounded absolute jump tables using Datalog over stripped bytes.
+  asm_jump_table(Function,Instruction,IndexRegister,MaximumIndex) and asm_jump_case(Function,Instruction,Index,TargetInstruction)
+  require JMP qword [full64-index*8+absolute-base], an immediately preceding full64
+  CMP/JA guard as the only dispatch entrance, and every bounded slot to match all
+  eight little-endian bytes of a decoded in-function table target in one initialized
+  read-only data span. This bounds the native table scanner over-approximation without
+  source identities. Incomplete tables, writable data, segments, base registers,
+  relative entries and alternate guard entrances remain unsupported. Admit complete
+  bounded dispatch independently of the direction of its case edges. Export asm_jump_repeated(Function,Instruction)
+  whenever the raw CFG can return to the dispatch; consumers must capture the index
+  on every execution and preserve their ordinary cycle cuts. Every cut table arm
+  needs its own target-specific destination, including an explicit unknown when
+  its structured transfer is unresolved. Table bounds and complete immutable target
+  bytes prove control-flow edges, not loop semantics. These are control-flow witnesses,
+  not source types or case body semantics. Materialize finite requested byte addresses
+  as explicit binary/address keys before joining data_byte. This factors existing
+  equality checks only; byte values, bounds, full-entry validation and downstream
+  semantics are unchanged. Guard bypass checks use the shared raw asm_multi_predecessor
+  witness. jt_guard already proves its CMP-to-branch and branch-to-dispatch fallthrough
+  edges, so a second distinct predecessor is exactly the old bypass condition. Entry,
+  edge-kind, bounds, completeness and cycle checks are unchanged. Byte-index absolute
+  dispatch may expose independently verified immutable entries without proving the
+  whole index domain. Its final arm remains conditional and all other values explicitly
+  unresolved; no unchecked final default is invented. Jump-table byte evidence is
+  requested by jump_table_bytes from the frozen image, independently of optional
+  loader data_byte rows. Accept complete separated unsigned guards only on the validated
+  jtd_complete domain. Use the certified maximum for arm enumeration and retain
+  cycle detection over the whole decoded CFG.
+inputs:
+- asm_edge
+- asm_entry
+- asm_inst
+- asm_mem_reg
+- asm_multi_predecessor
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- capstone_entry
+- capstone_operand_memory
+- capstone_x86
+- data_byte
+- data_span
+- jt_immutable_byte
+- jtd_case
+- jtd_complete
+- jtd_table
+- jtr_case
+- jtr_transfer
+outputs:
+- asm_jump_case
+- asm_jump_partial
+- asm_jump_repeated
+- asm_jump_table
+- jtd_selected
+phase: compute
+role: analysis
+vocabulary:
+- jt_byte_offset
+- jt_byte_request
+- jt_slot_byte
+- jt_target_bytes

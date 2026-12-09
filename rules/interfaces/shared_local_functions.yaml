@@ -1,0 +1,139 @@
+control: fixpoint
+guideline: Share identical closed local function definitions with proven private-call
+  semantics. Resolve every name use, preserve call-site scope and remap all statement
+  origins when lifting a function into the target body.
+implementation:
+  inputs:
+    base_fc_value: relation
+    word_items: rust_emit_item
+    word_rust: rust_source
+    word_spans: rust_emit_span
+  language: python
+  outputs:
+    local_fn_items: rust_emit_item
+    local_fn_notes: optimization_note
+    local_fn_origins: rust_emit_origin
+    local_fn_rust: rust_source
+    local_fn_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "import bisect\nimport re\nfrom collections import defaultdict\n\n\ndef\
+    \ bounds(node):\n    return node['start'], node['end']\n\n\ndef scoped_definitions(raw,\
+    \ nodes, target, name):\n    \"\"\"Find identical closed function items and\
+    \ every use of their name.\"\"\"\n    by_id = {n['handle']: n for n in nodes}\n\
+    \    children = defaultdict(list)\n    for node in nodes:\n        children[node['parent']].append(node)\n\
+    \    body = [n for n in children[target['handle']] if n['category'] == 'Block']\n\
+    \    if len(body) != 1:\n        return None\n    body = body[0]\n    statements\
+    \ = [n for n in children[body['handle']] if n['category'] == 'Stmt']\n    if\
+    \ not statements:\n        return None\n    insertion = min(n['start'] for n\
+    \ in statements)\n    word = re.compile(rb'\\b' + re.escape(name) + rb'\\b')\n\
+    \    declaration = re.compile(rb'fn\\s+(' + re.escape(name) + rb')\\s*\\(')\n\
+    \    sites = []\n    names = set()\n    scopes = set()\n    local_blocks = set()\n\
+    \    for node in nodes:\n        lo, hi = bounds(node)\n        if node['category']\
+    \ != 'Item' or node['kind'] != 'Fn' or not body['start'] < lo < hi < body['end']:\n\
+    \            continue\n        match = declaration.match(raw[lo:hi])\n     \
+    \   if match is None:\n            continue\n        stmt = by_id.get(node['parent'])\n\
+    \        block = by_id.get(stmt['parent']) if stmt is not None else None\n \
+    \       if (not block or block['category'] != 'Block' or stmt['category'] !=\
+    \ 'Stmt'\n                or stmt['kind'] != 'Item' or bounds(stmt) != (lo,\
+    \ hi)\n                or block is body or block['handle'] in local_blocks):\n\
+    \            return None\n        local_blocks.add(block['handle'])\n      \
+    \  ancestor = block\n        while ancestor['handle'] != body['handle']:\n \
+    \           if ancestor['category'] == 'Item' or ancestor['parent'] not in by_id:\n\
+    \                return None\n            if ancestor['category'] == 'Block':\n\
+    \                scopes.add(ancestor['handle'])\n            ancestor = by_id[ancestor['parent']]\n\
+    \        sites.append((lo, hi))\n        names.add((lo + match.start(1), lo\
+    \ + match.end(1)))\n    if len(sites) < 2:\n        return None\n    sites.sort()\n\
+    \    first = raw[slice(*sites[0])]\n    if any(raw[lo:hi] != first for lo, hi\
+    \ in sites) or insertion >= sites[0][0]:\n        return None\n    # Hoisting\
+    \ must preserve the namespace in which every helper was defined.\n    # Local\
+    \ imports, item-position macros and competing item names can alter it.\n   \
+    \ for scope in scopes:\n        for stmt in children[scope]:\n            if\
+    \ stmt['category'] != 'Stmt':\n                continue\n            if stmt['kind']\
+    \ == 'Macro':\n                return None\n            for item in children[stmt['handle']]:\n\
+    \                if item['category'] != 'Item' or bounds(item) in sites:\n \
+    \                   continue\n                if item['kind'] in ('Use', 'Macro',\
+    \ 'Trait', 'TraitAlias'):\n                    return None\n               \
+    \ text = raw[slice(*bounds(item))]\n                for ident in re.findall(rb'\\\
+    b(?:fn|type|const|static|mod|struct|enum|union)\\s+([A-Za-z_]\\w*)', text):\n\
+    \                    if re.search(rb'\\b' + re.escape(ident) + rb'\\b', first):\n\
+    \                        return None\n    calls = set()\n    for node in nodes:\n\
+    \        lo, hi = bounds(node)\n        if (node['category'] != 'Expr' or node['kind']\
+    \ != 'Path' or hi - lo != len(name)\n                or raw[lo:hi] != name or\
+    \ lo < target['start'] or hi > target['end']):\n            continue\n     \
+    \   parent = by_id[node['parent']]\n        if parent['kind'] != 'Call' or parent['start']\
+    \ != lo:\n            return None\n        ancestor = parent\n        while\
+    \ ancestor['handle'] not in local_blocks:\n            if ancestor['category']\
+    \ == 'Item' or ancestor['parent'] not in by_id:\n                return None\n\
+    \            ancestor = by_id[ancestor['parent']]\n        calls.add((lo, hi))\n\
+    \    # Includes patterns, other field or item names and identifiers in macro\n\
+    \    # tokens. With any occurrence outside these resolved calls, leave it alone.\n\
+    \    seen = {m.span() for m in word.finditer(raw, target['start'], target['end'])}\n\
+    \    if not calls or seen != names | calls:\n        return None\n    return\
+    \ insertion, sites\n\n\ndef merge_definitions(raw, insertion, sites, rows, items,\
+    \ syntax):\n    definition = raw[slice(*sites[0])]\n    # Restoring the first\
+    \ statement's original indentation also works for\n    # compact blocks where\
+    \ no indentation was present.\n    prefix = raw[raw.rfind(b'\\n', 0, insertion)\
+    \ + 1:insertion]\n    indent = prefix if not prefix.strip() else b'    '\n \
+    \   addition = definition + b'\\n' + indent\n    parts = [raw[:insertion], addition]\n\
+    \    cursor = insertion\n    for lo, hi in sites:\n        if lo < cursor:\n\
+    \            return None\n        parts.append(raw[cursor:lo])\n        cursor\
+    \ = hi\n    parts.append(raw[cursor:])\n    updated = b''.join(parts).decode()\n\
+    \    ends = [hi for _, hi in sites]\n    removed = [0]\n    for lo, hi in sites:\n\
+    \        removed.append(removed[-1] + hi - lo)\n\n    def outside(point, start):\n\
+    \        k = bisect.bisect_right(ends, point)\n        if k < len(sites) and\
+    \ sites[k][0] < point < sites[k][1]:\n            raise ValueError('endpoint\
+    \ inside a duplicate')\n        return point - removed[k] + (len(addition) if\
+    \ point > insertion or start and point == insertion else 0)\n\n    merged =\
+    \ {}\n    origins = []\n    try:\n        for f, key, a, b in rows:\n      \
+    \      k = bisect.bisect_right(ends, a)\n            if k < len(sites) and sites[k][0]\
+    \ <= a < b <= sites[k][1]:\n                span = (insertion + a-sites[k][0],\
+    \ insertion + b-sites[k][0])\n            else:\n                span = (outside(a,\
+    \ True), outside(b, False))\n            owner = merged.setdefault(span, key)\n\
+    \            origins.append((f, owner, key))\n        placements = [(f, key,\
+    \ scope, outside(a, True), outside(b, False)) for f, key, scope, a, b in items]\n\
+    \    except ValueError:\n        return None\n    parsed = syntax({'operation':\
+    \ 'parse', 'source': updated})\n    if (parsed.get('parse_error') or set(merged)\
+    \ != {bounds(n) for n in parsed.get('statements', [])}\n            or {(a,b)\
+    \ for _,_,_,a,b in placements} != {bounds(n) for n in parsed.get('items', [])}):\n\
+    \        return None\n    f = rows[0][0]\n    return updated, [(f, key, a, b)\
+    \ for (a,b), key in merged.items()], placements, origins\n\n\ndef optimize(snapshot,\
+    \ rust_syntax):\n    out = {key: [] for key in ('local_fn_rust', 'local_fn_spans',\
+    \ 'local_fn_items', 'local_fn_origins', 'local_fn_notes')}\n    names = defaultdict(set)\n\
+    \    for f, _, kind, name in snapshot['base_fc_value']:\n        if kind ==\
+    \ 'closed_private_item' and isinstance(name,str) and re.fullmatch(r'[a-z][a-z0-9_]*',\
+    \ name):\n            names[f].add(name)\n    for f, symbol, source in snapshot['word_rust']:\n\
+    \        rows = [r for r in snapshot['word_spans'] if r[0] == f]\n        items\
+    \ = [r for r in snapshot['word_items'] if r[0] == f]\n        ancestry = {key:\
+    \ {key} for _, key, _, _ in rows}\n        for name in sorted(names[f]):\n \
+    \           if len(re.findall(r'\\bfn\\s+' + re.escape(name) + r'\\s*\\(', source))\
+    \ < 2:\n                continue\n            targets = [(a,b) for _,_,scope,a,b\
+    \ in items if scope == 'target']\n            if len(targets) != 1 or not rows:\n\
+    \                continue\n            ast = rust_syntax({'operation': 'ast',\
+    \ 'source': source})\n            nodes = ast.get('nodes', ())\n           \
+    \ target = [n for n in nodes if n['category'] == 'Item' and n['kind'] == 'Fn'\
+    \ and bounds(n) == targets[0]]\n            if ast.get('parse_error') or len(target)\
+    \ != 1:\n                continue\n            raw = source.encode()\n     \
+    \       plan = scoped_definitions(raw, nodes, target[0], name.encode())\n  \
+    \          if not plan:\n                continue\n            update = merge_definitions(raw,\
+    \ plan[0], plan[1], rows, items, rust_syntax)\n            if update:\n    \
+    \            source, rows, items, links = update\n                previous,\
+    \ ancestry = ancestry, defaultdict(set)\n                for _, new, old in\
+    \ links:\n                    ancestry[new].update(previous[old])\n        \
+    \        out['local_fn_notes'].append((f, 'local functions', 'Merged ' + str(len(plan[1]))\
+    \ + ' identical definitions of ' + name + '.'))\n        out['local_fn_rust'].append((f,\
+    \ symbol, source))\n        out['local_fn_spans'].extend(rows)\n        out['local_fn_items'].extend(items)\n\
+    \        out['local_fn_origins'].extend((f, key, old) for key, parents in ancestry.items()\
+    \ for old in sorted(parents, key=str))\n    return out\n"
+inputs:
+- base_fc_value
+- word_items
+- word_rust
+- word_spans
+outputs:
+- local_fn_items
+- local_fn_notes
+- local_fn_origins
+- local_fn_rust
+- local_fn_spans
+pass: reconstruction
+vocabulary: []

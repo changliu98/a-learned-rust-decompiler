@@ -1,0 +1,55 @@
+control: imperative
+group: representation
+guideline: Create a standard Rust AST with one explicit unresolved body hole covering
+  every immutable target instruction. This is accounting, not recovery.
+implementation:
+  inputs:
+    capstone_entry:
+    - name: binary
+      type: scalar
+    - name: function
+      type: int
+    capstone_instruction:
+    - name: binary
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: opcode_id
+      type: int
+    - name: mnemonic
+      type: str
+  language: python
+  outputs:
+    scaffold_ast:
+    - name: function
+      type: scalar
+    - name: source
+      type: str
+    - name: ledger
+      type: str
+  protocol: rlcrafter.relations.v3
+  source: "import json\ndef transform(snapshot, context):\n    out=[]\n    for binary,\
+    \ function in snapshot['capstone_entry']:\n        target=sorted({row[1] for\
+    \ row in snapshot['capstone_instruction'] if row[0]==binary},key=repr)\n   \
+    \     symbol='recovered_'+format(function,'x')\n        source='pub unsafe fn\
+    \ '+symbol+'() { unresolved_region!(\"body\"); }\\n'\n        parsed=context.rust_syntax(dict(operation='ast',source=source))\n\
+    \        if parsed.get('parse_error'):raise ValueError(parsed['parse_error'])\n\
+    \        hole=next(n for n in parsed['nodes'] if n['category']=='Stmt')\n  \
+    \      ledger=dict(schema='rlcrafter.rust-representation.v1',source_id=parsed['source_id'],symbol=symbol,\n\
+    \                    bindings=[dict(id='body',node=hole['handle'],instructions=target,status='hole',\n\
+    \                                   reason='Machine body pending recovery; decoded\
+    \ instruction and CFG evidence remain available.')])\n        out.append([function,source,json.dumps(ledger,sort_keys=True)])\n\
+    \    return {'scaffold_ast':out}\n"
+inputs:
+- capstone_entry
+- capstone_instruction
+outputs:
+- scaffold_ast
+phase: compute
+representation: scaffold_ast
+role: step
+vocabulary: []

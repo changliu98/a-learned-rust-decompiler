@@ -1,0 +1,267 @@
+control: imperative
+group: source type hypotheses
+guideline: Retain declared Atomic<T> places through visible record fields, shared
+  reborrows of reference fields and verified alloc::sync::Arc layouts. Every pointer
+  hop stays separate from its following byte displacement. The pinned ArcInner repr(C)
+  contract supplies two pointer-sized counters and aligned data, checked against
+  this build's Arc, NonNull, PhantomData, Global, T and ArcInner layouts. Reject
+  packed/overlapping fields and unknown generic layouts. No atomic operation, ordering,
+  body, callee or instruction origin is inferred.
+implementation:
+  inputs:
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    place_arc_data:
+    - name: node
+      type: scalar
+    - name: target
+      type: scalar
+    - name: pointer
+      type: scalar
+    - name: phantom
+      type: scalar
+    - name: inner
+      type: scalar
+    - name: offset
+      type: int
+    place_atomic_scalar:
+    - name: node
+      type: scalar
+    - name: nominal
+      type: str
+    - name: primitive
+      type: str
+    - name: size
+      type: int
+    place_checked_record:
+    - name: profile
+      type: str
+    - name: node
+      type: scalar
+    place_intrinsic_leaf:
+    - name: profile
+      type: str
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: size
+      type: int
+    place_thin_referent:
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    - name: referent
+      type: scalar
+  language: python
+  outputs:
+    dap_offset:
+    - name: function
+      type: scalar
+    - name: place
+      type: int
+    - name: index
+      type: int
+    - name: offset
+      type: int
+    dap_parameter:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: type
+      type: str
+    dap_place:
+    - name: function
+      type: scalar
+    - name: place
+      type: int
+    - name: path
+      type: str
+    - name: nominal
+      type: str
+    - name: primitive
+      type: str
+    - name: size
+      type: int
+    dap_signature:
+    - name: function
+      type: scalar
+    - name: spelling
+      type: str
+    - name: receiver
+      type: str
+    - name: result
+      type: str
+    - name: reference
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Typed atomic places through records, reference reborrows and validated\
+    \ Arc layouts.\n\nMetadata determines places, never atomic operations or instruction\
+    \ ancestry.\nThe Arc data displacement uses the pinned alloc::sync::ArcInner\
+    \ repr(C) contract\n(strong/weak Atomic<usize> followed by aligned data), checked\
+    \ against this\nbuild's declared Arc, NonNull, PhantomData, allocator, T and\
+    \ ArcInner layouts.\n\"\"\"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\
+    \nPATH = IDENT + r\"(?:::\" + IDENT + r\")*\"\nLIFE = r\"'(?:_|[A-Za-z][A-Za-z_0-9]*)\"\
+    \nLIFETIMES = r\"<\\s*\" + LIFE + r\"(?:\\s*,\\s*\" + LIFE + r\")*\\s*>\"\n\
+    KEYWORDS = set(\"abstract as async await become box break const continue crate\
+    \ do dyn else enum extern false final fn for gen if impl in let loop macro match\
+    \ mod move mut override priv pub ref return self Self static struct super trait\
+    \ true try type typeof union unsafe unsized use virtual where while yield\"\
+    .split())\n\n\ndef transform(snapshot, binary=None):\n    output = {name: []\
+    \ for name in ('dap_signature','dap_parameter','dap_place','dap_offset')}\n\
+    \    types = {r[0]: tuple(r[1:]) for r in snapshot.get(\"declared_type\", ())}\n\
+    \n    def grouped(relation):\n        result = {}\n        for key, *tail in\
+    \ snapshot.get(relation, ()):\n            result.setdefault(key, []).append(tuple(tail))\n\
+    \        return result\n\n    args = grouped(\"declared_type_arg\")\n    fields\
+    \ = grouped(\"declared_field\")\n    impls = grouped(\"declared_impl\")\n  \
+    \  params = grouped(\"declared_param\")\n    results = grouped(\"declared_result\"\
+    )\n\n    scalar = {n: name for profile,n,name,size in snapshot['place_intrinsic_leaf']\
+    \ if profile == 'atomic'}.get\n    checked = {n for profile,n in snapshot['place_checked_record']\
+    \ if profile == 'atomic'}\n    referents = {n: target for n,kind,target in snapshot['place_thin_referent']}\n\
+    \    atomics = {node: (nominal, primitive, size) for node,nominal,primitive,size\
+    \ in snapshot['place_atomic_scalar']}\n    arc_targets = {}\n    for node,target,pointer,phantom,inner,offset\
+    \ in snapshot['place_arc_data']:\n        target_name = types[target][1]\n \
+    \       inner_name = 'alloc::sync::ArcInner<' + target_name + '>'\n        if\
+    \ (types[node][1] == 'alloc::sync::Arc<' + target_name + ', alloc::alloc::Global>'\n\
+    \                and types[inner][1] == inner_name\n                and types[pointer][1]\
+    \ == 'core::ptr::non_null::NonNull<' + inner_name + '>'\n                and\
+    \ types[phantom][1] == 'core::marker::PhantomData<' + inner_name + '>'):\n \
+    \           arc_targets[node] = target, offset\n\n    def identifier(name):\n\
+    \        if re.fullmatch(IDENT, name) is None or name in (\"self\", \"Self\"\
+    , \"super\", \"crate\"):\n            return None\n        return (\"r#\" if\
+    \ name in KEYWORDS else \"\") + name\n\n    def record_fields(node):\n     \
+    \   return sorted(fields.get(node, ())) if node in checked else None\n\n   \
+    \ for function, parameter_rows in params.items():\n        ordered = sorted(parameter_rows)\n\
+    \        if (not ordered or [p[0] for p in ordered] != list(range(len(ordered)))\n\
+    \                or len(impls.get(function, ())) != 1 or len(results.get(function,\
+    \ ())) > 1):\n            continue\n        receiver = types.get(ordered[0][2])\n\
+    \        root = referents.get(ordered[0][2])\n        root_type = types.get(root)\n\
+    \        if (receiver is None or receiver[0] not in (\"&\", \"&mut\") or receiver[2:]\
+    \ != (8, 8)\n                or root_type is None or root_type[0] != \"struct\"\
+    \ or root in args\n                or re.fullmatch(PATH, root_type[1]) is None\
+    \ or record_fields(root) is None):\n            continue\n        kind, header\
+    \ = impls[function][0]\n        prefix = r\"impl(?:\\s*\" + LIFETIMES + r\"\
+    )?\\s+\"\n        if kind == \"trait\":\n            prefix += PATH + r\"\\\
+    s+for\\s+\"\n        elif kind != \"inherent\":\n            continue\n    \
+    \    match = re.fullmatch(prefix + r\"(\" + IDENT + r\")(\" + LIFETIMES + r\"\
+    )?\", header.strip())\n        if match is None or root_type[1].split(\"::\"\
+    )[-1] != match[1] or identifier(match[1]) != match[1]:\n            continue\n\
+    \        lifetime_count = len(re.findall(LIFE, match[2] or \"\"))\n        spelling\
+    \ = match[1] + (\"<\" + \", \".join([\"'_\"] * lifetime_count) + \">\" if lifetime_count\
+    \ else \"\")\n        tail_types = [scalar(p[2]) for p in ordered[1:]]\n   \
+    \     result_node = results[function][0][0] if results.get(function) else None\n\
+    \        return_type = scalar(result_node) if result_node is not None else \"\
+    ()\"\n        if types.get(result_node, ())[:3] == (\"primitive\", \"()\", 0):\n\
+    \            return_type = \"()\"\n        if any(t is None for t in tail_types)\
+    \ or return_type is None:\n            continue\n        root_module = root_type[1].rsplit(\"\
+    ::\", 1)[0]\n        pending = [(root, (), (), 0, frozenset())]\n        places,\
+    \ visits = [], 0\n        while pending and visits < 512:\n            node,\
+    \ path, hops, base, ancestors = pending.pop()\n            visits += 1\n   \
+    \         if node in ancestors or len(path) > 16 or len(hops) > 8:\n       \
+    \         continue\n            atom = atomics.get(node)\n            if atom\
+    \ is not None:\n                if path:\n                    places.append((path,\
+    \ hops + (base,), atom))\n                continue\n            arc = arc_targets.get(node)\n\
+    \            if arc is not None:\n                target, offset = arc\n   \
+    \             pending.append((target, path, hops + (base,), offset, ancestors\
+    \ | {node}))\n                continue\n            ty = types.get(node)\n \
+    \           rows = record_fields(node)\n            if ty is None or rows is\
+    \ None:\n                continue\n            same_module = ty[1].rsplit(\"\
+    ::\", 1)[0] == root_module\n            for index, name, child, offset, size,\
+    \ access in rows:\n                part = identifier(name)\n               \
+    \ if (part is None or re.fullmatch(r\"__[0-9]+\", name) or size == 0\n     \
+    \                   or not same_module and access != \"public\"):\n        \
+    \            continue\n                target = child\n                new_hops,\
+    \ new_base = hops, base + offset\n                child_type = types[child]\n\
+    \                # The final shared atomic receiver reborrows a reference field\n\
+    \                # in place; it never copies/moves an owned mutable reference.\n\
+    \                if child_type[0] in (\"&\", \"&mut\") and child_type[2:] ==\
+    \ (8, 8):\n                    target = referents.get(child)\n             \
+    \       new_hops, new_base = hops + (base + offset,), 0\n                elif\
+    \ child_type[0] != \"struct\":\n                    continue\n             \
+    \   pending.append((target, path + (part,), new_hops, new_base, ancestors |\
+    \ {node}))\n        if pending or not places:\n            continue\n      \
+    \  reference = ('&mut ' if receiver[0] == '&mut' else '&') + spelling\n    \
+    \    output['dap_signature'].append((function, spelling, receiver[0], return_type,\
+    \ reference))\n        output['dap_parameter'].extend((function,i,t) for i,t\
+    \ in enumerate(tail_types,1))\n        for key,(path,address,(nominal,primitive,size))\
+    \ in enumerate(sorted(places)):\n            output['dap_place'].append((function,key,'.'.join(path),nominal,primitive,size))\n\
+    \            output['dap_offset'].extend((function,key,i,offset) for i,offset\
+    \ in enumerate(address))\n    return output\n"
+inputs:
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+- place_arc_data
+- place_atomic_scalar
+- place_checked_record
+- place_intrinsic_leaf
+- place_thin_referent
+outputs:
+- dap_offset
+- dap_parameter
+- dap_place
+- dap_signature
+phase: compute
+role: analysis
+vocabulary: []

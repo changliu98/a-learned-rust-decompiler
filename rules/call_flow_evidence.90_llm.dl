@@ -1,0 +1,51 @@
+cflow_copy_opcode("mov").
+
+cflow_copy_opcode("movzx").
+
+cflow_copy_opcode("movsx").
+
+cflow_copy_opcode("movsxd").
+
+cflow_copy_opcode("lea").
+
+cflow_full_width(32).
+
+cflow_full_width(64).
+
+cflow_address_operand("base").
+
+cflow_address_operand("index").
+
+cflow_link_conflict(F,I) :- asm_call_symbol_conflict(F,I).
+
+cflow_link_conflict(F,I) :- asm_call_library_conflict(F,I).
+
+cflow_linked_site(F,I) :- asm_call_symbol(F,I,_).
+
+cflow_linked_site(F,I) :- asm_call_library(F,I,_).
+
+cflow_linked_site(F,I) :- cflow_link_conflict(F,I).
+
+cflow_unambiguous_library(F,I,L) :- asm_call_library(F,I,L), not cflow_link_conflict(F,I).
+
+cflow_other_edge(F,I) :- asm_edge(F,I,K,_), K != "fallthrough".
+
+cflow_split(F,I) :- asm_edge(F,I,"fallthrough",A), asm_edge(F,I,"fallthrough",B), A != B.
+
+cflow_next(F,I,J) :- asm_edge(F,I,"fallthrough",J), not cflow_other_edge(F,I), not cflow_split(F,I).
+
+cflow_copy(F,I,M) :- asm_inst(F,I,_,_,M), cflow_copy_opcode(M).
+
+cflow_destination(I,R) :- asm_op_reg(I,0,R,W,0), cflow_full_width(W), R != "", R != "rsp".
+
+cflow_source(I,R) :- asm_op_reg(I,1,R,_,_).
+
+cflow_source(I,R) :- asm_op_mem(I,1,_,_,_), asm_mem_reg(I,1,K,R,_,_), cflow_address_operand(K).
+
+cflow_scan(F,S,0,S,M) :- asm_inst(F,C,_,_,"call"), asm_edge(F,C,"fallthrough",S), cflow_copy(F,S,M).
+
+cflow_scan(F,S,N+1,J,M) :- cflow_scan(F,S,N,I,_), N < 11, cflow_destination(I,_), cflow_next(F,I,J), cflow_copy(F,J,M).
+
+cflow_prior_read(F,S,N,R) :- cflow_scan(F,S,N,_,_), cflow_scan(F,S,K,I,_), K <= N, cflow_source(I,R).
+
+cflow_kill(F,S,N,R) :- cflow_scan(F,S,N,I,_), cflow_destination(I,R), not cflow_prior_read(F,S,N,R).

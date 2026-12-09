@@ -1,0 +1,2155 @@
+control: fixpoint
+group: recovery candidates
+guideline: 'Recover unsigned scalar expression graphs and acyclic conditional returns
+  using Datalog reaching definitions. Follow real forward edges through supported
+  instructions and unique fallthroughs after explicit unresolved effects; missing
+  or ambiguous register values, partial-register width conflicts, unknown flags,
+  unsupported instructions and backedges remain explicit unknowns. All expressions
+  evaluate to u64, predicates 0/1. Operator width is the x86 width. Parameters use
+  SysV register index. Identified fixed-message core panic helpers are explicit
+  divergent expressions, using the pinned library semantics; they stop ordinary
+  successor propagation and remain distinct from unknown placeholders. Recover private
+  rsp-relative private stack slots using finite stack-base identities and canonical
+  entry-relative byte offsets; exact stores define values and overlapping stores
+  invalidate complete slots. Acyclic join values use conditional phi expressions
+  selected by short-circuit entry-reach predicates. Undefined predecessor values
+  remain explicit unknowns. Memory outside proved private stack bounds, stack-base
+  alias changes, loop edges and unknown flags remain unresolved. No source identities
+  or reference outputs are read. Unsigned 32/64-bit DIV recovers the full rdx:rax
+  dividend and independent quotient/remainder definitions. Explicit sequence nodes
+  retain division effects when results are unused; byte/word forms and non-private
+  memory operands remain unresolved. Division flags stay undefined. Recover 32/64-bit
+  register INC/DEC through width-wrapping add/subtract one and ZF result consumers.
+  Track CF/ZF/SF/OF producers separately, retaining unknown entry values on all
+  paths. A direct comparison requires every tested flag to share one unique producer;
+  mixed, missing or undefined flag semantics remain unresolved. Zero effective immediate
+  SHL/SHR counts preserve flags. Byte/word/high-byte and memory INC/DEC remain unsupported.
+  Each single-entry natural cyclic region is independently recovered as a structured
+  loop when its header dominates the region and cutting header returns leaves an
+  acyclic body. Datalog liveness identifies carried locations; raw reaching definitions
+  conservatively bound their widths, symbolic header reads are local leaves, and
+  backedges evaluate all next values before simultaneous commits. Entry initializers
+  remain lazy, with administrative Option cells scoped over the function for shared
+  exit phis. Unsupported nested/irreducible loops, loop-carried flags and stack-pointer
+  mutation keep the previous explicit unknown recovery. Recover 32/64-bit TZCNT
+  with distinct count-zero ZF and input-zero CF semantics; recover one-operand unsigned
+  MUL as separate low/high definitions with explicit preinstruction accumulator
+  reads. High-half zero tests recover MUL CF/OF branches, SETcc and CMOVcc; undefined
+  flags stay unknown. New explicit/implicit reads feed loop liveness. Direct CMP/SUB
+  predicates are restricted to relational comparisons. Partial-width and non-private
+  memory forms remain unresolved. Recover 32/64-bit register ADC/SBB from independent
+  preinstruction value and CF inputs. CF flows through the existing condition API;
+  value and outgoing carry are separate expression nodes, and ZF tests the truncated
+  result. ADD carry and definite logical CF reset are also recovered. Unrepresented
+  carry producers and ADC/SBB signed/overflow predicates remain explicit unknowns.
+  All supported instructions with Capstone flag tests seed loop-flag liveness; loop-carried
+  CF is rejected. Byte/word and external-memory forms remain unsupported. Recover
+  register-based LEA32/64 as wrapping base plus scaled index plus displacement,
+  with decoded address width distinct from destination width. These are arithmetic
+  expressions, never memory loads; unchanged flags and preinstruction register inputs
+  are preserved. Base/index reads participate in loop liveness. RIP-relative, segmented,
+  absolute-only, partial-destination and stack-pointer-destination forms stay unsupported;
+  missing or too-narrow address inputs stay explicit unknowns. Reuse existing binary/unary
+  graph and renderer. Recover selected shared primitive slice MOV/MOVZX/CMP/TEST
+  reads from borrow_indexed_read with exact original pointer and unique full-width
+  index. Capture each read at its original instruction into an Option<u64> cell,
+  preserving dead reads and ordering, with explicit unknown index failures. Read
+  cells are scoped around the function and updated once per dynamic read; semantic
+  index reads feed loop liveness. Bounds are checked by the emitted Rust, not inferred
+  from physical address evidence. Mutable slices, arbitrary pointers and other memory
+  instruction forms remain unresolved. Recover 32/64-bit register NEG as wrapping
+  zero-minus-input and NOT as width-truncated complement. NEG relational flag consumers
+  compare zero with the original operand; OF is equality with the sign-bit expression.
+  Independent flag provenance rejects mixed producers. NOT preserves flags. Operand
+  reads participate in loop liveness. Byte/word, memory and stack-pointer destinations
+  remain unsupported. Existing binary graphs and Rust templates render these operations.
+  Decode 64-bit register PUSH/POP as private stack stores/loads, preserving exact
+  values and invalidating overlapping slots. Normalize unique acyclic constant ADD/SUB
+  rsp and PUSH/POP adjustments to entry-relative coordinates. Reject offsets above
+  the entry, return-address and caller-argument accesses, ambiguous bases, and cyclic
+  stack writes. Returns require a proved restored entry stack pointer. Memory, partial-width
+  and rsp-source/destination push/pop and frame-pointer addressing remain unresolved.
+  Synthetic operand 1 identifies implicit PUSH stores and POP loads; the public
+  stack-access schema is unchanged. This does not emulate stack allocation faults.
+  Near CALL has zero net caller-rsp change at its normal SysV continuation; its
+  temporary return-address push is not a persistent stack-coordinate definition.
+  This preserves address coordinates across returning calls, including loops and
+  joins. It does not prove stack-value preservation or call purity: unresolved calls
+  still stop supported execution, and divergent transfers have no ordinary successor.
+  Other unknown stack writes, far calls and genuine cyclic stack changes stay unresolved.
+  Export rec_stack_access(Function,Instruction,Operand,Slot,Frame,Displacement,Bits)
+  as private-stack access evidence; consumers still validate decoded operand forms
+  and effects. The same ordered read cells now accept shared-string byte witnesses
+  from borrow_indexed_read. They preserve the existing full-width unique-index requirement,
+  unknowns, loop liveness and dynamic evaluation position; source-type-aware rendering
+  selects byte indexing. Recover sign-only JS/JNS, low-byte SETS/SETNS and full
+  or zero-extending register CMOVS/CMOVNS. TEST and recovered AND/OR/XOR supply
+  sign and signed relational predicates by comparing their width-truncated logical
+  result with zero, with decoded SF modification and OF reset. The existing independent
+  flag-provenance API requires a single producer for all flags the consumer tests.
+  Unknown, mixed, undefined or loop-carried flags remain unresolved. Other sign
+  producers, partial-word CMOV and memory conditional moves are not newly admitted.
+  No renderer, signature or memory-evidence change. Shared fixed-offset reads from
+  borrow_fixed_read use literal element indexes in the existing checked slice/string
+  read cells and instruction-ordered sequence nodes. MOV, MOVZX, CMP and TEST are
+  admitted under the existing operand restrictions; dead reads and loop reads remain
+  effects. No pointer arithmetic is treated as an exact original base, and no signature
+  or renderer change is introduced. Ordinary CFG queries for scalar definitions,
+  flags, stack coordinates and loop structure exclude continuations of pinned asm_transfer_diverges
+  witnesses. Divergent calls without a recovered semantic expression remain explicit
+  unknowns at the call; no normal return or panic message is fabricated. Shared
+  memory loads into rsp are not admitted. Recover complete register values after
+  supported low-byte/word writes only when an independent finite may analysis proves
+  all preserved upper bits zero on every incoming ordinary CFG path, including backedges.
+  Full-width XOR zero idioms, small MOV constants, narrow MOVZX and full register
+  copies supply the proof. Entry state, unsupported writes and SysV call clobbers
+  retain an explicit potentially nonzero alternative. The proof changes symbolic
+  and raw reaching-definition widths together; the narrow value expression and flags
+  are unchanged. High-byte forms and unknown or conflicting upper bits remain unresolved
+  for wider consumers. No source identity, signature or renderer change. Upper-bit
+  may states are demand-restricted to the backward dependency closure of supported
+  low byte/word queries. Every predecessor, old destination existence dependency
+  and full-copy source is retained on the original uncut CFG. Both zero and potentially
+  nonzero alternatives survive; sr_partial_full answers and all exported recovery
+  rows retain their original semantics. This only removes private states no proof
+  consumer can read; it adds no source or instruction semantics. Consume latest-capture
+  borrow_offset_definition/read witnesses by capturing the full-width preinstruction
+  byte offset in an ordered scalar cell at the definition. Reuse read_binding/read_value/read_scope;
+  later current aliases share that capture until its site executes again. At the
+  load, add its current full-width index and signed displacement modulo 2^64, and
+  use existing checked byte indexing into the original shared slice/string. Unknown
+  scalar inputs stay explicit unknowns; index reads participate in loop liveness.
+  Byte-only memory forms retain MOV/MOVZX/CMP/TEST restrictions. Stale pointer aliases,
+  chained adjustments, ambiguous origins and other memory widths remain unresolved;
+  no new source-type or renderer algorithm. Stack-coordinate cycle guards use the
+  exact ordinary CFG fact relation, independent of supported execution. Reachability
+  segments stop at the next stack write, and positive transitive reachability over
+  those write endpoints detects every original cyclic stack write. This factors
+  private graph work only: a path from a write back to itself partitions into segments
+  at intermediate writes, and concatenating the segments recovers that path. Self-loops,
+  cycles containing several writes, disconnected components and paths through unsupported
+  instructions preserve the previous sr_sp_cycle set. Stack offset, read recovery,
+  signatures and rendering consumers are unchanged. Multiple disjoint natural regions
+  compose through the existing tail-expression control graph. Every header has distinct
+  carried cells and lazy entry bindings; every backedge updates only its header
+  cells before continuing the lexically enclosing loop. Original structural cuts
+  are replaced only inside an admitted region. Unsupported disjoint cycles retain
+  their cuts and explicit unknown destinations even when another region is selected.
+  Region membership is the header SCC in the supported ordinary graph; dominance
+  and an acyclic interior preclude overlapping selected regions. Downstream regions
+  occur only on exits and cannot re-enter an earlier region. Recover 32/64-bit register
+  BT with same-width register or immediate bit index. Select the input bit modulo
+  the operand width through existing shift/mask expressions and expose it only as
+  CF. Preserve independent flag provenance, unchanged ZF, register values and instruction
+  origins. Both inputs participate in loop liveness; undefined or mixed flags remain
+  unresolved. Memory bit strings and 16-bit forms remain unsupported. No source
+  identity or membership constant is embedded. Consume packed fixed byte-range witnesses
+  using the existing ordered read bindings and checked-read scope. Keep actual machine
+  width and tag packed_bytes=true; index is a byte offset. Existing MOV/MOVZX/CMP/TEST
+  forms and full32/64 register binary operations with a read-only packed source
+  are admitted. Dead reads remain effects and loop reads execute at every visit.
+  No pointer dereference, source identity or effect reordering. Stack coordinate
+  construction now belongs to stack_evidence before borrow analysis. Scalar recovery
+  consumes asm_stack_access, asm_stack_pointer and decoded push/pop forms; value/effect
+  recovery, return restoration, slot identities and public rec_stack_access retain
+  their previous semantics. Offset captures execute at every dynamic ADD or admitted
+  LEA definition, including supported loops. The borrow stage invalidates old aliases
+  before a repeated site overwrites its cell, so only references proved current
+  can read it. Existing ADD and LEA scalar-input liveness supplies loop-carried
+  offsets; unknown scalar values and unsupported loop structures remain unresolved.
+  Address-ordered cycle cuts seed SCC discovery but do not alone determine headers.
+  Also consider targets of edges from outside each seeded SCC and the function entry
+  when inside it. Reuse exact SCC membership for these candidates; the existing
+  dominance, acyclic-interior, stack-write and loop-carried-flag guards remain mandatory.
+  This recovers rotated simple loops without admitting nested or irreducible cyclic
+  regions. Header choice is graph evidence, independent of instruction addresses
+  after SCC discovery; existing carried values, ordered effects and simultaneous
+  updates are unchanged. For an existing loop-header candidate, use the region that
+  returns to it through dominated nodes rather than the entire strongly connected
+  component. This permits a simple innermost loop while an enclosing cycle remains
+  unresolved. Keep the acyclic-interior, stack-write and carried-flag gates; they
+  still forbid simultaneously selected nested regions. Reject a candidate with any
+  original structural cut to its header from outside its region, because the existing
+  continue renderer assumes internal latches. Candidate discovery, value recovery,
+  effects, origins and rendering are unchanged; this is not general nested-loop
+  recovery. Proper subregions are admitted only when every original internal structural
+  cut already targets their header, so replacing the cuts cannot reopen an enclosing
+  cycle; full-SCC regions retain their existing header-relocation behavior. The
+  outside-cut guard considers sources reachable without the header, preserving unreachable
+  predecessors as unexecuted evidence. Unresolved loop-edge nodes retain the source
+  transfer instruction as rec_origin, so an overlapping recovered predicate cannot
+  count the unresolved transfer as covered. Recover borrow_bool_write as an explicit
+  bool_store child of an instruction-ordered sequence. Its source is the original
+  scalar operand and its continuation follows ordinary flow; retain instruction
+  origins on the store and sequence. The effect is never discarded when its result
+  is unused; loops treat the stored data as a read. Unsupported continuations remain
+  unknown. No raw memory accesses are emitted.
+
+  Recover proven bounded absolute table dispatch as index equalities and guarded
+  destination selects. Join table keys by destination and retain each case guard
+  on phi edges; reject tables lacking complete immutable bytes, a unique dominating
+  CMP/JA bound, or a supported dispatch operand form. Missing or ambiguous physical
+  return values carry return_value_placeholder=true on their existing unknown nodes.
+  This identifies only the RET value obligation; it neither changes source signature
+  prediction nor clears unresolved executed effects. Downstream rendering may discharge
+  this obligation when the selected signature returns unit. EQ/NE consumers located
+  exactly at a non-entry acyclic execution join may merge distinct ZF producers
+  using the existing ordered predecessor guards. Every predecessor must have a single
+  recognized sr_zf_result and a unique available guard; entry/unknown, ambiguous,
+  unsupported or missing producers reject the merge. Per-edge comparisons retain
+  their own widths and origins. The guarded select carries source-flag provenance
+  without assuming a common result register or source width. Other predicates and
+  consumers after the join retain their prior conservative behavior; no flag carried
+  around a loop is inferred. Copy-only ordinary leaf functions may recover two result
+  components when both rax and rdx have local distinct 32/64-bit register MOV definitions
+  reaching RET. The whole reachable grammar admits only non-self register MOV between
+  caller-save integer registers, NOP/ENDBR64 and RET, with fallthrough edges and
+  no unmodeled terminal. All other effects, memory, calls, arithmetic, partial writes
+  and branches reject this prior. Return_pair nodes keep both existing scalar child
+  graphs and their instruction origins. This is an ABI-component prior, not a nominal
+  source type, ownership proof or guarantee of the original signature. Recover legacy
+  XMM MOVDQU borrowed fixed-byte loads, initialized readonly constants, MOVD/MOVQ
+  from GPRs, register copies, PCMPEQB, PAND and PMOVMSKB through a separate u128
+  graph. Local vectors propagate only over increasing-address unique-predecessor
+  raw fallthroughs, reset at entry/joins/backedges and die at decoded alias writes
+  or CALL. Aligned constant loads require alignment and all sixteen immutable bytes.
+  Borrowed loads execute at their instruction into Option<u128> cells, including
+  dead/loop reads. Scalar inputs feed loop liveness. No vector parameters, carried
+  vectors, memory writes, arbitrary pointers, unsupported operations or source identities
+  are invented. Existing scalar graphs remain u64; the vector graph is separately
+  typed. Extend copy-only pair priors to low8/16 register MOV, register MOVZX and
+  exact private red-zone MOV/MOVZX loads plus register MOV stores. Require original
+  fixed RSP, ordinary 64-bit unindexed unsegmented memory addressing and no source/destination
+  RSP alias. The existing leaf grammar still excludes stack mutation, calls, address
+  escape, nonprivate memory, arithmetic, branches and nonplain RET. Both output
+  words need distinct local definitions; output width selects only its written low
+  component, never preserved upper bits. Existing scalar unknown and stack-overlap
+  semantics remain visible; this is a return-type prior, not unique source or nominal
+  identification. Selected structural fixed-array reads reuse borrow_fixed_read
+  and ordered checked-load state. Admit full32/full64 two-operand scalar arithmetic
+  with such memory RHS via existing arithmetic and flag semantics; no raw dereference
+  or reordered load. Bounded repeated absolute jump tables with strictly forward
+  arms capture their full-width index at each dispatch into an administrative Option<u64>
+  cell. Both arm selection and downstream phi guards read the captured value. Existing
+  read scopes, binding/value templates and scalar outline capture protocol are reused;
+  no load is hoisted, no operation is memoized, and unsupported/nested loop cuts
+  remain explicit. Acyclic tables retain their previous expression form. Materialize
+  finite requested byte addresses as explicit binary/address keys before joining
+  data_byte. This factors existing equality checks only; byte values, bounds, full-entry
+  validation and downstream semantics are unchanged. Consume borrow_offset_packed_read
+  through the existing latest-offset captures, current-index liveness and instruction-ordered
+  checked read cells. Preserve the actual16/32/64 width and packed_bytes marker;
+  the existing renderer checks the whole little-endian byte range. MOV, MOVZX, CMP,
+  TEST and full32/64 register binary operations with a read-only source retain their
+  existing shape restrictions. Dead reads remain effects; stale aliases and unknown
+  scalar inputs remain unresolved. No pointer dereference, source identity, new
+  type prediction or effect reordering is introduced. Recover only the defined RAX
+  presence tag of pinned core::slice::memchr::memchr_aligned calls with explicit
+  shared-byte call-address witnesses. Capture source offsets at their definition
+  and evaluate needle/count/search once at CALL, preserving dead search effects.
+  Continuations invalidate other SysV caller-save GPRs, all status flags and private
+  slots below a proved current RSP; XMM call clobbers remain enforced. Optional
+  RDX payload is an explicit unknown, never eager expect or fabricated bits. Runtime
+  range/precondition checks use an existing shared byte slice or string. This is
+  partial returning-call recovery, not complete Option payload recovery. Refine
+  the RDX payload of an identified shared byte search only at the unique Some successor
+  of an immediate CALL/TEST/JE-or-JNE chain. Require unique original CFG predecessors
+  for the test, branch and Some entry, reject entry bypasses, coincident branch
+  targets and selected loop headers. Both raw and symbolic before-states replace
+  only that guarded RDX definition; the call-level clobber and every unguarded or
+  None-path use remain explicit unknowns. Capture the relative optional index once
+  at the call, resetting its cell to None after a failed search. No fabricated None
+  payload, source identity or unconditional validity assumption. Identified memrchr_aligned
+  searches the last matching byte and accepts arbitrary lengths, unlike forward
+  memchr_aligned. Preserve the search_direction property through the plan. Extend
+  guarded Option refinement to immediate low-RAX CMP against 0 or 1 with the correct
+  JE/JNE polarity and the same unique-predecessor proof; all other comparisons and
+  ambiguous direction evidence remain unresolved. Private copy-only pair-result
+  tracking stores instruction-entry last-definition rows directly. Compose each
+  admitted register copy, private-stack load and unchanged-register preservation
+  with every original asm_edge; the former sr_pair_last_out had exactly this edge-propagation
+  consumer and is not materialized. Whole-function grammar admission, raw reachability,
+  all predecessor alternatives and cycles, register/width restrictions, stack-access
+  witnesses, write kills, distinct output definitions and every pair-result graph/output
+  remain unchanged. This removes a private intermediate table only, adding no source
+  type, control-flow, memory or call inference. Remove unused private memory-index
+  and memory-segment projections; no rule, declared cross-stage input or imperative
+  implementation consumes them. Existing address-form checks, memory witnesses,
+  unknowns, graph origins and rendered Rust retain their original clauses. Remove
+  the obsolete private pair after-state vocabulary declaration as well; no pair
+  propagation changes. Raw reaching definitions now store only instruction-entry
+  states. Compose each former sr_raw_after transfer directly with both ordinary
+  sr_pred successors and selected-loop sr_backward successors, retaining the separate
+  edge domains and every sr_search_refined destination veto. Entry and guarded-search
+  seeds, active-path preservation, definition kills, 32-bit zero-extension, proved
+  partial-write widening, all competing definitions, cyclic fixed points and width/conflict
+  consumers are unchanged. The eliminated private after-state relation had no other
+  consumer; future exit-state consumers must declare the needed transfer explicitly.
+  This is an algebraic reduction in intermediate materialization, not new recovery,
+  type, control-flow or source evidence. The private unique-reaching-value table
+  is not materialized. Every former sr_unique consumer now reads sr_before at its
+  original coordinates and applies the identical sr_ambiguous exclusion there. Register
+  and stack reads, returns, division/multiplication/LEA operands, slice indexes,
+  captured/current offsets, jump-table indexes and search arguments retain all activity,
+  width, role and candidate guards. The ambiguity test remains over definition identities,
+  not widths; same-definition alternatives retain every prior admitted width. No
+  reaching-state propagation, join, loop, refinement, unknown, public output or
+  instruction-origin rule changes. This is exact predicate composition at existing
+  read sites, not new recovery, type or semantic evidence. Extend the straight-line
+  two-component result prior to an explicitly copied secondary RDX word and a primary
+  RAX value selected by register-only 32/64-bit CMOV. Register/register or register/immediate
+  CMP/TEST predicates and MOV immediate initialization are admitted only within
+  the existing closed call-free, branch-free leaf grammar. Each CMOV must have an
+  existing recovered CMP/TEST condition from a checked producer. Immediate writes
+  alone and conditional secondary writes do not seed a new pair witness. Both child
+  expression graphs and their instruction origins reach the existing return_pair
+  renderer. This preserves a copied payload previously omitted by scalar-only emission;
+  tuple, nominal aggregate and scalar source interpretations remain ambiguous. No
+  original name, signature, test answer or literal set is used. Loop stack-mutation
+  admission uses the same normal-continuation near-CALL coordinate rule as stack_evidence:
+  the temporary return-address push is not a persistent caller-RSP change. Every
+  other decoded RSP write still rejects the region. This only connects previously
+  supported returning-call semantics to loop composition; it adds no call purity,
+  stack-content preservation or callee semantics. Recover the exact pinned core::panicking::panic_bounds_check
+  call or external tail transfer as a divergent bounds_panic with index and length
+  from unique full64 pretransfer RDI/RSI values. Preserve unknown or partial arguments
+  explicitly, register read liveness, instruction ordering and argument origins.
+  The fixed payload follows pinned core/src/panicking.rs; no hidden caller location,
+  abort configuration or unwind cleanup is reconstructed. Never apply fixed-message
+  preparation folding to dynamic panic arguments. Other calls remain unresolved.
+  Private upper-bit postinstruction state and successor-demand projections are composed
+  directly into preinstruction state and backward demand. The successor edge and
+  its demand entail the removed after-demand premise. All five transfers retain
+  their original incoming-state existence, zero/keep/copy/clobber predicates, every
+  predecessor, explicit may-nonzero alternatives and the uncut CFG, including disconnected
+  code and cycles. Preinstruction states and partial-width widening proofs are unchanged;
+  this adds no recovery or source-type evidence. Recover exact pinned core::panicking::panic
+  and the static-str tag of core::panicking::panic_fmt as divergent literal-panic
+  nodes. Pretransfer RDI and RSI must have unique full-width values through nonnegative
+  constants and truncating copies only; panic_fmt uses Arguments::from_str encoding
+  (length<<1)|1 from core1.99. Even formatting encodings, dynamic values, nounwind
+  calls, relocated or non-readonly data remain explicit unknowns. Preserve constant-preparation
+  instruction ancestry and semantic argument liveness. Export only requested rec_literal_range/byte
+  rows; a separate text-only pass validates complete UTF-8 and spells a Rust literal.
+  Empty messages require a nonzero pointer and no byte read. No source identities,
+  caller-location reconstruction, panic-hook/backtrace or abort-mode equivalence
+  is claimed. Private sr_loop_inner is a cycle-witness closure, consumed only by
+  sr_loop_bad_inner. Seed only at non-increasing instruction-id edges inside the
+  same member-induced graph with transfers into the header removed. Every finite
+  directed cycle contains such an edge, including a self-loop; propagation retains
+  every edge and member guard. Thus cycle rejection and every downstream result
+  are unchanged while forward acyclic bodies avoid all-pairs reachability. This
+  is a private evaluation-cost reduction, not added recovery or source evidence.
+  A new consumer needing arbitrary inner reachability must derive its own full closure.
+  Nonempty literal recovery declines binaries containing SHT_RELR (ELF kind19),
+  because image.relocations exposes only REL/RELA and cannot establish immutability
+  against packed relocations. Empty literals need no data bytes. Consume borrow_cursor_read
+  by using full64 scalar reaching definitions for its current base/index and original
+  immutable pointer parameter. Form wrapping base-minus-original, index and displacement
+  at the read, with explicit unknown components on missing/ambiguous/narrow values.
+  Mark base and index live across loops before active recovery. Reuse instruction-ordered
+  checked slice-read cells, preserving dynamic position and statement origins. This
+  is no raw dereference and never treats the grouping origin as an exact address.
+  Extend the existing acyclic guarded EQ/NE flag join to CMP and TEST producers.
+  Their width-limited subtraction or bitwise-and result is reconstructed from the
+  original producer operands, retaining instruction-ordered memory captures. All
+  predecessor completeness, unique producer, width and guard checks remain mandatory;
+  entry, unsupported and ambiguous flags remain unknown. Ordinary unique-source
+  condition recovery is unchanged; this adds no source types, memory effects, arbitrary
+  flag phi or loop header inference. Consume proved borrow_array_update as an ordered
+  array_update effect followed by its normal continuation. Keep the source register
+  scalar from its preceding checked load and all load/update instruction origins;
+  the renderer performs width-wrapping checked byte mutation. This new effect is
+  neither invariant nor outline-safe and contributes no invented return type. Recover
+  CF-only unsigned-below and unsigned-above-or-equal consumers exactly at non-entry
+  acyclic execution joins. Each predecessor must have one recognized carry producer
+  and one path guard; reuse the existing guarded select chain with Boolean carry
+  values. CMP/SUB compare producer-time operands at their original width; existing
+  ADD, ADC/SBB, BT and definite logical CF reset expressions supply their existing
+  carry semantics. Keep source operand snapshots, instruction-ordered reads and
+  instruction origins. Missing, conflicting, unsupported, undefined or loop-carried
+  flag evidence, delayed consumers and compound CF/ZF predicates remain unresolved.
+  No signature, memory-evidence or renderer change. Admit one outer loop level over
+  flat natural inner regions when parent admission, child entry/flag/stack guards,
+  full containment, discharged original cuts and acyclicity after header-return
+  cuts justify joint selection; independent flat-loop admission retains its original
+  cut guards. This is not arbitrary nested-loop or irreducible-loop recovery. Carry
+  separate header cells and explicitly target each continue by header identity.
+  No source identities or reference outputs are read. Label metadata is emitted
+  only in functions with an admitted additional outer level; flat-only functions
+  preserve their existing Rust text. Consume closed vector update witnesses through
+  the existing instruction-position u128 captures and XMM reaching-definition graph.
+  vector_lane_binary preserves operand order, 32/64-bit lane width and operation;
+  vector_array_store writes the captured complete vector at its original store instruction.
+  Scalar values held across vector instructions retain their earlier captured reads.
+  Missing vector definitions remain explicit unknowns. No raw pointers, source identity,
+  loop or type-boundary inference is added.
+
+  Admit a flat natural child jointly with one selected outer region when the child
+  meets the existing entry, acyclic-interior, stack and carried-flag guards, is
+  fully contained, and every reachable outside structural cut to its header is also
+  inside that outer region. The parent retains all its previous admission guards.
+  Cutting parent and child header returns must leave an acyclic residual graph.
+  Only selection of that parent selects a child whose original-cut guards fail;
+  independent flat-loop admission is unchanged. The selected parent removes the
+  internal original cuts, so backward entries become ordinary loop entry bindings
+  rather than continuations. Reuse current carried locations, simultaneous updates,
+  explicit loop labels, ordered effects and statement provenance. No arbitrary nesting,
+  irreducibility or source identity is inferred. Consume certified scalar MOV stores
+  as ordered array_store effects, evaluating the source once before the successor
+  with exact instruction origins. Borrowed packed32/64 memory operands may feed
+  the existing ADC/SBB dataflow without changing flag proofs. Approved vector loads
+  and memory-source vector math use separate ordered safe byte captures; the right-hand
+  capture and destination arithmetic definition remain distinct. Preserve all incoming
+  instruction origins. Safe source operations do not infer an original alignment
+  attribute or grant arbitrary pointer semantics. Extend byte-search Some-edge refinement
+  through a unique original-CFG path of register MOV/MOVABS/LEA restores and NOP/ENDBR64
+  padding before the existing tag test. Every corridor entry, including the test,
+  rejects alternate original predecessors and function-entry bypasses; any RAX,
+  RDX or RSP alias write rejects a restore. The immediate test-to-branch and unique
+  Some-successor checks, loop-header exclusion, checked search, ordered Option capture,
+  None reset and missing-value unknowns remain unchanged. Restore instructions keep
+  their original recovery and evaluation positions; this does not make their effects
+  pure, recover an unsupported load, copy the payload to aliases or infer a value
+  on None. Private XMM definition and preservation transfers compose directly into
+  successor instruction-entry states. The removed sv_after relation had no consumer
+  except sv_next propagation. Preserve every sv_before row, source/form dependency
+  and ordered dynamic load, including dead loads; the raw-CFG unique-predecessor,
+  increasing-address and non-entry cuts, XMM alias writes and CALL clobbers are
+  unchanged. No demand filter, new instruction semantics, source type or origin
+  inference is added. This removes intermediate state only; downstream recovery
+  and Rust remain identical. Compose independent flag definition and preservation
+  transfers directly into the complete sr_flag_before relation on the original active,
+  supported, non-return forward edges. Materialize private sr_flag_after only for
+  predecessor coordinates consumed by the existing ZF/CF join recovery. Every full
+  before-state alternative, entry unknown, clobber, conflict and join rejection
+  remains. New direct after-state consumers must extend sr_flag_after_need. This
+  removes unconsumed private state only; no flag, source type, control-flow, recovery
+  or rendering semantics change. Search payloads entering an acyclic join are refined
+  per incoming Some edge, using the same unique call-to-tag and tag-to-branch proof.
+  Every bypass retains its original reaching value, including unknowns, and lazy
+  predecessor guards select the payload read. Entry and selected-loop destinations
+  remain excluded; the Option cell is captured/reset at the search call for both
+  unique and joined destinations. Restrict private raw reaching-definition states
+  to the independent backward demand from all join locations and loop cells. Location
+  seeds cover incoming definitions, instruction definitions and search-result RDX.
+  Demand follows both original preservation transfers, including selected loop backedges,
+  with their active, definition-kill and search-refinement guards unchanged. Every
+  demanded coordinate retains all definitions, unknown alternatives, widths and
+  predecessor paths. Raw ambiguity and minimum-width evidence at every existing
+  phi/loop consumer is unchanged; arbitrary unused raw states disappear. This is
+  a private analysis reduction, not a source-type, instruction-semantics, coverage
+  or safety inference. Future arbitrary-point raw consumers must extend demand independently
+  of recovered values. Recover named alloc::raw_vec::handle_error CALL and tail
+  transfers using pinned rustc 1.99 x86-64 TryReserveError ABI: rdi holds alignment
+  or the zero capacity-overflow niche; rsi holds size only for nonzero alignment.
+  Read unique full64 pretransfer definitions, retain unknown arguments and loop
+  liveness, and keep the existing divergent CFG. An effect-free constant-zero alignment
+  folds to the exact capacity overflow panic with complete preparation origins and
+  no size dependency. Otherwise emit an explicit reserve_error terminal with lazy
+  size evaluation, checked Layout construction and std::alloc::handle_alloc_error;
+  invalid recovered layouts are checked, never transmuted. This adds no allocation
+  success, ownership, call clobber, source signature, source-location or anonymous-callee
+  inference. Recover only uniquely linker-identified __rustc::__rust_alloc and __rustc::__rust_alloc_zeroed
+  near CALLs from pinned alloc1.99. rdi=size and rsi=alignment require unique complete64
+  reaching values; absent, narrow or conflicting arguments stay explicit unknowns.
+  Capture the returned address exactly once at the call in an existing scalar cell,
+  even if unused, including null. The emitted checked Layout and nonzero-size guard
+  make the allocation operation safe for unproved inputs. No dereference, deallocation,
+  ownership, Box/Vec, initialization beyond alloc_zeroed, or successful higher-level
+  return is inferred. The pinned __rustc::__rust_no_alloc_shim_is_unstable_v2 has
+  no parameters/result and a ret-only libstd implementation; recover its near CALL
+  as an ordinary no-op. Both calls conservatively kill SysV caller-save GPRs, flags
+  and stack slots below or without a proven current RSP; callee-saved values and
+  allocated private slots survive. XMM and partial-register invalidation already
+  apply at every call. Semantic reads seed loop liveness and locations; no new raw
+  reaching-definition consumer is added. External tail transfers and anonymous/conflicting
+  identities remain unsupported. Honor borrow_recovery_stop as a partial-recovery
+  boundary: the private recovery CFG has no outgoing edge there, so an ordinary
+  private load ends in the existing explicit deadend unknown, carrying its supplied
+  reason and instruction origin. This does not assert machine divergence, alter
+  raw assembly reachability or return-type evidence, invent a loaded value, or cover
+  the unresolved suffix. All effects before the boundary retain instruction order.
+  Pair-return admission and last-definition seeds reuse shared asm_reachable, exactly
+  the asm_entry/asm_edge least fixed point formerly duplicated by private sr_pair_reachable.
+  Preserve every raw edge, including continuations of divergent, unsupported and
+  recovery-stop instructions; pair rejection and return selection are unchanged.
+  This removes duplicate private state only, with no new recovery, signature, source-type,
+  instruction or provenance semantics. Recover the exact pinned core::slice::index::slice_index_fail
+  boundary as a diverging slice_index_panic node. Require matching asm_transfer_diverges
+  and no conflicting call or tail identity. Recover start/end/len from distinct
+  pre-transfer rdi/rsi/rdx values, only at full64 width and without ambiguous register
+  definitions; missing values remain explicit unknown argument nodes. All preparation
+  retains ordinary dataflow, stack handling, control joins and instruction origins;
+  it is not the zero-argument constant-panic shortcut. Hidden caller Location is
+  diagnostic metadata and no original source location is inferred. This is library-call
+  recovery only; no returned-slice lifetime, pointer provenance, nominal input type
+  or result-pair claim is added. Recover libc memcpy only from an exact shared-byte
+  source witness into a unique fresh allocation token on every ordinary incoming
+  path. Demand-directed finite token propagation permits full64 register copies
+  and a closed register-only grammar; entry, unknown writes, memory, stack changes
+  and all intervening calls invalidate old tokens. No spills or pointer offsets
+  are admitted. Capture allocation capacity once beside its address, preserve the
+  copy as an ordered effect and return the destination. Missing count values remain
+  explicit unknowns. Kill call-clobbered registers, flags and red-zone slots; preserve
+  only private slots at or above caller RSP. No ownership, free or general pointer
+  access is inferred. Recover pinned core::str::slice_error_fail and slice_error_fail_rt
+  only with matching diverging library identity and a unique exact original shared
+  string pointer/length pair. Missing or conflicting source evidence leaves the
+  transfer unsupported. Start/end are distinct full64 pre-transfer rdx/rcx expressions;
+  missing, narrow or ambiguous expressions remain explicit unknown children. Preserve
+  control flow, argument preparation and the exact-copy ancestry folded into the
+  original string borrow. This is not the zero-argument constant-panic shortcut;
+  no nominal, lifetime, ownership or source Location claim is made. Private raw-value
+  comparisons are restricted to their existing observation sites: sr_raw_ambiguous
+  at sr_join, and sr_raw_narrower at sr_join or matching sr_loop_cell coordinates.
+  All reaching value and width alternatives, raw demand and transfer rules are unchanged.
+  Every ambiguity consumer is join-guarded; every width-minimum consumer is join-guarded
+  or a loop binding. New consumers at other sites must extend these guards. This
+  removes unused comparison rows without changing merge selection, loop initialization,
+  recovery, instruction semantics or emitted Rust. Recover dynamically named C bcmp
+  against an unrelocated readonly byte range and an exact existing shared byte input.
+  Literal pointer/count chains and all-path full-width input-length equality constraints
+  bound static ranges to at most 4096 bytes; every byte must exist. Capture checked
+  inequality once at the call even when dead. Its normalized value is never a physical
+  RAX definition: only equality/inequality consumers of an immediate unique-predecessor
+  TEST EAX,EAX or CMP EAX,0 may read it. Other return-value uses stay explicit unknowns.
+  Preserve all SysV caller-save/status-flag clobbers, private red-zone invalidation,
+  call order and statement origins. Missing or conflicting range/count/source evidence
+  remains explicit unknown. No source identity or literal text is embedded. Continue
+  ordinary control recovery across proved loader-slot pointer materialization, replacing
+  the full destination register with an explicit unknown numeric value. Existing
+  linker-target and call-summary evidence remains responsible for every indirect
+  transfer. Scalar arithmetic, comparisons, returns or memory uses of the pointer
+  retain that unknown rather than an address constant or stale pre-load value. No
+  flags or unrelated state are changed; used pointer nodes carry their definition
+  origins. No callable operation or source signature is inferred by this load. Compute
+  predecessor, switch-target and per-target case-key first/last/immediate-successor
+  order with min/max over their complete finite integer domains. The least strictly
+  larger element is exactly the previous no-intervening-element successor. Remove
+  only private smaller/larger/before/after/between comparison helpers; preserve
+  every ordering row consumed by merges, guard composition and switches. No filtering,
+  control-flow change, expression, signature, origin or Rust change is inferred.
+  Recover bounded identified memcpy destinations inside the allocated private frame
+  (entry offsets at least -4096; positive lengths at most 4096). Emit ordered private-stack
+  byte copies only when complete constant/truncation source ancestry identifies
+  an initialized unrelocated readonly range, with every byte present and no RELR.
+  Unknown source expressions remain explicit unknown effects. Local zero-filled
+  storage is a write representation only: untouched bytes are never promoted to
+  values. Fully covered existing scalar stack slots receive exact byte lists; partial
+  overlaps/red-zone are unknown, disjoint above-RSP slots survive, caller-save GPRs
+  and flags are killed, and returned stack addresses remain numerically unknown.
+  Copies retain source/destination/count preparation origins and execute before
+  continuation. Fresh-allocation copies are excluded. No indexed stack read, pointer
+  escape, source-type, ownership or aggregate-return inference is added. Extend
+  bounded private-stack copies to a direct two-predecessor RSI phi when both unique
+  incoming 32-bit zero-extended or full64 values resolve through constant/truncation
+  ancestry to complete initialized unrelocated readonly ranges. Preserve the existing
+  short-circuit predecessor guard and execute exactly one selected literal copy
+  at the call point. Conflicting guards/values/addresses, missing bytes, relocated
+  or writable ranges and unsupported/nested/copied selections remain unknown. Selected-copy
+  scalar slots stay conservatively unknown: no guard is reevaluated later and no
+  zero-filled storage is read. Both source preparations and destination/count origins
+  reach the copy statements; existing clobbers and bounds remain. Byte presence
+  for immutable scalar comparisons, direct stack copies and branch-selected stack
+  copies projects the same exact requested binary/address/value join used by their
+  byte-value consumers. Keep each request family separate so its original stratification
+  and domain remain independent. Missing-byte checks, all byte alternatives, ranges,
+  relocation exclusions, recovery decisions and provenance are unchanged. This avoids
+  projecting the whole input byte table to binary/address keys solely for presence;
+  it adds no recovery hypothesis. Recover MOV32/64 and MOVZX indexed private RSP
+  reads from copied byte storage. A demand-restricted finite range may analysis
+  includes every ordinary predecessor and backedge: entry, unknown calls/opcodes,
+  aliasing writes, overlap and call red-zone clobbers invalidate copied windows;
+  full known copies initialize them. Bounds are runtime checked against windows
+  proven synchronized and initialized on every incoming path, never zero fill. Index
+  values are full-width and captured once per dynamic instruction through existing
+  read cells. Address-size overrides, segments, vector loads and missing proofs
+  remain unresolved. No signature or pointer ownership change. Extend the same all-path
+  copied-range analysis to legacy unaligned MOVDQU/MOVUPS/MOVUPD 128-bit indexed
+  RSP loads with exactly two operands. Full unique 64-bit indexes feed a dedicated
+  captured u128 value at the instruction; existing local XMM definitions carry the
+  result without scalar narrowing. Unsupported aligned/VEX/EVEX variants, conflicting/narrow
+  indexes, segments, address-size overrides and invalid windows remain unresolved.
+  The shared range analysis retains every ordinary predecessor and backedge, including
+  writes after a vector read. No signature, ownership, output-store or vector-join
+  recovery is inferred. Adjacent full64 MOV reloads of contiguous private stack
+  fields into RAX and RDX immediately before the sole reachable normal RET support
+  an additional two-word result prior, in either instruction order. Require exact
+  normalized stack accesses at the restored RSP, exclusive fallthrough edges with
+  no entry or predecessor bypass into the second load or RET, existing active recovered
+  definitions and no selected loop. Earlier branches and unknowns use the unchanged
+  recovery graph; the general copy-only pair grammar is not relaxed. This records
+  both physically returned words, not unique source tuple identity; the scalar and
+  nominal alternatives remain explicit. It introduces no raw-pointer memory operation.
+  Union existing borrowed-array stores with scalar and vector stores of an independently
+  certified return_region_constructor into private sr_array_store and sr_vector_store.
+  Reuse ordered effect/continuation nodes, scalar producer-time operands, full u128
+  XMM capture, origins and explicit unknowns unchanged. This is safe local output
+  construction only when the downstream source type chooses that boundary; an unselected
+  boundary retains renderer unknowns. A terminal full64 word-sum and independent
+  full64 second-word write support a structural two-word return prior. Require three
+  distinct full64 field reads from the same already selected borrowed array region;
+  RAX adds two fields and RDX receives the third by direct load or exact unambiguous
+  register copy. The ADD and RDX write immediately precede the sole normal RET in
+  either order, with exclusive fallthroughs, no midpoint/RET entry or bypass, no
+  alternate exits, no loops, and exact matching unambiguous final scalar definitions.
+  Reuse return_pair and existing structural tuple signature/rendering. rec_word_sum_pair_evidence(Function,Return,Sum,SecondWrite,AbiSlot,Pointer,FirstLoad,SecondLoad)
+  exports witnesses. Earlier control flow and initialization remain the existing
+  recovery''s responsibility. This retains both observed words but does not identify
+  whether the source returned a tuple, wide scalar, nominal aggregate, borrowed
+  view or scalar with scratch RDX. It proves no pointer validity, borrowed-result
+  lifetime, nominal layout or source signature. No training identity or absolute
+  address selects this prior. Recover unaligned full128 legacy MOVUPS/MOVUPD/MOVDQU
+  through full64 selected private-stack addresses. A separate Datalog coordinate
+  graph replaces exact unindexed RSP-relative LEA64 leaves with frame offsets and
+  admits only full64 truncation/copy nodes and complete conditional selections.
+  Every selected leaf plus displacement must fit an all-path initialized synchronized
+  copy window at the load and remain within the live frame. Missing, ambiguous,
+  partial-width, arithmetic-derived, cyclic, borrowed, indexed, segmented, prefixed
+  or masked unsupported forms remain explicit unknowns. Loads use existing ordered
+  captured u128 cells and Rust byte reads, preserving conditions and instruction
+  origins; no concrete host address, source identity, nominal type or pointer lifetime
+  is inferred. An out-of-window leaf may remain in the coordinate graph only when
+  every ordinary route from its definition to an immediately preceding exclusive
+  TEST/JE or TEST/JNE guard has the opposite tested truth value. A finite per-leaf
+  zero/nonzero/unknown analysis follows all ordinary predecessors and backedges,
+  resets at every unproved register write and call, and recognizes only exact decoded
+  XOR-self or immediate MOV on sufficient low bits. Alternate entrances to the branch
+  or load reject this exclusion. Original conditions, pointer choices and runtime
+  byte-range checks remain emitted; no branch is deleted and no guarded instruction
+  is inferred from source tests. Private sr_before state is restricted to independent
+  consumer-coordinate demand. Seeds include existing scalar liveness and implicit
+  call arguments, every explicit low-zero register operand, stack operands, return
+  RDX, LEA registers, captured byte offsets, all phi predecessors and loop initialization/backedge
+  predecessors. Backward demand follows every preserving ordinary execution predecessor
+  without selecting values or widths. Entry seeds and original transfer guards retain
+  all alternatives at demanded coordinates, including ambiguous joins, partial widths
+  and clobbers. Raw reaching analysis, loop/phi selection, public recovery relations
+  and explicit origins are unchanged. Future consumers of scalar entry state must
+  extend this demand. This is a private retention optimization and adds no recovery
+  or source-type inference. Recover ordered local private-frame memcpy only with
+  independent exact source/destination extents, nonoverlap and complete source initialization
+  on every ordinary path. Bounded interval demand follows every CFG predecessor
+  and translates fully contained ranges through candidate local copies; readonly
+  literal copies are the only initialization roots. Explicit may-uninitialized states
+  survive entry paths, unknown RSP, partial/overlapping writes, unknown aliases
+  and calls, bypasses and cycles. Demand/coordinate closure is independent of readiness,
+  and accepted local copies initialize existing downstream copied-read windows only
+  after this proof. The emitted local-byte storage performs the copy at its call
+  point. Copied scalar SSA slots retain existing unknowns; this adds no pointer
+  value, lifetime, nominal type or signature inference. Prove bounded aligned private-stack
+  table reads from full64 loop cells with a constant initial value and one positive
+  affine stride on every raw backedge. A non-equality sentinel edge must cut every
+  backedge; a header-dominated load must separately exclude the sentinel in its
+  current iteration. Raw CFG bypass closure, bounded nonwrapping arithmetic, synchronized
+  window containment and entry-relative alignment precede an all-predecessor readonly-copy
+  lineage proof. Export every possible 16-byte source entry as rec_stack_table_entry(Function,LoadNode,Binary,DescriptorAddress)
+  with rec_stack_table_read(Function,LoadNode,Instruction). These are source-address
+  domain evidence, never UTF-8 or source-type claims. Narrow emitted vector checks
+  to proved windows; otherwise keep existing checks. Unknown, partial or local copy
+  lineage is conservatively refused. Recover finite selected-address private-stack
+  vector descriptor membership from already accepted scv roots. Include every feasible
+  leaf definition, and exclude only leaves rejected by the existing original-CFG
+  guard proof. Every aligned 16-byte offset must fit one common synchronized window.
+  Reuse the all-predecessor immutable source-lineage proof used by bounded affine
+  table reads; local/partial copies, missing initialization, clobbers and invalid
+  lifetimes remain unproved. Export all possible source descriptor addresses through
+  rec_stack_table_read/entry without asserting UTF-8 or a source type. Retain the
+  checked dynamic load and exact coordinate expression, narrowing emitted windows
+  only when the complete domain and lineage are proved. Immutable table membership
+  tracks complete readonly byte provenance through exact, initialized, nonoverlapping
+  local copies on every raw CFG predecessor. Translated subranges preserve offsets
+  and alternatives; clobbers, partial writes, missing initializations and expired
+  stack lifetimes reject the proof. Consecutive 64-bit table loads expose correlated
+  descriptor pairs only under a fresh unsigned bound on one stable param/loop-local
+  affine index, an exclusive increasing raw CFG chain, full window coverage, and
+  complete immutable lineage. Every possible aligned descriptor is exported without
+  asserting its source type. Restrict private local-copy preservation rows to predecessor/range
+  tuples queried at a demanded successor. This domain is shared by backward need,
+  positive bad-state propagation and the negated unsupported-transfer check. Demand
+  and preservation form a positive fixed point; every original demand path remains,
+  and all original range, alias, write, call and lifetime guards are unchanged.
+  The domain adds no reachable-predecessor filter. All queried preservation answers,
+  may-uninitialized alternatives, accepted copies, emitted nodes and instruction
+  origins are preserved. Any future consumer of scl_keep must extend this demand
+  domain. This is only relation materialization reduction, not a new recovery or
+  safety proof. Shared register clobbers are consumed directly from borrow_evidence.be_clobber:
+  every decoded register write plus the pinned SysV caller-saved registers at CALL.
+  Remove the redundant private sr_upper_write table; existing instruction/function,
+  enabled, copy, demand and CFG consumer guards remain. This is relational deduplication,
+  not new recovery, type, alias or effect evidence. Treat borrow_recovery_stop as
+  a pre-instruction recovery terminal: it can be reached from entry or an active
+  predecessor but is excluded from sr_active. Emit the explicit unknown with its
+  reason and boundary origin; no instruction-local effect, return or definition
+  at that frontier is executed. Preserve the uncut raw assembly evidence for signature
+  and shape checks. This is an unresolved boundary, never evidence of machine divergence.
+  Materialize private sr_sc_saved slot-preservation proofs only for active sr_sc_effect
+  copy sites. Both existing consumers already require that effect, whose dependency
+  closure is independent of saved proofs and scalar definitions. The original range,
+  frame and RSP conditions remain intact; every consulted preservation answer, scalar
+  definition, unknown and emitted origin is unchanged. This removes only unread
+  inactive-site proof rows; no new instruction, type or rendering semantics. Fixed-message
+  panic-path folding must be seeded only at a call not marked by sr_recovery_stop.
+  A known library identity is not permission to bypass an explicit region boundary:
+  preceding supported preparation retains the stopped unknown continuation, with
+  no competing panic terminal or origin across the cut. Existing unbounded, unstopped
+  fixed-panic recovery is unchanged. Restrict private reaching status-flag states
+  to the backward closure of syntactic condition consumers and their predecessor-specific
+  after-state reads. Demand stops at existing flag definitions on the unchanged
+  forward graph; value propagation keeps its existing activity, return and kill
+  guards. Preserve every reaching producer alternative and demanded unknown entry
+  state, including ambiguous CF/ZF joins. This removes unobserved analysis states
+  only; instruction semantics, recovered output graphs, origins, signatures and
+  Rust templates are unchanged.
+
+  Complete bounded jump tables may have backward or self arms. Keep repeated-dispatch
+  index capture and the existing ordinary CFG cycle cuts. Each cut table arm gets
+  a distinct unknown keyed by function, dispatch and destination, with the dispatch
+  instruction as its origin; never reuse branch destinations keyed only by edge
+  kind because several table arms can share that kind. This conservative boundary
+  also applies to table cuts targeting selected loop headers until target-specific
+  update/continue recovery is implemented. Uncut arms retain checked memory effects,
+  lazy selection, loop entries and case guards. No jump bounds, memory proofs, signatures
+  or source identities are weakened. Reopen backward-layout bounded table case edges
+  only when their joint addition to the unchanged supported forward graph introduces
+  no cycle. Propose only original unresolved table cuts, excluding every selected
+  natural-loop latch. Keep other original cuts, recovery stops, unsupported terminals
+  and selected loop-header cuts. Seed reachability after every proposed edge and
+  reject the whole function proposal if any source is reached again, so cycles involving
+  several new arms are refused together. Accepted arms reuse ordinary guarded SSA,
+  lazy destination selection, checked ordered effects and exact instruction origins.
+  This removes conservative layout cuts, not actual loops: it adds no header, loop
+  update, call or memory inference, and genuinely cyclic table transfers remain
+  explicit target-specific unknowns. Raw reaching-definition demand at a join is
+  now seeded by sr_before_need at that same instruction/location, rather than a
+  function-wide cross product of all joins and locations. Existing operand, call-role,
+  loop and predecessor demand seeds and backward transfers are unchanged. Demand,
+  raw ambiguity and phi predecessor requests form a positive least fixed point:
+  a used join retains all reaching values, widths and unknowns; an unused phi cycle
+  cannot generate demand on its own. Unconditional loop-cell raw seeds remain. No
+  raw-value, type, source-identity or successful-path filtering is introduced. The
+  private sr_raw_location cross product domain has no remaining consumer and is
+  removed. Exported recovered graphs, origins, unknowns and emitted Rust must remain
+  unchanged; this is an evaluation-cost simplification, not new instruction semantics.
+  Recover whole-function shared-byte equality/inequality quantifiers in Datalog
+  when an entry length-zero test selects the correct empty result, the nonempty
+  path decrements length, initializes a zero index, compares each byte with a constant,
+  normalizes the predicate with SETcc, exits on the quantifier''s short-circuit
+  result, and compares the current index with length-1 before a flag-preserving
+  unit LEA and JNE backedge. Account for every reachable raw-CFG instruction and
+  edge, including optional linear NOP padding; reject extra effects/exits, prefixes,
+  counter aliasing and conflicting candidates. Replace the selected expression only
+  after this complete proof. Emit all/any with equality or inequality over the existing
+  shared byte borrow; preserve all instruction origins on that operation. This predicts
+  semantic structure, not the original iterator spelling or nominal types. Other
+  loops retain the existing recovery. Recover a whole bounded unsigned-quotient
+  loop from three complete Datalog CFG proofs: an ADC-bounded increasing counter,
+  a countdown with local zero-divisor check, and a countdown with that check hoisted
+  ahead of an explicit count guard. The divisor is zero-extended from 8 or 16 bits;
+  DIV64 always receives zero RDX, and the DIV32 fast path is guarded by dividend
+  high-word zero. Entry argument roles, every operand width, counter update, unsigned
+  early exit, final normalized bool, and exact pinned division-by-zero panic call
+  are checked. All input instructions, including inert alignment NOPs, and all ordinary
+  edges must be accounted for; additional effects, unknown or external edges, overlapping
+  semantic roles, unsafe prefixes and conflicting matches reject. Native panic divergence
+  alone ignores its synthetic normal continuation; original source locations and
+  attribute spellings are not recovered. Shape candidates carry all combined origins
+  into one quotient_loop node with initial, divisor and count param links; other
+  return paths are suppressed only after unique whole-function proof. Matching is
+  split into finite Datalog prefixes to bound join cost, with no imperative recovery
+  and no source identity constants. This is a whole-function summary, not arbitrary
+  loop-region composition. Compact quotient proof prefixes retain only live operands
+  (at most fourteen tuple fields), key each extension from its previous key and
+  newly bound witnesses, and record role and edge events with binary parent links.
+  A final candidate gathers only its own prefix ancestors before the same whole-function
+  coverage, edge, prefix, role-distinctness and ambiguity checks. This bounds native
+  tuple and UUID-key capacity without weakening proof obligations. Recover ordered
+  scalar and legacy-vector stores certified by return_region_sparse_constructor
+  through the existing array-store nodes and exact instruction origins. The sparse
+  witness changes no expression, control-flow, evaluation-order or effect rules.
+  A downstream representation must use uninitialized storage for bytes not written
+  on that path; no zero-filled result or source-enum validity is implied. Factor
+  scalar before-state propagation through finite demanded CFG coordinates. Private
+  sr_before_need_edge preserves the entire original backward-demand predecessor
+  domain; forward consumers keep their join, loop-carried and search-refinement
+  exclusions. Private sr_raw_transfer_edge unions exactly the ordinary predecessor
+  domain with its edge-specific search veto and selected-loop backedge domain with
+  its destination-only veto. Raw reaching definitions and backward demand share
+  that union. Original active-source, no-definition, width32 zero-extension, partial-register
+  completion, entry, phi, loop and search-refinement producers remain unchanged.
+  Unfolding both helpers reproduces every previous clause modulo conjunction order
+  and duplicate alternatives. This is a Datalog join refactor only: no recovery,
+  type, control-flow, provenance-origin or public-interface semantics are added
+  or removed. Share the exact requested binary/address domain for direct constant
+  stack copies, conditional constant stack copies and readonly byte comparisons
+  through private sr_copy_byte_request, sr_copy_byte_available and sr_copy_byte_present.
+  Each value or missing-byte consumer keeps its original request relation as a guard,
+  so at every queried coordinate shared availability has exactly the same data_byte
+  values and presence as the former three private lookups. Keep all range, relocation,
+  source selection, completeness, control-flow, ownership and origin conditions
+  unchanged. This removes duplicate byte joins and presence projections only; it
+  adds no read domain or recovery semantics. Vector constants and literal panic
+  requests retain their separate dependency strata. Recover direct alloc::alloc::handle_alloc_error(Layout)
+  transfers only from a unique exact pinned library identity plus shared divergence
+  evidence. Pinned alloc/src/alloc.rs:605-653 and rustc 1.99 LLVM/assembly probes
+  establish alignment in rdi and size in rsi. Existing full64 symbolic reaching
+  definitions, ambiguity vetoes and loop liveness carry both arguments into an alloc_error
+  terminal; missing/narrow/ambiguous words remain explicit unknowns. No capacity-overflow
+  interpretation is applied to this distinct helper. Every prior memory/control-flow
+  recovery stop remains. This recovers failure behavior only, not allocation, ownership,
+  layout validity or a source signature. XMM straight-line propagation and search-tag
+  paths consume shared raw asm_multi_predecessor. Their existing entry exclusions
+  remain explicit. Only duplicated raw predecessor checks are removed; sr_join still
+  uses the separately cut scalar CFG, and reachable-only predecessor checks retain
+  their original domain. Low-byte and low-word register INC/DEC use the existing
+  width-truncated wrapping add/subtract-one graph. Only shift-zero non-stack-pointer
+  destinations are admitted. Existing partial-register proofs, read-width checks,
+  preserved carry flow, and ZF-only unit-step condition recovery remain mandatory;
+  high-byte, memory, and unknown wider reads gain no support. Consume shared assembly/linker
+  guard projections instead of duplicate private predicates. Nonzero raw segment
+  IDs, presence of any normalized index, any nonzero legacy prefix byte, and distinct
+  call-library/call-symbol identities keep their exact original domains wherever
+  used here. Other prefix policies, zero-sentinel requirements, wrong-library/address
+  conflicts, reachability guards and semantic checks remain unchanged. Allocator
+  identity acceptance, where used, requires absence of both independent call conflict
+  predicates. This is a syntactic factoring only; it adds no instruction, call,
+  source-type, safety or origin claim. Carry exact stack-address capture/copy origins
+  from asm_stack_access_origin only on used scalar stack read and stored-value nodes.
+  This changes provenance for recovered memory operations, not value or alias semantics.
+  Shared evidence definitions: rec_unknown_node: Project explicit recovery unknowns
+  to their function and node; retain every reason in rec_unknown. Presence is shared
+  by type guards and rendering. Consume shared evidence with the same existential
+  and boundary semantics as the previous private definitions: asm_has_successor,
+  asm_ordinary_diverges, asm_plain_ret, asm_register_written, asm_scalar_vector_prefix_conflict,
+  asm_simple_nop, elf_readonly_span_relocated. All additional admission and safety
+  guards remain in their consumers. Read the original evidence relations directly
+  in place of private whole-row identity aliases. Only predicates with one unconditional,
+  same-arity, same-column-order identity producer and no exported or imperative
+  use are eliminated; every positive and negative Datalog consumer is redirected
+  to that producer. All inputs, exports, guards, recovery decisions and FunctionPlan
+  semantics are unchanged. Recover exact prefix-free BSWAP on a 32-bit or 64-bit
+  low-bit-zero GPR other than RSP as unary swap_bytes. Require one read/write register
+  operand, matching explicit and implicit widths, 64-bit addressing and no flag
+  effects or extra register reads/writes. Reuse ordinary dataflow, zero-extension
+  of 32-bit writes, branch/loop composition and instruction origins; missing wider
+  input values remain explicit unknowns. Byte/word, memory, prefixed, implicit-conflicting
+  and stack-pointer forms remain unsupported. This is byte reversal only, not a
+  source endian attribute prediction. Slice private upper-bit value demand at its
+  actual low-byte/word definition consumers. Backward demand follows preserving
+  and register-copy transfers only; a constant-zero or unsupported/clobber reset
+  uses entry reachability on the same sr_cfg_edge graph instead of demanding the
+  overwritten value. For every operand register and supported 8/16-bit threshold,
+  the existing transfer cases are total on that graph, so this reachability is exactly
+  state presence, not evidence of zero or initialization. Keep all predecessor alternatives,
+  overlapping transfer cases, loops, unknown entry states, call clobbers, divergence/recovery
+  cuts and disconnected-component exclusions. Materialize sr_upper_bad only at queried
+  partial-write sites. The sr_partial_full answers, symbolic/raw widths, emitted
+  expressions, origins and unknowns are unchanged; future upper-bit consumers must
+  seed sr_upper_need_before and use their own conflict projection. Legacy SSE2 PSHUFD/PSHUFLW/PSHUFHW
+  register forms require exact operands, immediate range, prefix and no unexpected
+  register/flag effects. Only established XMM values on unique forward fallthrough
+  edges are consumed. Four lane selections preserve the unaffected half for word
+  shuffles. MOVD/MOVQ XMM-to-GPR extraction uses exact scalar width, and ordinary
+  GPR transfer preserves 32-bit zero extension. MMX, memory, VEX, unavailable values,
+  joins and loop-carried vector inputs are outside this extension. Decisions remain
+  Datalog and origins use existing vector/scalar nodes. Restrict private scalar
+  before-state demand and read-before-definition liveness to one shared query-site
+  domain. Seed entry, active instructions, executed forward-edge destinations, and
+  written loop headers, then close forward over the unchanged sr_loop_graph. Loop-written
+  rather than loop-carried evidence seeds headers before liveness selection. Every
+  before-state producer, raw-join consumer, and written-header liveness consumer
+  lies in this conservative domain. Preserve all original seed conditions, kills,
+  CFG predecessors, backedges, disconnected components, unknown values, widths,
+  phi decisions, origins and emitted Rust. New private-state consumers must extend
+  the query-site seeds. This is a Datalog demand transformation, not new instruction
+  recovery or a behavioral claim. Recover exact full64 register copies of a byte-search
+  Option payload along the existing single-entry restoration chain between an identified
+  library call and its tag test. At the proven Some edge, refine every surviving
+  copied register using the same captured/reset optional index; at joins replace
+  only that predecessor and preserve the lazy phi for all others. Partial writes,
+  non-copy definitions and bypasses kill or reject alias evidence. No payload read
+  occurs on None, no stack alias or tag alias is inferred, and selected loop-header
+  destinations remain excluded. Datalog derives aliases, guard refinements and per-copy
+  instruction origins; existing checked search rendering and statement mappings
+  carry them into emitted Rust. Export sr_used(Function,Node) as the existing complete
+  return-root expression membership. Its least fixed point starts at every rec_return
+  and follows every sr_link and sr_list edge, regardless of role, ordinal, node
+  kind, completeness or available node metadata. The only rec_edge producers project
+  sr_link and sr_list edges from sr_used parents, so sr_used is exactly the least
+  closure of rec_return through rec_edge. Preserve this invariant when adding recovery
+  edges; it is shared reachability, never proof of type eligibility, initialization
+  or recovered behavior. Downstream type recovery consumes this existing result
+  without another graph traversal. Cycles, unknown nodes and dangling endpoints
+  remain members. Recover exact unprefixed 32/64-bit IDIV with register or proven
+  private-stack divisor. Reuse DIV preinstruction high/low inputs, independent quotient/remainder,
+  explicit trap sequence, loop liveness and origins; signed_wide_div preserves signed
+  double-width interpretation and requires quotient range validity for both results.
+  CDQ/CQO define the high word from the sign of the low word while preserving flags.
+  Missing, ambiguous or narrow inputs stay explicit unknown. Byte/word division,
+  external memory divisors, prefixed or contradictory forms remain unsupported.
+  These operations do not establish original source signature spelling. Extend existing
+  supported legacy XMM values across an acyclic ordinary CFG, including conditional
+  edges, jumps and joins whose every reaching path names the same instruction definition.
+  A separate Datalog reaching-definition analysis preserves unknown entry values,
+  unsupported vector writes, YMM/ZMM alias clobbers and SysV call clobbers. A graph
+  cycle reachable from entry disables this extension; the previous unique-fallthrough
+  behavior remains available unchanged. Backward layout without a cycle is allowed.
+  Structural equality of definitions is required: equal bits from distinct definitions
+  are not merged. This does not add vector phis, loop-carried values, opcodes, memory
+  permissions or source type predictions. Existing computation nodes, captured loads,
+  effect ordering and instruction origins are reused through complete Rust emission.
+  In a globally acyclic vector CFG, compose XMM values across exactly two reachable
+  raw predecessors using a vector_select node and the existing short-circuit edge
+  predicate. Both predecessor execution edges and outgoing vector definitions must
+  be supported; entry unknowns, unsupported writers, calls and YMM/ZMM alias clobbers
+  cannot supply a value. Propagate through single-predecessor supported edges, including
+  jumps. Raw reachability and predecessor counts are independent of recovery support.
+  Missing or ambiguous path predicates or unsupported incoming edges produce an
+  explicit unresolved vector, without selecting either value. No loop-carried vectors,
+  new instructions, memory permissions or source type claims are introduced. Multiple
+  allocation sites may reach one exact memcpy only when the early return-storage
+  proof certifies every reaching allocation token, the same shared input source
+  and allocation-size equality with the copy count. Unknown tokens or any missing
+  proof reject this extension. The destination is the recovered full64 incoming
+  ABI value at the copy, preserving conditional selection; missing, ambiguous or
+  narrow values remain explicit unknowns. The unchanged source length supplies both
+  count and proven capacity. Common copy effects, caller-save and red-zone clobbers,
+  null/source bounds checks and origins are shared with the existing singleton case.
+  No allocation site is selected arbitrarily or re-executed, and nominal types,
+  ownership or allocation success are not inferred. In functions with reachable
+  raw CFG cycles, capture each demanded supported non-load XMM calculation at its
+  defining instruction into an Option<u128> cell. Existing dynamic loads already
+  capture. The expression node and captured value have separate identities; declarations,
+  sequential bindings, uses and instruction origins flow through existing vector
+  read emission. Raw unique reaching-writer transport includes all ordinary and
+  bounded jump-table backedges, unknown entry states, unsupported writes and call
+  clobbers. Reusing a writer does not recompute it from newer scalar loop cells
+  or vector captures. Conflicting writers remain unavailable; two-predecessor vector-select
+  expressions remain restricted to acyclic functions. This does not recover loop-carried
+  vector phis, new opcodes, source types or memory permissions. Pure capture sequences
+  are placed independently of value demand so CFG construction stays stratified.
+  Their value edge and declaration are present only when sr_used reaches the corresponding
+  snapshot read. The least fixed point propagates demand backward through pure vector
+  chains; an unused non-memory binding has the explicit pure_capture marker and
+  no value edge, and renders as unit. Dynamic loads retain their existing unconditional
+  effects. This avoids evaluating unknown scalar inputs of dead vector calculations.
+  Capture expression demand and value edges are finalized after the scalar and borrow
+  proof graph: they use sr_used and rec_edge directly, so demand cannot recurse
+  through proof negation via sr_link. Select a complete atomic_leaf graph only when
+  its full-body stripped-evidence validation succeeds; import exact statement nodes,
+  ordered edges, properties and origins. Existing recovery is unchanged for declined
+  functions. Consume fresh_heap closed-prefix evidence as ordered, bounds-checked
+  private allocation stores, with exact allocation address/capacity cells and combined
+  instruction origins; this adds no nominal owner or pointee type prediction. Honor
+  return_region_recovery_stop through the existing pre-execution sr_recovery_stop
+  boundary, retaining an instruction-owning unknown at every reached frontier. Add
+  scalar/vector output stores for return_region_partial_constructor using existing
+  ordered array-store recovery, without following the stopped call or claiming its
+  continuation.
+
+  Select an admitted tail_dispatch physical prefix as the function body. Carry its
+  complete explicit graph, instruction origins and unknowns unchanged; it stops
+  at every external transfer and makes no callee or source signature claim.
+
+  Typed File-call prefix integration: select only the file_call_prefix declared
+  graph and physical signature when fc_selected holds; keep source uncertainty explicit
+  and use its exact Rust templates. Complete private scalar helper summaries admit
+  a total binary-GCD result with both pre-call operands, unknown volatile live-outs
+  and flags, and conservative call-stack clobbers. Only target call/operand identities
+  receive coverage; context instructions remain evidence. Complete private unsigned
+  saturating multiplication joins the existing private GCD call summary with the
+  same all-reaching full-word input guard, caller-save clobbers, killed flags and
+  conservative private-stack boundary. A complete ps_target_arithmetic proof may
+  select a standard scalar graph for GCD, zero guard, quotient, saturated multiplication
+  and panic; only its generic loop root is suppressed. Parameter and result types
+  remain source_types decisions. Each selected semantic node retains only its ps_target_origin
+  instruction roles. Prove legacy same-register XMM zero idioms and exact bounded
+  private-stack 128-bit zero stores. Keep every unknown/call/vector-clobber predecessor,
+  aligned-store requirements, scalar overlap invalidation, and initialized byte
+  windows. Materialize actual stores with target-only origins; untouched backing
+  capacity never proves initializedness. Compose the closed entry stack-probe certificate
+  as an administrative transfer to its proved normal exit. Keep the physical stack-pointer
+  scalar unknown, retain ordinary downstream effect refusal, and attach no standalone
+  probe coverage. Explicitly invalidate both RSP and the saved-target temporary
+  as source scalars, and kill every tracked arithmetic status flag at the composed
+  exit; do not retain the pre-loop MOV value. Materialize exact immediate-zero byte
+  writes within proved private probe frames using the existing zero-range statement
+  and frame backing storage; retain actual store and stack-coordinate ancestry without
+  asserting initializedness for untouched bytes. Preserve scalar immediate-zero
+  1/2/4/8-byte direct-RSP writes in bounded private frames as ordered zero-range
+  effects over the same private byte backing. Only actual writes establish all-path
+  initialized windows; existing probe-frame byte effects take precedence. Unknown
+  calls, unsupported address forms, other writes and untouched capacity establish
+  no new initialization. Vector-store presence is not required by the exact private
+  scalar-zero proof. Exclude every closed-probe instruction from these scalar-zero
+  effects, retaining existing probe-byte precedence. Positive immediate scalar writes
+  to proved allocated private stack slots are materialized as exact little-endian
+  byte initialization; existing scalar slot values, overlap kills, calls and probe
+  exclusions stay authoritative. Materialize exact parameter-derived register stores
+  inside existing bounded private storage using an independent exclusive-entry register
+  certificate. Only initialized ABI inputs, full-width copies and total 64-bit address
+  arithmetic preserve this proof; every other write invalidates it, and transfers
+  terminate the prefix. Preserve ordering and initialize only actual written intervals.
+  The numeric certificate excludes functions whose ABI is already grouped into borrowed
+  slice/string inputs; their storage needs pointer-preserving recovery. Exact 32/64-bit
+  MOV loads from a unique full-width base plus constant displacement also recover
+  as instruction-ordered raw unaligned reads. Proved stack, borrowed and constant-memory
+  paths retain precedence. Missing or ambiguous base values remain explicit unknowns.
+  These loads assert no source object layout, borrowed lifetime or bounds proof.
+  An unresolved effect with exactly one ordinary fallthrough retains its unknown
+  Rust expression and the subsequent recovery graph. Its written registers, call-clobbered
+  registers and flags, and all private stack slots potentially aliased by an unknown
+  call or memory write become explicit unknown definitions. The unresolved instruction
+  itself earns no known-origin credit. Terminal recovery stops, divergence and unknown
+  control transfers remain terminal. Structural recovery after a hole does not establish
+  executable correctness. Exact 8/16/32/64-bit read-only scalar memory operands
+  and MOV memory stores use the same base-plus-displacement addressing, explicit
+  unsafe access contract and instruction ordering. A raw store invalidates possibly
+  aliasing private stack values; existing proved stores retain precedence. Cycle
+  detection crosses the same explicit unresolved fallthrough effects as recovery;
+  uncertified backedges remain unknown and cannot form cyclic Rust syntax graphs.
+  Proved fresh-allocation stores retain priority over generic raw stores; one instruction
+  emits one ordered effect. Byte-index absolute dispatch may expose independently
+  verified immutable entries without proving the whole index domain. Its final arm
+  remains conditional and all other values explicitly unresolved; no unchecked final
+  default is invented. Exact legacy 128-bit stack loads and stores may transport
+  opaque MaybeUninit byte packets. They preserve padding, instruction order and
+  complete unique XMM definitions; calls and ambiguous joins do not create values.
+  Scalar aliases are invalidated. The shared frame starts uninitialized and integer
+  reads still require their existing proof. Typed prefix continuations reuse the
+  existing scalar instruction graph under local capture declarations. Unknown effects,
+  unavailable bodies and result ABI remain explicit; this does not certify behavior
+  after an unresolved effect. Legacy full-width 128-bit normal-memory and register
+  moves retain opaque byte packets with unique complete reaching definitions. A
+  raw memory access keeps the physical unsafe contract and exact alignment. Missing
+  values and call clobbers remain holes; no integer or source object is inferred
+  from padding bytes. Stack byte transport admits exact legacy MOVUPD/MOVAPD/MOVDQU/MOVDQA
+  forms as well as MOVUPS/MOVAPS. MOVSD memory loads copy the low eight bytes and
+  zero the high eight bytes, while memory stores write only eight bytes. These are
+  opaque copies, never floating-point arithmetic or initialized scalar reads. Recover
+  only exact 32/64-bit register SAR with immediate effective count width-minus-one
+  as the existing unsigned-storage sign_fill operation. Decode original register
+  reads and writes, reject conflicting effects, prefixes and stack-pointer destinations,
+  and preserve the preinstruction input and loop liveness. The 32-bit result zero-extends
+  through the existing sign-fill form. Retain SAR flag producers rather than CDQ/CQO
+  flag preservation; only decoded modified ZF is additionally expressed from the
+  recovered result. Every unknown input, other unproved flag, target identity and
+  origin stays explicit. For an explicitly stopped unresolved CALL followed only
+  by a unique acyclic chain of direct jumps, private full-word POPs outside RAX/RDX,
+  positive proved stack deallocation and a restored-stack near RET, scope the detached
+  scalar continuation to the actual unresolved RAX definition at that CALL. Retain
+  the original stop, unknown result and result-ABI stop; preserve suffix instruction
+  origins on its transparent scope. Exclude pair-valued returns, loops, unwinds,
+  conditional control, changed result words and all other effects. This avoids importing
+  unrelated pre-cut return phis and read-cell declarations. It is neither a call
+  summary nor proof that the omitted effect executed. Closed acyclic two-arm joins
+  may select phi values with the local controlling branch condition when both arms
+  have unique normal entries and successors and the join has exactly those two predecessors.
+  Empty arms are admitted; foreign entries, independent state boundaries and original
+  cycle members are excluded. Existing SCC evidence covers selected and unselected
+  loops; unrelated cycles elsewhere in the function remain unchanged. Every value
+  arm, effect, unknown and target origin remains in the existing representation.
+  The proof removes redundant entry-reach predicates only where the closed CFG establishes
+  that reaching the join already implies that prefix. Local diamond value-phi selection
+  additionally excludes decoded normal CFG cycle members, including cycles crossing
+  recovery stops, and rejects the immutable function entry inside an arm or at its
+  join. This strengthens only the structural eligibility proof; both lazy incoming
+  values and original unsupported effects remain unchanged. At the same closed acyclic
+  linear two-arm reconvergence, reuse the controlling branch incoming reach predicate
+  as the join reach predicate. Both branch outcomes necessarily reach that join
+  in the represented normal CFG. Require the unique branch witness and reject foreign
+  decoded, table or recovered successors. The original branch, ordered effectful
+  arms, lazy incoming values and instruction bindings remain; redundant path-history
+  predicate occurrences may disappear, while their underlying unresolved values
+  and unsupported instruction effects stay explicit. No source identity, labels,
+  fixed addresses, source-level signature or callee semantics are added. Extend
+  incoming reach-predicate reuse to a complete nested acyclic region when its conditional
+  branch dominates the exact two-predecessor join and the join postdominates that
+  branch. Require every raw interior edge to occur in represented execution, no
+  foreign recovered edge anywhere in the function, no cyclic region member, and
+  no independent function or recovery-state entry. Preserve control/effect nodes,
+  lazy phi arms, unknowns and instruction bindings. Closed normal-region reach reuse
+  admits two or more join predecessors when the complete decoded region has the
+  same unique dominating branch and postdominating join. Raw cyclic vertices remain
+  barriers: incoming edges are escapes and outgoing edges independent entries. Every
+  existing state-boundary, cyclic-region, foreign-edge and represented-edge veto
+  remains. Only the reach predicate changes; phi choices, effects, unknowns and
+  instruction identities remain. Consume complete constant-writer summaries only
+  when the exact destination envelope is independently proved wholly in the allocated
+  caller frame. Initialize only its proven bytes in the existing MaybeUninit private-stack
+  model; preserve disjoint allocated cells and define whole scalar cells from the
+  exact bytes. Partial overlap and caller red-zone cells remain unknown. Execute
+  the initializer once before continuation, clobber volatile registers/flags conservatively
+  and leave the returned pointer numeric value unresolved. Source types, owner drops
+  and stack address escapes are not inferred; only the target CALL and proved address
+  preparation become origins. Recover the result of a complete immutable u128-to-nearest-even-binary64
+  helper only when its observed semantic identity agrees with the independent readonly
+  linkage proof. Capture XMM0 as sixteen initialized bytes, low binary64 bits and
+  legacy MOVQ zero upper word; carry exact unambiguous low/high ABI values with
+  explicit holes for missing words. Preserve caller-save GPR/other-XMM/flags clobbers
+  and conservative red-zone invalidation. Only the caller call is a target origin.
+  No new source signature, context coverage, heap alias, ownership or memory safety
+  theorem is inferred. For a certified wide-float call, an unconflicted wf_input_pair
+  also supplies the two exact original full64 ABI word values. Its producer already
+  retains every ordinary predecessor, entry unknown, unsupported or partial write
+  and caller-save clobber, using only independently certified private-stack reloads.
+  Map the observed low/high call roles to the original adjacent ABI words and reuse
+  the existing sr.param nodes. This can refine a conservative unknown scalar value
+  without removing or executing any intervening unresolved effect. Conflicting pairs
+  decline to the prior scalar-value path. No new nominal type, source grouping,
+  instruction origin, ownership or call effect is inferred; declaration and rendering
+  keep the selected boundary. Admit read-only word memory CMP/TEST with exactly
+  the operand-size override 0x66, no other legacy prefix, exact 64-bit nonindexed
+  base addressing and no existing stack, slice or immutable-memory owner. Use the
+  existing single captured raw load and predicate consumer. Recover no source aggregate,
+  ownership or new calling convention. Recover legacy scalar SSE arithmetic and
+  COMIS/UCOMIS from ordered register packets, verified private-stack coordinates
+  or exact readonly RIP bytes, preserving upper lanes and capturing unordered-aware
+  flags once. Stack coordinates assert no initialization; ordinary Rust floating-point
+  environment and initialized low-lane bytes are explicit semantic assumptions.
+  Missing or ambiguous packets and unsupported forms remain unresolved. If all recovered
+  consumers of one compare use the same condition, capture that predicate once instead
+  of unobserved flag bits; conflicting conditions keep the full CF/PF/ZF mask. Unordered
+  cases remain exact for every condition. Complete signed-half/exponent-mask scalar
+  float calls are rendered only with a unique packet whose upper lane is known zero.
+  Preserve exact 128-bit result bits, ABI register/flag clobbers and caller-frame
+  separation. Low-lane initialization and ordinary Rust floating-point environment
+  are required, as for scalar SSE arithmetic. For closed private copies with a proved
+  source and destination, preserve the original returned address, caller-save clobbers
+  and red zone, and attach only actual caller instructions as origins. Specialize
+  a shared raw result store on an immediate-producing jump edge, preserving the
+  post-store continuation and the store on every other predecessor. Keep actual
+  MOV, JMP and store origins. Bind a complete tagged byte owner construction to
+  real entry-relative stack, original hidden return and matching live pointer and
+  length; retain only proved caller instruction origins. Bind a verified returning
+  suffix replacement to the actual complete copy-count register, hidden tag store
+  and physical return; keep the typed scalar tag and every originating caller instruction.
+  At a two-predecessor scalar value merge, reuse the unique dominating branch condition
+  if the incoming edges partition by arm, even when side exits bypass the merge.
+  Check recovered entry, edge and state boundaries locally. A reach predicate requires
+  the independent postdominance proof. Resolve a closed one- or two-word projection
+  through an immediate unique frame-address predecessor. Use the physical slot''s
+  regular width-aware reaching definition at the call, preserving ordered evaluation
+  and per-word holes across invalidating writes, calls or ambiguity. Bound both
+  reads in the allocated caller frame, exclude alternate entries, and never infer
+  a nominal pointee or initialized payload from its address.'
+inputs:
+- ae_origin
+- ae_property
+- ae_root
+- ae_selected
+- ae_statement
+- aligned_input_clone
+- aligned_literal_initialization
+- asm_call_frame_readonly
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_edge
+- asm_entry
+- asm_fixed_copy_source
+- asm_flow_outside
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_has_successor
+- asm_inst
+- asm_jump_case
+- asm_jump_partial
+- asm_jump_repeated
+- asm_jump_table
+- asm_mem_reg
+- asm_multi_predecessor
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_diverges
+- asm_ordinary_edge
+- asm_ordinary_reachable
+- asm_plain_ret
+- asm_reachable
+- asm_read
+- asm_reg_alias
+- asm_register_written
+- asm_relocation_load
+- asm_return
+- asm_scalar_vector_prefix_conflict
+- asm_simple_nop
+- asm_stack_access
+- asm_stack_access_origin
+- asm_stack_call_write_origin
+- asm_stack_call_write_range
+- asm_stack_copy_origin
+- asm_stack_copy_range
+- asm_stack_copy_source
+- asm_stack_copy_source_origin
+- asm_stack_pointer
+- asm_stack_pop
+- asm_stack_push
+- asm_tail_library
+- asm_target
+- asm_transfer_diverges
+- asm_write
+- be_clobber
+- borrow_array_address_origin
+- borrow_array_read
+- borrow_array_store
+- borrow_array_update
+- borrow_bool_write
+- borrow_call_offset_read
+- borrow_call_read
+- borrow_cursor_read
+- borrow_exact_origin
+- borrow_fixed_read
+- borrow_indexed_read
+- borrow_memcpy_source
+- borrow_offset_definition
+- borrow_offset_packed_read
+- borrow_offset_read
+- borrow_packed_read
+- borrow_recovery_stop
+- borrow_slice
+- borrow_string
+- borrow_vector_math
+- borrow_vector_store
+- borrowed_split_effect
+- bounded_suffix_copy
+- bounded_suffix_origin
+- bounded_suffix_stack_origin
+- byte_dispatch_domain
+- byte_dispatch_return
+- byte_dispatch_slot
+- byte_owned_forward
+- byte_packet_transport
+- capstone_entry
+- capstone_flag_effect
+- capstone_flow
+- capstone_group
+- capstone_opcode
+- capstone_operand
+- capstone_operand_memory_register
+- capstone_operand_register
+- capstone_prefix
+- capstone_reference
+- capstone_register_access
+- capstone_x86
+- cfg_cycle_member
+- cfg_partition_edge
+- cfg_partition_member
+- cfg_rejoin
+- cfg_rejoin_member
+- data_byte
+- data_span
+- elf_link_relocation_site
+- elf_link_section_type
+- elf_readonly_span_relocated
+- fc_continuation
+- fc_edge
+- fc_node
+- fc_origin
+- fc_root
+- fc_selected
+- fc_unknown
+- fc_value
+- fcl_fixed_address
+- fcl_input
+- fcl_result
+- fcl_template
+- fcl_word_reader
+- fcu_edge
+- fcu_member
+- fcw_byte
+- fcw_summary
+- fcw_template
+- fh_init_range
+- fh_init_step
+- fh_origin
+- fh_store
+- guarded_byte_input_read
+- inline_capacity_rejection
+- inline_owned_candidate
+- inline_owned_instruction
+- inline_owned_nonempty_input
+- inline_owner_count
+- jtd_selected
+- jtr_load
+- jtr_template
+- ovc_literal_byte
+- prefix_literal_condition
+- private_constant_store_edge
+- ps_empty_call
+- ps_gcd_call
+- ps_saturating_mul_call
+- ps_target_arithmetic
+- ps_target_origin
+- return_region_constructor
+- return_region_fresh_copy
+- return_region_partial_constructor
+- return_region_recovery_stop
+- return_region_return
+- return_region_sparse_constructor
+- return_region_store
+- stack_partial_copy_preserves
+- stack_probe_member
+- stack_probe_summary
+- suffix_assignment_instruction
+- suffix_owner_assignment
+- tca_template
+- td_edge
+- td_node
+- td_origin
+- td_root
+- td_selected
+- td_unknown
+- td_value
+- token_error_forward
+- token_packet_transport
+- token_receiver_effect
+- token_receiver_instruction
+- type_return_storage_origin
+- unwind_entries_complete
+- unwind_landing_entry
+- wf_input_pair
+- wf_readonly_call
+- wf_scalar_float_call
+- wf_u128_float_call
+- whole_byte_result_candidate
+outputs:
+- itb_effect
+- itb_form
+- pbo_effect
+- pbo_form
+- pfx_condition
+- pfx_saved
+- rec_edge
+- rec_literal_byte
+- rec_literal_range
+- rec_node
+- rec_origin
+- rec_return
+- rec_stack_access
+- rec_stack_table_entry
+- rec_stack_table_pair
+- rec_stack_table_read
+- rec_unknown
+- rec_unknown_node
+- rec_value
+- rec_word_sum_pair_evidence
+- sr_used
+- ss_cell
+- ss_effect
+- ss_form
+- ss_full_slot
+- ss_index
+- ss_keep
+- ss_whole
+phase: compute
+role: analysis
+vocabulary:
+- ovm_opcode
+- ovm_prefix
+- ovs_opcode
+- ovs_position
+- rec_origin
+- sbl_keep
+- sbl_live
+- sbl_overlap
+- sbl_range
+- sbl_seed
+- sbl_seeded
+- sbl_track
+- sbl_transfer
+- sbl_transferred
+- sbp_access
+- sbp_edge
+- sbp_enabled
+- sbp_guard
+- sbp_guard_op
+- sbp_header
+- sbp_other_pred
+- sbp_pair
+- sbp_position
+- sbp_pre
+- sbp_proven
+- sbp_scope
+- sbp_term
+- sbp_window
+- sbt_access
+- sbt_affine
+- sbt_back
+- sbt_back_bypass
+- sbt_back_step
+- sbt_bad
+- sbt_bound
+- sbt_bypass
+- sbt_cell
+- sbt_const
+- sbt_demand
+- sbt_enabled
+- sbt_guard
+- sbt_has_proof
+- sbt_header
+- sbt_header_bypass
+- sbt_initial
+- sbt_initial_bad
+- sbt_live
+- sbt_ne_edge
+- sbt_need
+- sbt_position
+- sbt_proven
+- sbt_recurrence
+- sbt_role
+- sbt_seed
+- sbt_seeded
+- sbt_slot
+- sbt_source
+- sbt_source_bad
+- sbt_step
+- sbt_step_bad
+- sbt_window
+- scl_bad
+- scl_form
+- scl_keep
+- scl_literal
+- scl_live
+- scl_need
+- scl_overlap
+- scl_query
+- scl_range
+- scl_ready
+- scl_seed
+- scl_transfer
+- scl_transferred
+- sct_candidate
+- sct_has_proof
+- sct_leaf
+- sct_outside
+- sct_proven
+- sct_window
+- scv_accepted
+- scv_borrowed
+- scv_choice
+- scv_contained
+- scv_copy
+- scv_excluded
+- scv_form
+- scv_guard
+- scv_guard_bad
+- scv_guard_branch
+- scv_guard_candidate
+- scv_guard_conflict
+- scv_guard_known
+- scv_guard_literal
+- scv_guard_seed
+- scv_guard_state
+- scv_guard_value
+- scv_guard_write
+- scv_guard_zero
+- scv_has_accepted
+- scv_has_form
+- scv_leaf
+- scv_leaf_bad
+- scv_load
+- scv_map
+- scv_narrow
+- scv_need
+- scv_offset
+- scv_outside
+- scv_path_leaf
+- scv_phi_then
+- scv_ready
+- scv_root
+- sfp_arithmetic_opcode
+- sfp_compare_opcode
+- sfp_condition_template
+- sfp_opcode
+- sfp_operand_position
+- sfp_predicate_template
+- smz_width
+- sq_ancestor
+- sq_bad
+- sq_candidate
+- sq_conflict
+- sq_expected
+- sq_follow
+- sq_follow_seed
+- sq_go
+- sq_key
+- sq_match_hoisted_guard_0
+- sq_match_hoisted_guard_1
+- sq_match_hoisted_guard_10
+- sq_match_hoisted_guard_11
+- sq_match_hoisted_guard_12
+- sq_match_hoisted_guard_13
+- sq_match_hoisted_guard_14
+- sq_match_hoisted_guard_15
+- sq_match_hoisted_guard_16
+- sq_match_hoisted_guard_17
+- sq_match_hoisted_guard_18
+- sq_match_hoisted_guard_19
+- sq_match_hoisted_guard_2
+- sq_match_hoisted_guard_20
+- sq_match_hoisted_guard_21
+- sq_match_hoisted_guard_22
+- sq_match_hoisted_guard_23
+- sq_match_hoisted_guard_24
+- sq_match_hoisted_guard_25
+- sq_match_hoisted_guard_26
+- sq_match_hoisted_guard_3
+- sq_match_hoisted_guard_4
+- sq_match_hoisted_guard_5
+- sq_match_hoisted_guard_6
+- sq_match_hoisted_guard_7
+- sq_match_hoisted_guard_8
+- sq_match_hoisted_guard_9
+- sq_match_indexed_0
+- sq_match_indexed_1
+- sq_match_indexed_10
+- sq_match_indexed_11
+- sq_match_indexed_12
+- sq_match_indexed_13
+- sq_match_indexed_14
+- sq_match_indexed_15
+- sq_match_indexed_16
+- sq_match_indexed_17
+- sq_match_indexed_18
+- sq_match_indexed_19
+- sq_match_indexed_2
+- sq_match_indexed_20
+- sq_match_indexed_21
+- sq_match_indexed_22
+- sq_match_indexed_23
+- sq_match_indexed_3
+- sq_match_indexed_4
+- sq_match_indexed_5
+- sq_match_indexed_6
+- sq_match_indexed_7
+- sq_match_indexed_8
+- sq_match_indexed_9
+- sq_match_local_guard_0
+- sq_match_local_guard_1
+- sq_match_local_guard_10
+- sq_match_local_guard_11
+- sq_match_local_guard_12
+- sq_match_local_guard_13
+- sq_match_local_guard_14
+- sq_match_local_guard_15
+- sq_match_local_guard_16
+- sq_match_local_guard_17
+- sq_match_local_guard_18
+- sq_match_local_guard_19
+- sq_match_local_guard_2
+- sq_match_local_guard_20
+- sq_match_local_guard_21
+- sq_match_local_guard_22
+- sq_match_local_guard_23
+- sq_match_local_guard_3
+- sq_match_local_guard_4
+- sq_match_local_guard_5
+- sq_match_local_guard_6
+- sq_match_local_guard_7
+- sq_match_local_guard_8
+- sq_match_local_guard_9
+- sq_member
+- sq_parent
+- sq_prefix_safe
+- sq_result
+- sq_role
+- sq_role_seed
+- sq_scratch
+- sq_selected
+- sq_skip
+- sq_width
+- sr_abi
+- sr_abi_register
+- sr_active
+- sr_add_cf
+- sr_alloc
+- sr_alloc_arg
+- sr_alloc_clobber
+- sr_alloc_form
+- sr_alloc_good
+- sr_alloc_identity_conflict
+- sr_alloc_known
+- sr_alloc_library
+- sr_alloc_marker
+- sr_alloc_narrow
+- sr_alloc_role
+- sr_alloc_runtime
+- sr_alloc_stack_saved
+- sr_ambiguous
+- sr_array_store
+- sr_at
+- sr_backward
+- sr_bc_address
+- sr_bc_address_conflict
+- sr_bc_ancestor
+- sr_bc_byte
+- sr_bc_byte_request
+- sr_bc_clobber
+- sr_bc_compare
+- sr_bc_compare_other
+- sr_bc_conflict
+- sr_bc_count
+- sr_bc_count_conflict
+- sr_bc_count_good
+- sr_bc_count_known
+- sr_bc_count_narrow
+- sr_bc_count_value
+- sr_bc_effect
+- sr_bc_eq_edge
+- sr_bc_form
+- sr_bc_length_conflict
+- sr_bc_length_edge
+- sr_bc_length_edge_exists
+- sr_bc_length_in
+- sr_bc_length_input
+- sr_bc_literal
+- sr_bc_missing_byte
+- sr_bc_pair
+- sr_bc_range
+- sr_bc_ready
+- sr_bc_role
+- sr_bc_stack_saved
+- sr_bc_zero_candidate
+- sr_bc_zero_condition
+- sr_bc_zero_op
+- sr_bc_zero_other
+- sr_bc_zero_shape
+- sr_bc_zero_test
+- sr_before
+- sr_before_need
+- sr_before_need_edge
+- sr_binary
+- sr_bit_test
+- sr_bounds_arg
+- sr_bounds_good
+- sr_bounds_known
+- sr_bounds_role
+- sr_bounds_transfer
+- sr_bq_counter_register
+- sr_bq_mode
+- sr_bq_width
+- sr_branch
+- sr_branch_distinct
+- sr_bswap_width
+- sr_bt_index
+- sr_bt_shift
+- sr_bt_value
+- sr_bt_width
+- sr_carry_opcode
+- sr_carry_result
+- sr_cf_reset
+- sr_cf_value
+- sr_cfg_edge
+- sr_ci_address
+- sr_ci_before
+- sr_ci_copy
+- sr_ci_dest_width
+- sr_ci_dirty
+- sr_ci_enabled
+- sr_ci_form
+- sr_ci_has_form
+- sr_ci_has_memwrite
+- sr_ci_init
+- sr_ci_keep
+- sr_ci_located
+- sr_ci_memwrite
+- sr_ci_need
+- sr_ci_opcode
+- sr_ci_overlap
+- sr_ci_read
+- sr_ci_ready
+- sr_ci_region
+- sr_ci_scale
+- sr_ci_segment
+- sr_ci_unlocated
+- sr_ci_width
+- sr_ci_window
+- sr_ci_window_node
+- sr_cmovop
+- sr_cmp_condition
+- sr_cmp_predicate
+- sr_cond_flag
+- sr_cond_op
+- sr_condition
+- sr_const_panic
+- sr_copy_byte_available
+- sr_copy_byte_present
+- sr_copy_byte_request
+- sr_cursor_binary
+- sr_cursor_good
+- sr_cursor_input
+- sr_cursor_known
+- sr_cursor_load
+- sr_cursor_part
+- sr_cursor_relative
+- sr_cursor_sum
+- sr_cycle_cut
+- sr_cycle_probe
+- sr_def
+- sr_defop
+- sr_destination
+- sr_div_form
+- sr_div_has_read
+- sr_div_input
+- sr_div_read
+- sr_div_result
+- sr_divop
+- sr_exec
+- sr_fc_allocator
+- sr_fc_capacity
+- sr_fc_conflict
+- sr_fc_constant
+- sr_fc_copy
+- sr_fc_count
+- sr_fc_count_good
+- sr_fc_count_known
+- sr_fc_effect
+- sr_fc_form
+- sr_fc_in
+- sr_fc_move
+- sr_fc_narrow
+- sr_fc_need
+- sr_fc_operation
+- sr_fc_site
+- sr_fc_source
+- sr_fc_source_bad
+- sr_fc_stack_saved
+- sr_fc_step
+- sr_fc_test
+- sr_fc_write
+- sr_fc_zero
+- sr_fh_effect
+- sr_fh_existing_store
+- sr_fh_form
+- sr_fj_bad
+- sr_fj_destination
+- sr_fj_form
+- sr_fj_good
+- sr_fj_known
+- sr_fj_narrow
+- sr_fj_witness
+- sr_flag_after
+- sr_flag_after_need
+- sr_flag_ambiguous
+- sr_flag_before
+- sr_flag_candidate
+- sr_flag_conflict
+- sr_flag_has_unique
+- sr_flag_incomplete
+- sr_flag_kill
+- sr_flag_need
+- sr_flag_source
+- sr_flag_unique
+- sr_forward
+- sr_function_body
+- sr_good_read
+- sr_guard_branch
+- sr_guard_edge
+- sr_guard_in
+- sr_guard_piece
+- sr_has_def
+- sr_has_flow
+- sr_has_loop
+- sr_has_nested
+- sr_has_quotient_loop
+- sr_has_read
+- sr_has_retvalue
+- sr_has_slice_read
+- sr_idiv_conflict
+- sr_idiv_form
+- sr_idiv_operand
+- sr_idiv_width
+- sr_input
+- sr_jcf_bad
+- sr_jcf_compare
+- sr_jcf_compare_opcode
+- sr_jcf_edge
+- sr_jcf_has_edge
+- sr_jcf_has_guard
+- sr_jcf_piece
+- sr_jcf_ready
+- sr_jcf_test
+- sr_jcf_use
+- sr_join
+- sr_jzf_bad
+- sr_jzf_edge
+- sr_jzf_has_edge
+- sr_jzf_has_guard
+- sr_jzf_operand
+- sr_jzf_operand_op
+- sr_jzf_piece
+- sr_jzf_ready
+- sr_jzf_test
+- sr_jzf_use
+- sr_kind
+- sr_known_condition
+- sr_lea_base
+- sr_lea_binary
+- sr_lea_component_ok
+- sr_lea_form
+- sr_lea_has_read
+- sr_lea_has_register
+- sr_lea_input
+- sr_lea_present
+- sr_lea_read
+- sr_lea_register
+- sr_lea_result
+- sr_lea_role
+- sr_lea_scale
+- sr_lea_scaled
+- sr_lea_sum
+- sr_lea_width
+- sr_link
+- sr_list
+- sr_literal_ancestor
+- sr_literal_argument
+- sr_literal_byte_request
+- sr_literal_copy
+- sr_literal_has_range
+- sr_literal_has_relr
+- sr_literal_length
+- sr_literal_need
+- sr_literal_range
+- sr_literal_role
+- sr_literal_terminal
+- sr_literal_transfer
+- sr_literal_word
+- sr_live_site
+- sr_location
+- sr_logical_predicate
+- sr_logical_result
+- sr_loop_backreach
+- sr_loop_bad_cut
+- sr_loop_bad_entry
+- sr_loop_bad_external_cut
+- sr_loop_bad_flags
+- sr_loop_bad_inner
+- sr_loop_bypass
+- sr_loop_candidate
+- sr_loop_carried
+- sr_loop_cell
+- sr_loop_domain
+- sr_loop_enter
+- sr_loop_flag_def
+- sr_loop_flag_live
+- sr_loop_flat
+- sr_loop_graph
+- sr_loop_has_back
+- sr_loop_inner
+- sr_loop_internal_cut
+- sr_loop_live
+- sr_loop_member
+- sr_loop_operand_location
+- sr_loop_panic_path
+- sr_loop_proper_region
+- sr_loop_reach
+- sr_loop_read_operand
+- sr_loop_seed
+- sr_loop_seed_member
+- sr_loop_selected
+- sr_loop_shift
+- sr_loop_shift_writes
+- sr_loop_stack_write
+- sr_loop_written
+- sr_move
+- sr_mul_acc
+- sr_mul_flag_test
+- sr_mul_form
+- sr_mul_has_read
+- sr_mul_read
+- sr_mul_result
+- sr_mulop
+- sr_neg_compare
+- sr_neg_overflow
+- sr_neg_signbit
+- sr_nest_candidate
+- sr_nest_child
+- sr_nest_cut
+- sr_nest_cycle
+- sr_nest_edge
+- sr_nest_escape
+- sr_nest_external_cut
+- sr_nest_flat
+- sr_nest_path
+- sr_nest_selected
+- sr_node
+- sr_noop
+- sr_offset_binary
+- sr_offset_capture
+- sr_offset_current
+- sr_offset_current_good
+- sr_offset_current_known
+- sr_offset_effect
+- sr_offset_good
+- sr_offset_known
+- sr_offset_load
+- sr_offset_saved
+- sr_offset_sum
+- sr_offset_use
+- sr_operand
+- sr_operand_width
+- sr_original_cut
+- sr_pair_allowed
+- sr_pair_bad
+- sr_pair_copy
+- sr_pair_enabled
+- sr_pair_flag_form
+- sr_pair_has_return
+- sr_pair_immediate
+- sr_pair_last_in
+- sr_pair_load
+- sr_pair_predicate
+- sr_pair_register
+- sr_pair_return
+- sr_pair_select
+- sr_pair_select_shape
+- sr_pair_stack
+- sr_panic_call
+- sr_panic_path
+- sr_panic_prepare
+- sr_panic_taken
+- sr_partial_full
+- sr_phi_needed
+- sr_phi_piece
+- sr_pred
+- sr_pred_first
+- sr_pred_last
+- sr_pred_next
+- sr_raw_ambiguous
+- sr_raw_before
+- sr_raw_narrower
+- sr_raw_need
+- sr_raw_transfer_edge
+- sr_recovery_stop
+- sr_reserve_alignment
+- sr_reserve_ancestor
+- sr_reserve_arg
+- sr_reserve_capacity
+- sr_reserve_good
+- sr_reserve_known
+- sr_reserve_role
+- sr_reserve_terminal
+- sr_reserve_transfer
+- sr_result_condition
+- sr_sar_sign_width
+- sr_sc_ancestor
+- sr_sc_byte
+- sr_sc_effect
+- sr_sc_form
+- sr_sc_frame
+- sr_sc_fresh
+- sr_sc_full
+- sr_sc_known
+- sr_sc_missing
+- sr_sc_range
+- sr_sc_request
+- sr_sc_saved
+- sr_sc_slot
+- sr_sc_source
+- sr_sc_source_bad
+- sr_scc_address
+- sr_scc_arm
+- sr_scc_byte
+- sr_scc_complete
+- sr_scc_condition
+- sr_scc_conflict
+- sr_scc_join
+- sr_scc_missing
+- sr_scc_pred
+- sr_scc_range
+- sr_scc_ready
+- sr_scc_request
+- sr_scc_value
+- sr_search
+- sr_search_address
+- sr_search_arg
+- sr_search_capture
+- sr_search_clobber
+- sr_search_conflict
+- sr_search_edge_bad
+- sr_search_edge_refined
+- sr_search_form
+- sr_search_good
+- sr_search_guard
+- sr_search_guard_bad
+- sr_search_known
+- sr_search_library
+- sr_search_merge_refinement
+- sr_search_mode
+- sr_search_refined
+- sr_search_refinement
+- sr_search_restore_shape
+- sr_search_some_edge
+- sr_search_stack_saved
+- sr_search_start
+- sr_search_tag_branch
+- sr_search_tag_compare
+- sr_search_tag_path
+- sr_search_tag_restore
+- sr_search_tag_test
+- sr_seed
+- sr_setop
+- sr_shift_zero
+- sr_sign_extend_conflict
+- sr_sign_extend_form
+- sr_sign_extend_opcode
+- sr_slice_address
+- sr_slice_effect
+- sr_slice_fail_arg
+- sr_slice_fail_candidate
+- sr_slice_fail_conflict
+- sr_slice_fail_good
+- sr_slice_fail_known
+- sr_slice_fail_role
+- sr_slice_fail_terminal
+- sr_slice_fail_transfer
+- sr_slice_form
+- sr_slice_has_index
+- sr_slice_index
+- sr_slice_load
+- sr_spr_bad
+- sr_spr_cells
+- sr_spr_edge
+- sr_spr_load
+- sr_spr_ready
+- sr_spr_tail
+- sr_sse_movsd_opcode
+- sr_stack_exact
+- sr_stack_kill
+- sr_stack_slot
+- sr_stack_store
+- sr_stack_store_value
+- sr_status_flag
+- sr_str_fail_ancestor
+- sr_str_fail_arg
+- sr_str_fail_candidate
+- sr_str_fail_conflict
+- sr_str_fail_good
+- sr_str_fail_known
+- sr_str_fail_library
+- sr_str_fail_pointer_role
+- sr_str_fail_role
+- sr_str_fail_source
+- sr_str_fail_source_bad
+- sr_str_fail_terminal
+- sr_str_fail_transfer
+- sr_supported
+- sr_switch
+- sr_switch_arm
+- sr_switch_capture
+- sr_switch_condition
+- sr_switch_destination
+- sr_switch_equal
+- sr_switch_has_read
+- sr_switch_index
+- sr_switch_input
+- sr_switch_key_first
+- sr_switch_key_last
+- sr_switch_key_next
+- sr_switch_piece
+- sr_switch_read
+- sr_switch_target
+- sr_switch_target_first
+- sr_switch_target_last
+- sr_switch_target_next
+- sr_test_condition
+- sr_third_operand
+- sr_unknown
+- sr_upper_after
+- sr_upper_bad
+- sr_upper_before
+- sr_upper_copy
+- sr_upper_handled
+- sr_upper_keep
+- sr_upper_limit
+- sr_upper_need_after
+- sr_upper_need_before
+- sr_upper_reachable
+- sr_upper_register
+- sr_upper_site
+- sr_upper_zero
+- sr_used
+- sr_value
+- sr_vector_store
+- sr_wsp_bad
+- sr_wsp_edge
+- sr_wsp_load
+- sr_wsp_ready
+- sr_wsp_second
+- sr_wsp_sum
+- sr_wsp_tail
+- sr_zero
+- sr_zf_result
+- sra_copy
+- sra_guard
+- sra_merge
+- sra_origin
+- sra_payload
+- sra_unique
+- srcm_role
+- srd_role
+- srm_read_opcode
+- srm_width
+- ssh_form
+- ssh_opcode
+- ssr_bad
+- ssr_decode
+- ssr_ready
+- ssx_bad
+- ssx_form
+- ssx_opcode
+- sv_alias
+- sv_before
+- sv_binary_opcode
+- sv_ci_form
+- sv_ci_has_form
+- sv_ci_has_index
+- sv_ci_index
+- sv_ci_load
+- sv_ci_narrow
+- sv_ci_opcode
+- sv_clobber
+- sv_const_address
+- sv_const_byte
+- sv_const_count
+- sv_const_opcode
+- sv_const_ready
+- sv_const_request
+- sv_copy_opcode
+- sv_existing_binary
+- sv_form
+- sv_lane
+- sv_load
+- sv_load_form
+- sv_next
+- sv_reg
+- sv_scalar_opcode
+- sv_source
+- sv_store_known
+- sv_value
+- sv_xmm
+- svc_capture
+- svg_before
+- svg_conflict
+- svg_cyclic
+- svg_edge
+- svg_enabled
+- svg_function
+- svg_probe
+- svg_reachable
+- svg_register
+- svp_guard
+- svp_guard_conflict
+- svp_guard_known
+- svp_out
+- svp_pair
+- svp_phi
+- svp_pred
+- svp_pred_count
+- svz_store_opcode
+- svz_zero_opcode
+- wfr_template

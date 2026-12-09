@@ -1,0 +1,806 @@
+control: imperative
+group: recovery candidates
+guideline: Interpret stripped option accesses and private numeric, logarithmic and
+  string operations against declared variant layouts. Recover the complete eager
+  flag table, destinations and inclusive bounds for parsed unsigned values, count-field
+  projections, dynamic width decisions and ownership at both Result exits. Retain
+  instruction roles and decline unrecognized library, output or control shapes.
+  Decode only the frozen target ranges after checking the declared argument and
+  result layouts. Use the decoder's stable instruction IDs and follow private tail
+  transfers in their incoming stack frame.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_signature:
+    - name: function
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    nested_option_request:
+    - name: function
+      type: scalar
+    - name: entry
+      type: int
+    - name: choice
+      type: scalar
+    - name: record
+      type: scalar
+    - name: error
+      type: scalar
+    - name: size
+      type: int
+    - name: ok_offset
+      type: int
+    - name: error_offset
+      type: int
+  language: python
+  outputs:
+    nested_option_refusal:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    nested_option_spec:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: slot
+      type: scalar
+    - name: attribute
+      type: str
+    - name: value
+      type: scalar
+    option_record_gap:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    option_record_role:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: role
+      type: str
+    option_record_spec:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: slot
+      type: scalar
+    - name: attribute
+      type: str
+    - name: value
+      type: scalar
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Recover option-driven scalar and owned-field initializers from\
+    \ stripped Rust.\n\nResolve actual argument keys and private helper bodies,\
+    \ explore the finite flag\nand enum domains, and identify numeric and geometry\
+    \ operations by their data\nflow into the declared result.  All memory writes\
+    \ are analysis-local.\n\"\"\"\nimport bisect\nimport re\nimport struct\nfrom\
+    \ collections import defaultdict,deque\n\ndef reg(name):\n    for suffixes,\
+    \ root in [(('ax','al','ah'), 'rax'), (('bx','bl','bh'), 'rbx'),\n         \
+    \                  (('cx','cl','ch'), 'rcx'), (('dx','dl','dh'), 'rdx'),\n \
+    \                          (('si','sil'), 'rsi'), (('di','dil'), 'rdi'),\n \
+    \                          (('sp','spl'), 'rsp'), (('bp','bpl'), 'rbp')]:\n\
+    \        if name in suffixes or name == 'e'+suffixes[0]:\n            return\
+    \ root\n    return re.sub(r'^(r[0-9]+)[dwb]$', r'\\1', name or '')\n\nclass\
+    \ Code:\n    def __init__(self, image):\n        self.image = image\n      \
+    \  self.text = image.section('.text')\n        self.rodata = image.section('.rodata')\n\
+    \        self.cache = {}\n        self.raw_sizes = {}\n        self.reloc =\
+    \ {r['offset']:r['symbol'] for r in image.relocations() if r['symbol']}\n  \
+    \      self.link = {}\n        self.frames = {}\n        header = image.section('.eh_frame_hdr')\n\
+    \        if header and header.data[:4] == bytes((1,27,3,59)):\n            size\
+    \ = int.from_bytes(header.data[8:12], 'little')\n            if size * 8 + 12\
+    \ <= len(header.data):\n                for rel, pos in struct.iter_unpack('<ii',\
+    \ header.data[12:12+8*size]):\n                    self.frames[header.address+rel]\
+    \ = header.address+pos\n        self.starts = sorted(self.frames)\n\n\n    def\
+    \ location(self, addr):\n        val = self.readonly(addr,16)\n        if len(val)==16:\n\
+    \            ptr, length = struct.unpack('<QQ',val)\n            if 4 <= length\
+    \ <= 420:\n                data=self.readonly(ptr,length)\n                if\
+    \ data.endswith(b'.rs') and all(32 <= b <= 126 for b in data):\n           \
+    \         return data.decode()\n        return ''\n\n\n    def symbol(self,\
+    \ dest):\n        if dest in self.link:\n            return self.link[dest]\n\
+    \        name=self.reloc.get(dest,'')\n        section=self.image.section_at(dest)\n\
+    \        if not name and section and section.name.startswith('.plt'):\n    \
+    \        for pc,(m,a,_) in self.decode(dest,16).items():\n                if\
+    \ m=='jmp' and len(a)==1 and a[0][0]=='m' and not(a[0][1] or a[0][2]):\n   \
+    \                 name=self.reloc.get(a[0][4],'')\n                    break\n\
+    \        self.link[dest]=name\n        return name\n\n    def body(self, addr):\n\
+    \        if addr in self.cache:\n            return self.cache[addr]\n     \
+    \   self.cache[addr]=None\n        if not self.text.address <= addr < self.text.address+self.text.size:\n\
+    \            return\n        pos=self.frames.get(addr)\n        data=self.image.read(pos,16)\
+    \ if pos else b''\n        if len(data)==16 and pos+8+int.from_bytes(data[8:12],'little',signed=True)==addr:\n\
+    \            size=int.from_bytes(data[12:16],'little')\n        else:\n    \
+    \        idx=bisect.bisect_right(self.starts,addr)\n            size=min(self.starts[idx]-addr\
+    \ if idx<len(self.starts) else 256,512)\n        if not 0<size<=32768 or len(self.cache)>600:\n\
+    \            return\n        self.raw_sizes[addr]=size\n        code=self.decode(addr,size)\n\
+    \        if addr not in code:\n            return\n        reachable=region(code,addr)\n\
+    \        code={pc:row for pc,row in code.items() if pc in reachable}\n     \
+    \   calls={}; paths=set(); refs=set()\n        for pc,(m,a,next_pc) in code.items():\n\
+    \            if m=='call' or m=='jmp':\n                dest=destination(a)\n\
+    \                if dest and (m=='call' or dest not in code):\n            \
+    \        calls[pc]=dest\n            elif not m.startswith('j'):\n         \
+    \       for op in a:\n                    ptr=op[1] if op[0]=='i' else op[4]\
+    \ if op[0]=='m' and not(op[1] or op[2]) else 0\n                    if self.readonly(ptr,1):\n\
+    \                        refs.add(ptr)\n                        path=self.location(ptr)\n\
+    \                        if path: paths.add(path)\n        info=(code,calls,paths,refs)\n\
+    \        self.cache[addr]=info\n        return info\n\n    def walk(self, addr,\
+    \ depth, limit=50):\n        seen=set(); queue=deque([(addr,0)])\n        while\
+    \ queue and len(seen)<limit:\n            p,d=queue.popleft()\n            if\
+    \ p in seen or self.symbol(p):\n                continue\n            seen.add(p)\n\
+    \            b=self.body(p)\n            if b:\n                yield p,b\n\
+    \                if d<depth:\n                    queue.extend((t,d+1) for t\
+    \ in b[1].values() if t not in seen)\n\ndef destination(args):\n    if not args:\n\
+    \        return\n    op=args[0]\n    if op[0]=='i':\n        return op[1]\n\
+    \    if op[0]=='m' and not(op[1] or op[2]):\n        return op[4]\n\ndef successors(code,pc):\n\
+    \    m,a,n=code[pc]\n    if m in ('ret','retf','ud2','int3'):\n        return\
+    \ ()\n    if m.startswith('j'):\n        target=destination(a)\n        return\
+    \ tuple(p for p in ((target,) if m=='jmp' else (target,n)) if p in code)\n \
+    \   return (n,) if n in code else ()\n\ndef region(code, start, stop=()):\n\
+    \    todo=[start]; seen=set()\n    while todo:\n        pc=todo.pop()\n    \
+    \    if pc in seen or pc not in code or pc in stop:\n            continue\n\
+    \        seen.add(pc)\n        todo.extend(successors(code,pc))\n    return\
+    \ seen\n\ndef argument_constants(code):\n    heads=set()\n    for m,a,n in code.values():\n\
+    \        if m.startswith('j'):\n            target=destination(a)\n        \
+    \    if target:heads.add(target)\n            heads.add(n)\n    registers={};\
+    \ result={}\n    for pc,(m,a,n) in sorted(code.items()):\n        if pc in heads:\n\
+    \            registers={}\n        if m=='call' or m=='jmp':\n            result[pc]=registers.copy()\n\
+    \            for r in ('rdi','rsi','rdx','rcx','r8','r9','r10','r11','rax'):\n\
+    \                registers.pop(r,None)\n        elif a and a[0][0]=='r' and\
+    \ m not in ('test','cmp','push'):\n            dest=a[0][1]; value=None\n  \
+    \          if len(a)==2:\n                y=a[1]\n                if m in ('mov','movabs'):\n\
+    \                    value=y[1] if y[0]=='i' else registers.get(y[1]) if y[0]=='r'\
+    \ else None\n                elif m=='lea' and y[0]=='m' and not y[1] and not\
+    \ y[2]:\n                    value=y[4]\n                elif m=='xor' and y==a[0]:\n\
+    \                    value=0\n            if value is None:registers.pop(dest,None)\n\
+    \            else:registers[dest]=value\n    return result\n\ndef text_pair(view,ptr,length):\n\
+    \    if type(ptr)!=int or type(length)!=int or not 0<length<=192:return\n  \
+    \  raw=view.readonly(ptr,length)\n    if len(raw)==length and all(b in (9,10)\
+    \ or b>=32 for b in raw):\n        try:return raw.decode('utf-8')\n        except\
+    \ UnicodeDecodeError:return\n\nclass BinarySection:\n    def __init__(self,\
+    \ binary, row):\n        self.binary=binary\n        self.name=row['name'];self.address=row['address'];self.size=row['size'];self.flags=row['flags']\n\
+    \    @property\n    def data(self):\n        total=self.size\n        return\
+    \ b''.join(self.binary.read(self.address+i,min(65536,total-i)) for i in range(0,total,65536))\n\
+    \nclass OptionImage:\n    def __init__(self,binary,entry):\n        self.binary=binary;self.entry=entry\n\
+    \        self.areas=[BinarySection(binary,row) for row in binary.query(operation='sections')['sections']\n\
+    \                    if row['flags']&2 and row['size']]\n        self.by_name={sec.name:sec\
+    \ for sec in self.areas}\n        self.page={}\n    def section(self,name):\n\
+    \        return self.by_name.get(name)\n    def section_at(self,addr):\n   \
+    \     return next((sec for sec in self.areas if sec.address<=addr<sec.address+sec.size),None)\n\
+    \    def relocations(self):\n        return self.binary.query(operation='relocations')['relocations']\n\
+    \    def read(self,addr,n):\n        if not n:return b''\n        sec=self.section_at(addr)\n\
+    \        if not sec or addr+n>sec.address+sec.size or sec.name=='.bss':return\
+    \ b''\n        offset=addr-sec.address;page=offset//4096*4096\n        if (sec.name,page)\
+    \ not in self.page:\n            self.page[sec.name,page]=self.binary.read(sec.address+page,min(4096,sec.size-page))\n\
+    \        data=self.page[sec.name,page][offset-page:offset-page+n]\n        if\
+    \ len(data)<n:return data+self.read(addr+len(data),n-len(data))\n        return\
+    \ data\n\nclass OptionView(Code):\n    def __init__(self,image):\n        super().__init__(image)\n\
+    \        self.decoded={}\n        self.ids={}\n    def readonly(self,addr,n):\n\
+    \        return self.image.read(addr,n) if type(addr)==int and self.rodata.address<=addr<=addr+n<=self.rodata.address+self.rodata.size\
+    \ else b''\n    def decode(self,addr,n):\n        if (addr,n) in self.decoded:return\
+    \ self.decoded[addr,n]\n        result={}\n        for row in self.image.binary.decode(addr,n):\n\
+    \            pc=row['address'];size=row['size'];args=[]\n            self.ids[pc]=row['id']\n\
+    \            if row.get('undecoded') or row.get('detail_error'):continue\n \
+    \           names=row['register_names']\n            def regname(key):\n   \
+    \             return reg(names.get(str(key),names.get(key,'')))\n          \
+    \  for op in row['operands']:\n                k=op['type'];w=op['size']\n \
+    \               if k==1:a=('r',regname(op['register']),w)\n                elif\
+    \ k==2:a=('i',op['immediate'],w)\n                elif k==3:\n             \
+    \       mem=op['memory'];base=regname(mem['base']);index=regname(mem['index'])\n\
+    \                    if mem['segment'] and 'nop' not in row['mnemonic']:\n \
+    \                       args.append(('?',));continue\n                    disp=mem['disp']\n\
+    \                    if base=='rip':base='';disp+=pc+size\n                \
+    \    a=('m',base,index,mem['scale'],disp,w)\n                else:a=('?',)\n\
+    \                args.append(a)\n            result[pc]=(row['mnemonic'],tuple(args),pc+size)\n\
+    \        self.decoded[addr,n]=result\n        return result\n\n\n\nimport math\n\
+    import itertools\n\nclass OptionShape(ValueError):\n    pass\n\nclass UnwrapOption(OptionShape):\n\
+    \    pass\n\nclass OptionOverflow(OptionShape):\n    pass\n\ndef op_require(condition,\
+    \ explanation):\n    if not condition:\n        raise OptionShape(explanation)\n\
+    \ndef op_int(value, width):\n    return int(value % (1 << (8 * width))).to_bytes(width,\
+    \ 'little')\n\ndef op_signed(value, width):\n    top = 1 << (width * 8 - 1)\n\
+    \    return (value ^ top) - top\n\ndef op_query_sites(view, code):\n    # Direct\
+    \ Boolean lookups can be eager. Shared success branches then fetch\n    # typed\
+    \ values with either the Option ABI or the try_get_one Result ABI.\n    constants\
+    \ = argument_constants(code)\n    early = []\n    for pc,(m,args,n) in sorted(code.items()):\n\
+    \        if m.startswith('j') or m == 'ret':\n            break\n        if\
+    \ m == 'call':\n            early.append(pc)\n    if not 1 < len(early) <= 5:\n\
+    \        return\n    sites = {}\n    for pc, regs in constants.items():\n  \
+    \      m, args, n = code[pc]\n        if m != 'call' or not destination(args):\n\
+    \            continue\n        choices = [(reg, text_pair(view, regs.get(reg),\
+    \ regs.get(size)))\n                   for reg,size in (('rsi','rdx'),('rdx','rcx'))]\n\
+    \        choices = [(reg,txt) for reg,txt in choices if txt and re.fullmatch(r'[-_a-zA-Z0-9]+',txt)]\n\
+    \        if len(choices) != 1:\n            continue\n        reg,key = choices[0]\n\
+    \        sites[pc] = (key,reg,destination(args))\n    if not all(pc in sites\
+    \ and sites[pc][1]=='rsi' for pc in early):\n        return\n    getters = {pc:row\
+    \ for pc,row in sites.items() if pc not in early}\n    if len(getters)<2 or\
+    \ len({key for key,_,_ in getters.values()})!=len(getters):\n        return\n\
+    \    api = {}\n    keys = {key for key,_,_ in getters.values()}\n    for pc\
+    \ in early:\n        key,reg,entry = sites[pc]\n        kind = 'contains_id'\
+    \ if key in keys else 'get_flag'\n        if entry in api and api[entry]!=kind:return\n\
+    \        api[entry]=kind\n    if set(api.values())!={'contains_id','get_flag'}:return\n\
+    \    for pc,(key,reg,entry) in getters.items():\n        if entry in api and\
+    \ api[entry]!='value':return\n        api[entry]='value'\n    # Require the\
+    \ pinned argument-matches library on every typed access and\n    # Boolean flag.\
+    \ Presence can inline to a pure slice comparison.\n    for entry,kind in api.items():\n\
+    \        if kind=='contains_id':continue\n        if not any('/clap_builder-'\
+    \ in path and path.endswith('/parser/matches/arg_matches.rs')\n            \
+    \       for _,body in view.walk(entry,2,28) for path in body[2]):return\n  \
+    \  return {pc:(key,api[entry],reg,entry) for pc,(key,reg,entry) in sites.items()},early\n\
+    \nclass OptionMachine:\n    # Integer and packed-SSE interpretation for recovering\
+    \ paths and layouts.\n    # All writes live in an analysis-local sparse memory.\
+    \ Unwritten padding has\n    # a separate validity mask; it can be copied but\
+    \ never choose a branch.\n    def __init__(self, model, flags, values, strategy):\n\
+    \        self.model=model\n        self.view=model['view']\n        self.mem={};self.regs={};self.flag=None;self.path=[];self.math_sites=set()\n\
+    \        self.out=1<<46; self.matches=self.out+(1<<16);self.strategy=self.matches+(1<<16)\n\
+    \        self.stack=1<<44;self.heap=self.out+(1<<20);self.heap_base=self.heap;self.inputs_ready=False\n\
+    \        self.regs.update(rsp=op_int(self.stack,8),rdi=op_int(self.out,8),\n\
+    \                         rsi=op_int(self.matches,8),rdx=op_int(self.strategy,8))\n\
+    \        self.flags=flags;self.values=values;self.events=[]\n        self.comparisons=[];self.logs=[];self.owners={};self.libraries=set();self.divisions=[]\n\
+    \        for offset,val in strategy.items():self.put(self.strategy+offset,op_int(val,8))\n\
+    \        self.count=0\n        self.inputs_ready=True\n    def alloc(self,data):\n\
+    \        address=self.heap; self.heap+=(max(1,len(data))+31)//16*16\n      \
+    \  self.put(address,data)\n        return address\n    def put(self,addr,data):\n\
+    \        op_require(self.stack-(1<<18)<=addr<self.stack+(1<<12) or self.out<=addr<self.out+(1<<29),'write\
+    \ outside local memory')\n        if self.inputs_ready and self.matches<=addr<self.heap_base:raise\
+    \ OptionShape('write to borrowed argument')\n        for j,b in enumerate(data):self.mem[addr+j]=b\n\
+    \    def read(self,addr,n):\n        op_require(n<=4096,'oversized scalar copy')\n\
+    \        if self.strategy<=addr<self.strategy+(1<<12) and self.inputs_ready:self.math_sites.add(self.top_pc)\n\
+    \        if addr<self.stack-(1<<18):\n            if n==8 and addr in self.view.reloc:return\
+    \ op_int(addr,8)\n            result=self.view.image.read(addr,n)\n        \
+    \    op_require(len(result)==n,'unmapped immutable read')\n            return\
+    \ result\n        return tuple(self.mem.get(addr+j) for j in range(n))\n   \
+    \ def addr(self,op):\n        _,base,index,scale,offset,w=op\n        return\
+    \ ((self.reg(base) if base else 0)+(self.reg(index)*scale if index else 0)+offset)%(1<<64)\n\
+    \    def rawreg(self,name):\n        return self.regs.get(name, (None,)*(16\
+    \ if name.startswith('xmm') else 8))\n    def reg(self,name,n=8):\n        return\
+    \ self.integer(self.rawreg(name)[:n])\n    def integer(self,data):\n       \
+    \ op_require(isinstance(data,bytes) or None not in data,'use of undefined scalar')\n\
+    \        return int.from_bytes(bytes(data),'little')\n    def raw(self,op,n=None):\n\
+    \        kind=op[0]\n        if n is None:n=op[-1]\n        if kind=='i':return\
+    \ op_int(op[1],n)\n        if kind=='r':return self.rawreg(op[1])[:n]\n    \
+    \    if kind=='m':return self.read(self.addr(op),n)\n        raise OptionShape('unknown\
+    \ operand')\n    def val(self,op,n=None):\n        return self.integer(self.raw(op,n))\n\
+    \    def write(self,op,data):\n        if op[0]=='m':\n            self.put(self.addr(op),data)\n\
+    \        else:\n            name=op[1]; tail=self.rawreg(name)[len(data):]\n\
+    \            if len(data)==4 and not name.startswith('xmm'):tail=bytes(4)\n\
+    \            self.regs[name]=tuple(data)+tuple(tail)\n    def set(self,op,value):\n\
+    \        self.write(op,op_int(value,op[-1]))\n    def float(self,op):\n    \
+    \    return struct.unpack('<d',bytes(self.raw(op,8)))[0]\n    def fset(self,op,value):\n\
+    \        self.write(op,struct.pack('<d',value))\n    def cond(self,name):\n\
+    \        op_require(self.flag is not None,'branch with unspecified flags')\n\
+    \        zero,carry,sign,overflow,parity=self.flag\n        cond={'e':zero,'z':zero,'ne':not\
+    \ zero,'nz':not zero,\n              'b':carry,'c':carry,'ae':not carry,'nb':not\
+    \ carry,\n              'be':zero or carry,'a':not(zero or carry),\n       \
+    \       's':sign,'ns':not sign,'o':overflow,'no':not overflow,\n           \
+    \   'l':sign!=overflow,'le':zero or sign!=overflow,\n              'ge':sign==overflow,'g':not\
+    \ zero and sign==overflow,'p':parity,'np':not parity}\n        op_require(name\
+    \ in cond,'unsupported condition '+name)\n        return cond[name]\n    def\
+    \ arithmetic(self,m,a):\n        w=a[0][-1];mod=1<<(8*w);mask=mod-1\n      \
+    \  x=self.val(a[0]);y=self.val(a[1])&mask if len(a)>1 else 1\n        if m=='neg':y=x;x=0\n\
+    \        zs=m in ('cmp','sub','dec','neg')\n        if m in ('and','test'):z=x&y\n\
+    \        elif m=='or':z=x|y\n        elif m=='xor':z=x^y\n        else:z=x-y\
+    \ if zs else x+y\n        if m in ('cmp','test'):self.comparisons.append((self.loc,m,x,y,w))\n\
+    \        ar=m in ('cmp','add','sub','inc','dec','neg')\n        carry=(x<y if\
+    \ zs else z>=mod) if ar else False\n        overflow=(not -mod//2<= (op_signed(x,w)-op_signed(y,w)\
+    \ if zs else op_signed(x,w)+op_signed(y,w))<mod//2) if ar else False\n     \
+    \   if m in ('inc','dec') and self.flag is not None:carry=self.flag[1]\n   \
+    \     z&=mask\n        self.flag=(z==0,carry,z>=mod//2,overflow,(z&255).bit_count()%2==0)\n\
+    \        if m not in ('cmp','test'):self.set(a[0],z)\n    def change_stack(self,delta):\n\
+    \        sp=self.reg('rsp')+delta;self.regs['rsp']=op_int(sp,8);return sp\n\
+    \    def transfer(self,site,dest,depth,tail=False):\n        if site in self.model['sites']:\n\
+    \            key,kind,which,entry=self.model['sites'][site]\n            receiver=self.reg('rsi'\
+    \ if which=='rdx' else 'rdi')\n            op_require(receiver==self.matches,'lookup\
+    \ receiver')\n            datareg='rdx' if which=='rdx' else 'rsi';lenreg='rcx'\
+    \ if which=='rdx' else 'rdx'\n            op_require(bytes(self.read(self.reg(datareg),self.reg(lenreg)))==key.encode(),'lookup\
+    \ key bytes')\n            self.events.append((site,key,kind))\n           \
+    \ slot=self.reg('rdi')\n            self.clobber()\n            if kind!='value':\n\
+    \                self.regs['rax']=(int(self.flags.get(key,False)),)+(None,)*7\n\
+    \            else:\n                text=self.values.get(key);p=0\n        \
+    \        if text is not None:\n                    ptr=self.alloc(text)\n  \
+    \                  p=self.alloc(op_int(len(text),8)+op_int(ptr,8)+op_int(len(text),8))\n\
+    \                    self.owners[key]=p\n                if which=='rsi':self.regs['rax']=op_int(p,8)\n\
+    \                else:\n                    tag=self.model['try_tags'][site]\n\
+    \                    self.put(slot,op_int(tag,4));self.put(slot+8,op_int(p,8))\n\
+    \            self.flag=None\n            return\n        symbol=self.view.symbol(dest)\n\
+    \        if symbol:\n            self.library(symbol)\n            returned={r:self.regs[r]\
+    \ for r in ('rax','xmm0') if r in self.regs and\n                      ((r=='xmm0'\
+    \ and symbol=='log') or (r=='rax' and (symbol in ('memcpy','memmove','memset')\n\
+    \                       or '5Clone5clone' in symbol or '6String15from_utf8_lossy'\
+    \ in symbol or 'rust_alloc' in symbol or 'try_allocate_in' in symbol)))}\n \
+    \           self.clobber();self.regs.update(returned)\n            self.flag=None\n\
+    \            return\n        if not tail:self.put(self.change_stack(-8),op_int(self.next_pc,8))\n\
+    \        self.execute(dest,depth+1)\n        if not tail:self.change_stack(8)\n\
+    \    def clobber(self):\n        for r in ('rax','rdi','rsi','rdx','rcx','r8','r9','r10','r11'):\n\
+    \            self.regs.pop(r,None)\n        for i in range(16):self.regs.pop('xmm'+str(i),None)\n\
+    \    def library(self,symbol):\n        self.libraries.add(symbol)\n       \
+    \ def arg(k):return self.reg(('rdi','rsi','rdx','rcx','r8','r9')[k])\n     \
+    \   if '6option13unwrap_failed' in symbol and self.events:\n            raise\
+    \ UnwrapOption(self.events[-1][1])\n        if 'panic_const_add_overflow' in\
+    \ symbol:raise OptionOverflow('checked add')\n        if symbol in ('memcpy','memmove'):\n\
+    \            data=self.read(arg(1),arg(2));self.put(arg(0),data);self.regs['rax']=op_int(arg(0),8)\n\
+    \        elif symbol=='memset':\n            self.put(arg(0),bytes([arg(1)&255])*arg(2));self.regs['rax']=op_int(arg(0),8)\n\
+    \        elif 'rust_no_alloc_shim' in symbol or 'rust_dealloc' in symbol or\
+    \ (('3VechE' in symbol or '6RawVechE' in symbol) and '4drop4Drop4drop' in symbol):\n\
+    \            pass\n        elif symbol.endswith('___rust_alloc') or symbol.endswith('___rust_alloc_zeroed'):\n\
+    \            op_require(arg(0)<=4096,'large allocation')\n            self.regs['rax']=op_int(self.alloc([None]*arg(0)),8)\n\
+    \        elif ('6String' in symbol or '8OsString' in symbol) and '5Clone5clone'\
+    \ in symbol:\n            to,src=arg(0),arg(1);n=self.integer(self.read(src+16,8));p=self.integer(self.read(src+8,8))\n\
+    \            fresh=self.alloc(self.read(p,n));self.put(to,op_int(n,8)+op_int(fresh,8)+op_int(n,8))\n\
+    \            self.regs['rax']=op_int(to,8)\n        elif '11RawVecInner15try_allocate_in'\
+    \ in symbol:\n            op_require(arg(1)<=4096 and arg(3)==arg(4)==1,'byte\
+    \ allocation')\n            ptr=self.alloc([None]*arg(1))\n            self.put(arg(0),op_int(0,8)+op_int(arg(1),8)+op_int(ptr,8))\n\
+    \            self.regs['rax']=op_int(arg(0),8)\n        elif '6String15from_utf8_lossy'\
+    \ in symbol:\n            original=bytes(self.read(arg(1),arg(2)))\n       \
+    \     lossy=original.decode('utf-8',errors='replace').encode('utf-8')\n    \
+    \        ptr=arg(1) if lossy==original else self.alloc(lossy)\n            cap=(1<<63)\
+    \ if lossy==original else len(lossy)\n            self.put(arg(0),op_int(cap,8)+op_int(ptr,8)+op_int(len(lossy),8))\n\
+    \            self.regs['rax']=op_int(arg(0),8)\n        elif symbol=='log':\n\
+    \            x=struct.unpack('<d',bytes(self.rawreg('xmm0')[:8]))[0]\n     \
+    \       self.logs.append(x)\n            self.regs['xmm0']=struct.pack('<d',math.log(x)\
+    \ if x>0 else float('-inf') if x==0 else float('nan'))+bytes(8)\n        else:raise\
+    \ OptionShape('unrecognized library call '+symbol)\n    def execute(self,entry,depth=0):\n\
+    \        op_require(depth<48,'private call depth')\n        c=self.model['bodies'].get(entry)\n\
+    \        if c is None:\n            b=self.view.body(entry)\n            op_require(b\
+    \ is not None,'missing private body '+str(entry))\n            c=self.view.decode(entry,self.view.raw_sizes[entry])\n\
+    \            self.model['bodies'][entry]=c\n        pc=entry\n        while\
+    \ pc in c:\n            self.count+=1\n            op_require(self.count<=80000,'bounded\
+    \ option path')\n            self.loc=pc;m,a,n=c[pc]\n            if depth==0:self.path.append(pc);self.top_pc=pc\n\
+    \            if m=='ret':return\n            if m in ('nop','endbr64') or m.endswith('\
+    \ nop'):pass\n            elif m=='call' or m=='jmp':\n                target=self.val(a[0])\n\
+    \                if m=='jmp' and target in c:n=target\n                else:\n\
+    \                    log_count=len(self.logs)\n                    self.next_pc=n\n\
+    \                    self.transfer(pc,target,depth,tail=m=='jmp')\n        \
+    \            if depth==0 and log_count!=len(self.logs):self.math_sites.add(pc)\n\
+    \                    if m=='jmp':return\n            elif m.startswith('j'):\n\
+    \                if self.cond(m[1:]):n=destination(a)\n            elif m in\
+    \ ('push','pop'):\n                if m=='push':\n                    data=self.raw(a[0],8);self.put(self.change_stack(-8),data)\n\
+    \                else:\n                    data=self.read(self.reg('rsp'),8);self.change_stack(8);self.write(a[0],data)\n\
+    \            elif m=='lea':self.set(a[0],self.addr(a[1]))\n            elif\
+    \ m in ('mov','movabs','movaps','movups','movdqa','movdqu','movapd','movupd'):\n\
+    \                self.write(a[0],self.raw(a[1],a[0][-1]))\n            elif\
+    \ m in ('movq','movd','movsd','movss'):\n                size=8 if m in ('movq','movsd')\
+    \ else 4\n                data=tuple(self.raw(a[1],size))\n                if\
+    \ a[0][0]=='r' and a[0][1].startswith('xmm') and (m in ('movq','movd') or a[1][0]=='m'):\n\
+    \                    data+=tuple(bytes(16-size))\n                self.write(a[0],data)\n\
+    \            elif m in ('movzx','movsx','movsxd'):\n                v=self.val(a[1]);self.set(a[0],v\
+    \ if m=='movzx' else op_signed(v,a[1][-1]))\n            elif m in ('xor','xorps','xorpd','pxor')\
+    \ and a[0]==a[1]:\n                self.set(a[0],0)\n                if m=='xor':self.flag=(True,False,False,False,True)\n\
+    \            elif m in ('cmp','test','add','sub','neg','inc','dec','and','or','xor'):\n\
+    \                self.arithmetic(m,a)\n            elif m.startswith('set'):self.set(a[0],int(self.cond(m[3:])))\n\
+    \            elif m.startswith('cmov'):\n                if self.cond(m[4:]):self.write(a[0],self.raw(a[1]))\n\
+    \            elif m in ('shl','shr','sar'):\n                x=self.val(a[0]);w=a[0][-1];shift=self.val(a[1])&(63\
+    \ if w==8 else 31)\n                if shift:\n                    z=x<<shift\
+    \ if m=='shl' else (op_signed(x,w) if m=='sar' else x)>>shift\n            \
+    \        self.set(a[0],z);z=self.val(a[0])\n                    carry=bool((x\
+    \ << shift >> (8*w))&1) if m=='shl' else bool(x>>(shift-1)&1)\n            \
+    \        sign=bool(z>>(w*8-1));ov=(sign!=carry if m=='shl' else bool(x>>(8*w-1))\
+    \ if m=='shr' else False)\n                    self.flag=(z==0,carry,sign,ov,(z&255).bit_count()%2==0)\n\
+    \            elif m=='mul':\n                w=a[0][-1]; z=self.reg('rax',w)*self.val(a[0]);high=z>>(8*w)\n\
+    \                self.write(('r','rax',w),op_int(z,w));self.write(('r','rdx',w),op_int(high,w))\n\
+    \                self.flag=(False,high!=0,False,high!=0,False)\n           \
+    \ elif m=='imul' and len(a)>=2:\n                x=a[1] if len(a)==3 else a[0];y=a[-1]\n\
+    \                w=a[0][-1];z=op_signed(self.val(x),w)*op_signed(self.val(y)&((1<<(w*8))-1),w)\n\
+    \                self.set(a[0],z);ov=z!=op_signed(self.val(a[0]),w);self.flag=(False,ov,False,ov,False)\n\
+    \            elif m=='punpckldq':\n                x=self.raw(a[0]);y=self.raw(a[1])\n\
+    \                self.write(a[0],tuple(x[:4])+tuple(y[:4])+tuple(x[4:8])+tuple(y[4:8]))\n\
+    \            elif m=='unpckhpd':\n                self.write(a[0],tuple(self.raw(a[0])[8:16])+tuple(self.raw(a[1])[8:16]))\n\
+    \            elif m=='subpd':\n                xs=struct.unpack('<dd',bytes(self.raw(a[0])));ys=struct.unpack('<dd',bytes(self.raw(a[1])))\n\
+    \                self.write(a[0],struct.pack('<dd',xs[0]-ys[0],xs[1]-ys[1]))\n\
+    \            elif m in ('addsd','subsd','divsd','mulsd'):\n                x=self.float(a[0]);y=self.float(a[1])\n\
+    \                if m=='divsd':self.divisions.append((x,y))\n              \
+    \  self.fset(a[0],x+y if m=='addsd' else x-y if m=='subsd' else x/y if m=='divsd'\
+    \ else x*y)\n            elif m in ('ucomisd','comisd'):\n                x=self.float(a[0]);y=self.float(a[1]);unord=math.isnan(x)\
+    \ or math.isnan(y);self.flag=(x==y or unord,x<y or unord,False,False,unord)\n\
+    \            elif m=='cvtsi2sd':self.fset(a[0],float(op_signed(self.val(a[1]),a[1][-1])))\n\
+    \            elif m=='cvttsd2si':\n                x=self.float(a[1]);top=1<<(a[0][-1]*8-1);self.set(a[0],int(x)\
+    \ if -top<=x<top else -top)\n            else:raise OptionShape('unsupported\
+    \ '+m+' at '+hex(pc))\n            pc=n\n        raise OptionShape('control\
+    \ leaves decoded body '+hex(pc))\n\ndef option_model(view,code):\n    result=op_query_sites(view,code)\n\
+    \    if not result:return\n    sites,early=result;try_tags={}\n    for pc,(key,kind,which,ent)\
+    \ in sites.items():\n        if kind=='value' and which=='rdx':\n          \
+    \  q=code[pc][2]\n            for _ in range(12):\n                if q not\
+    \ in code:break\n                m,a,n=code[q]\n                if m=='cmp'\
+    \ and a[0][0]=='m' and a[1][0]=='i' and code.get(n,('',))[0]=='jne':\n     \
+    \               try_tags[pc]=a[1][1];break\n                if m=='call' or\
+    \ m.startswith('j'):break\n                q=n\n            if pc not in try_tags:return\n\
+    \    return dict(view=view,bodies={view.image.entry:code},sites=sites,early=early,try_tags=try_tags)\n\
+    \n\n\nIDENT=r'[A-Za-z_][A-Za-z_0-9]*'\n\ndef op_one(xs,description):\n    rows=list(xs)\n\
+    \    op_require(len(rows)==1,description)\n    return rows[0]\n\ndef option_path(path):\n\
+    \    parts=path.split('::')\n    op_require(len(parts)>=2 and all(re.fullmatch(IDENT,p)\
+    \ for p in parts),'local type path')\n    return 'crate::'+'::'.join(parts[1:])\n\
+    \nclass OptionLayout:\n    def __init__(self,s,f):\n        ts={t:(k,n,w) for\
+    \ t,k,n,w,_ in s['declared_type']}\n        args={(t,i):a for t,i,a in s['declared_type_arg']}\n\
+    \        self.fields=defaultdict(list);variants=defaultdict(list)\n        values={(t,i):v\
+    \ for t,i,v in s['declared_discriminant']}\n        tags={t:(off,w) for t,off,w\
+    \ in s['declared_tag']}\n        for t,i,n,u in s['declared_variant']:\n   \
+    \         variants[t].append((n,u,values.get((t,i))))\n        for t,i,n,v,off,w,_\
+    \ in sorted(s['declared_field']):\n            self.fields[t].append((n,v,off,w))\n\
+    \        params=sorted((i,n,t,decl) for g,i,n,t,decl in s['declared_param']\
+    \ if g==f)\n        op_require(len(params)==2 and all(ts.get(t,('',))[0]=='&'\
+    \ and re.fullmatch(IDENT,n) for i,n,t,decl in params),'two shared inputs')\n\
+    \        (_,self.matches,m,_),(_,self.strategy,d,_)=params\n        op_require(ts[args[m,0]][1]=='clap_builder::parser::matches::arg_matches::ArgMatches','clap\
+    \ argument matches')\n        outer=args[d,0]\n        op_require(outer in tags,'enum\
+    \ strategy')\n        self.strategy_path=option_path(ts[outer][1])\n       \
+    \ self.explicit={v:n for n,u,v in variants[outer] if v is not None}\n      \
+    \  self.strategy_tag,self.strategy_tag_width=tags[outer]\n        self.active,arm,_=op_one((x\
+    \ for x in variants[outer] if x[2] is None),'nested enum arm')\n        _,inner,shift,_=op_one(self.fields[arm],'singular\
+    \ nested strategy')\n        self.inner_tag,self.inner_width=tags[inner]\n \
+    \       self.inner_tag+=shift\n        op_require(self.inner_tag==self.strategy_tag\
+    \ and self.inner_width==self.strategy_tag_width and\n                   self.inner_width\
+    \ in (1,2,4,8) and bool(self.explicit),'shared enum discriminant')\n       \
+    \ self.inner_path=option_path(ts[inner][1])\n        self.nested={}\n      \
+    \  for n,u,v in variants[inner]:\n            fields=self.fields[u]\n      \
+    \      op_require(v is not None and v not in self.explicit and re.fullmatch(IDENT,n)\
+    \ and fields and\n                       all(k=='__'+str(i) and ts[t][1]=='u64'\
+    \ and w==8 for i,(k,t,off,w) in enumerate(fields)),'integer tuple strategy')\n\
+    \            self.nested[v]=(n,[shift+off for k,t,off,w in fields])\n      \
+    \  self.signature=op_one((h for g,h in s['declared_signature'] if g==f),'signature')\n\
+    \        res=op_one((t for g,t,decl in s['declared_result'] if g==f),'declared\
+    \ result')\n        op_require(ts[res][1].startswith('core::result::Result<'),'Result\
+    \ layout')\n        _,ok,untagged=op_one((x for x in variants[res] if x[0]=='Ok'),'success\
+    \ arm')\n        _,er,self.errval=op_one((x for x in variants[res] if x[0]=='Err'),'failure\
+    \ arm')\n        _,record,okoff,w=op_one(self.fields[ok],'success payload')\n\
+    \        _,error,self.erroff,_=op_one(self.fields[er],'error payload')\n   \
+    \     self.res_tag=tags[res];self.error_tag=tags[error]\n        op_require(untagged\
+    \ is None and self.errval is not None and okoff==0 and w==ts[res][2] and\n \
+    \                  ts[record][0]=='struct' and ts[error][0]=='enum','niche Result')\n\
+    \        self.record_path=option_path(ts[record][1]);self.error_path=option_path(ts[error][1])\n\
+    \        self.slots={}\n        for name,t,off,width in self.fields[record]:\n\
+    \            op_require(re.fullmatch(IDENT,name) and width==ts[t][2],'complete\
+    \ record field')\n            kind=ts[t][1]\n            if ts[t][0]=='enum'\
+    \ and all(not self.fields.get(u) for _,u,_ in variants[t]):\n              \
+    \  kind='enum';self.mode_values={v:n for n,u,v in variants[t]}\n           \
+    \     op_require(tags[t]==(0,width) and None not in self.mode_values,'enum discriminants')\n\
+    \                self.mode_path=option_path(ts[t][1])\n            self.slots[name]=(kind,off,width)\n\
+    \        self.words=[n for n,(k,o,w) in self.slots.items() if k=='usize' and\
+    \ w==8]\n        self.mode=op_one((n for n,(k,o,w) in self.slots.items() if\
+    \ k=='enum'),'one fieldless selector')\n        self.dynamic=op_one((n for n,(k,o,w)\
+    \ in self.slots.items() if k=='bool' and w==1),'one Boolean field')\n      \
+    \  self.owned=op_one((n for n,(k,o,w) in self.slots.items() if k=='std::ffi::os_str::OsString'\
+    \ and w==24),'owned platform string')\n        op_require(len(self.slots)==5\
+    \ and len(self.words)==2 and self.errval>=0,'word configuration shape')\n  \
+    \      self.errors={}\n        for n,u,v in variants[error]:\n            if\
+    \ v is None or len(self.fields[u])!=1:continue\n            _,t,off,width=self.fields[u][0]\n\
+    \            self.errors[v]=(n,ts[t][1],self.erroff+off,width)\n    def strategy_memory(self,tag,words=()):\n\
+    \        value={self.strategy_tag:tag}\n        if tag in self.nested:\n   \
+    \         fields=self.nested[tag][1]\n            op_require(len(words)==len(fields),'initialized\
+    \ variant fields')\n            value.update(zip(fields,words))\n        return\
+    \ value\n    def decode(self,x):\n        def word(offset,width):return x.integer(x.read(x.out+offset,width))\n\
+    \        def owner(offset):\n            cap=word(offset,8);ptr=word(offset+8,8);length=word(offset+16,8)\n\
+    \            op_require(0<=length<=cap<4096 and all(not length or ptr!=x.integer(x.read(p+8,8))\
+    \ for p in x.owners.values()),'fresh owned buffer')\n            return bytes(x.read(ptr,length))\
+    \ if length else b''\n        if word(*self.res_tag)==self.errval:\n       \
+    \     off,w=self.error_tag\n            tag=word(self.erroff+off,w)\n      \
+    \      op_require(tag in self.errors,'known error variant')\n            name,k,offset,width=self.errors[tag]\n\
+    \            if k in ('alloc::string::String','std::ffi::os_str::OsString')\
+    \ and width==24:v=owner(offset)\n            elif k=='usize' and width==8:v=word(offset,width)\n\
+    \            else:raise OptionShape('unknown error field')\n            return\
+    \ {'error':name,'kind':k,'value':v}\n        data={name:owner(off) if name==self.owned\
+    \ else word(off,w) for name,(k,off,w) in self.slots.items()}\n        op_require(data[self.mode]\
+    \ in self.mode_values and data[self.dynamic] in (0,1),'record validity')\n \
+    \       return {'ok':data}\n\ndef op_digits(value,base):\n    op_require(2<=base<=36\
+    \ and value>=0,'radix')\n    digits='0123456789abcdefghijklmnopqrstuvwxyz';chars=''\n\
+    \    while value:\n        value,k=divmod(value,base)\n        chars=digits[k]+chars\n\
+    \    return (chars or '0').encode()\n\nclass OptionInference:\n    def __init__(self,view,c,layout,f):\n\
+    \        self.layout=layout;self.c=c;self.m=option_model(view,c)\n        op_require(self.m,'argument\
+    \ lookup region')\n        self.f=f;self.role=defaultdict(set)\n        self.prefix=[self.m['sites'][pc][:2]\
+    \ for pc in self.m['early']]\n        self.neutral=min(self.layout.explicit)\n\
+    \        self.seed=b'q'\n        self.required=None;self.width_key=None;self.active_count=0\n\
+    \    def evaluate(self,flags=(),params=None,tag=None,words=(),role='width'):\n\
+    \        l=self.layout;tag=self.neutral if tag is None else tag\n        if\
+    \ not flags:flags=[False]*len(self.prefix)\n        values={self.required:self.seed}\
+    \ if self.required else {}\n        values.update(params or {})\n        x=OptionMachine(self.m,{k:b\
+    \ for (k,_),b in zip(self.prefix,flags)},values,l.strategy_memory(tag,words))\n\
+    \        x.execute(self.f)\n        self.mark(x,role)\n        return l.decode(x),x\n\
+    \    def mark(self,x,role):\n        # Record which target instruction a successful\
+    \ or error path actually\n        # traversed in each semantic operation. Private\
+    \ context has no target IDs.\n        current='flags'\n        for pc in x.path:\n\
+    \            if pc in self.m['sites']:\n                key,kind,_,_=self.m['sites'][pc]\n\
+    \                current=('owner' if key==self.required else 'width' if key==self.width_key\n\
+    \                         else 'start' if kind=='value' else 'flags')\n    \
+    \        if pc in x.math_sites:current='geometry'\n            self.role[pc].add(current)\n\
+    \        self.active_count+=1\n    def invalid(self,output,data,kind):\n   \
+    \     op_require(output.get('value')==data and output.get('kind')==kind,'owned\
+    \ error payload')\n        return output['error']\n    def get_ok(self,output):\n\
+    \        op_require('ok' in output,'normal return')\n        return output['ok']\n\
+    \    def run(self):\n        l=self.layout\n        try:self.evaluate()\n  \
+    \      except UnwrapOption as exc:self.required=exc.args[0]\n        op_require(self.required,'required\
+    \ typed value')\n        sample,base=self.evaluate();initial=self.get_ok(sample)\n\
+    \        op_require(initial[l.owned]==self.seed,'owned value forwarded')\n \
+    \       available=[ev for ev in base.events if ev[2]=='value' and ev[1]!=self.required]\n\
+    \        self.width_key=op_one(available,'common optional number')[1]\n    \
+    \    op_require(self.width_key not in (key for key,_ in self.prefix),'independent\
+    \ numeric key')\n        def compared_literal(x,y,a,b):\n            second={(pc,op,w,v)\
+    \ for pc,op,u,v,w in y.comparisons if u==b}\n            return {(pc,v) for\
+    \ pc,op,u,v,w in x.comparisons if u==a and (pc,op,w,v) in second}\n        other,y=self.evaluate(params={self.required:b'r'})\n\
+    \        op_require(self.get_ok(other)[l.owned]==b'r','owned path value identity')\n\
+    \        pairs=compared_literal(base,y,self.seed[0],ord('r'))\n        exclusions=set();exclude_errors=set()\n\
+    \        for _,b in pairs:\n            if not 1<=b<128:continue\n         \
+    \   data=b'p'+bytes([b])+b'q';out,_=self.evaluate(params={self.required:data})\n\
+    \            if 'error' in out:\n                exclusions.add(b);exclude_errors.add(self.invalid(out,data,'std::ffi::os_str::OsString'))\n\
+    \        op_require(len(exclusions)==len(exclude_errors)==1 and any('6String15from_utf8_lossy'\
+    \ in lib for lib in base.libraries),'lossy character predicate')\n        delim=op_one(exclusions,'one\
+    \ rejected character')\n        for data in [bytes((i,)) for i in range(128)]+[b'',\
+    \ 'éλ'.encode(),bytes([255]),bytes([255,delim]),'甲'.encode()+bytes([delim])]:\n\
+    \            out,_=self.evaluate(params={self.required:data})\n            if\
+    \ bytes([delim]) in data:\n                op_require(self.invalid(out,data,'std::ffi::os_str::OsString')\
+    \ in exclude_errors,'character error identity')\n            else:\n       \
+    \         op_require(self.get_ok(out)[l.owned]==data,'keep original platform\
+    \ bytes')\n        masks=list(itertools.product((False,True),repeat=len(self.prefix)))\n\
+    \        modes=[];starts={};err_names=set()\n        for mask in masks:\n  \
+    \          out,x=self.evaluate(mask);record=self.get_ok(out)\n            op_require(all(record[k]==initial[k]\
+    \ for k in (*l.words,l.dynamic,l.owned)),'only selector changed without optional\
+    \ values')\n            contingent=[key for _,key,op in x.events if op=='value'\
+    \ and key not in (self.width_key,self.required)]\n            op_require(len(contingent)<=1,'one\
+    \ optional scalar per selected mode')\n            key=contingent[0] if contingent\
+    \ else None\n            modes.append((mask,record[l.mode],key))\n         \
+    \   if not key or key in starts:continue\n            res,z=self.evaluate(mask,{key:b'10'})\n\
+    \            r=self.get_ok(res)\n            field=op_one((n for n in l.words\
+    \ if r[n]!=initial[n]),'parsed destination')\n            radix=r[field]\n \
+    \           op_require(2<=radix<=36 and r[l.mode]==record[l.mode] and r[l.owned]==self.seed,'typed\
+    \ radix parse')\n            starts[key]=(field,radix,r[l.dynamic])\n      \
+    \      for data in (b'',b'+',b'-1',b'!',op_digits(1<<64,radix)):\n         \
+    \       out,_=self.evaluate(mask,{key:data})\n                err_names.add(self.invalid(out,data,'alloc::string::String'))\n\
+    \            for n in (0,1,radix+1,(1<<64)-1):\n                token=b'+'+op_digits(n,radix)\n\
+    \                out,_=self.evaluate(mask,{key:token});v=self.get_ok(out)\n\
+    \                op_require(v[field]==n and v[l.dynamic]==r[l.dynamic],'complete\
+    \ unsigned conversion')\n        op_require(starts,'numeric arms')\n       \
+    \ start_field=op_one(set(t[0] for t in starts.values()),'common numeric destination')\n\
+    \        width_field=op_one((k for k in l.words if k!=start_field),'second numeric\
+    \ destination')\n        start_bool=op_one(set(t[2] for t in starts.values()),'value\
+    \ flag')\n        wkey=self.width_key\n        first,_=self.evaluate(params={wkey:b'10'});width_radix=self.get_ok(first)[width_field]\n\
+    \        op_require(2<=width_radix<=36,'bounded parse radix')\n        def with_width(n):return\
+    \ {wkey:op_digits(n,width_radix)}\n        n1,n2=37,41\n        o1,x1=self.evaluate(params=with_width(n1));o2,x2=self.evaluate(params=with_width(n2))\n\
+    \        fixed=self.get_ok(o1)[l.dynamic]\n        op_require(self.get_ok(o1)[width_field]==n1\
+    \ and self.get_ok(o2)[width_field]==n2,'numeric width field')\n        bounds=set()\n\
+    \        for pc,n in compared_literal(x1,x2,n1,n2):\n            if pc not in\
+    \ self.c or self.c[pc][1][-1][0]!='i' or not n2<n<1<<63:continue\n         \
+    \   for bound in (n-1,n):\n                val=op_digits(bound+1,width_radix)\n\
+    \                a,_=self.evaluate(params=with_width(bound));b,_=self.evaluate(params={wkey:val})\n\
+    \                if 'ok' in a and a['ok'][width_field]==bound and 'error' in\
+    \ b:\n                    err_names.add(self.invalid(b,val,'alloc::string::String'));bounds.add(bound)\n\
+    \        limit=op_one(bounds,'unsigned upper bound')\n        for token in (b'',b'!',b'+',b'-1',op_digits(1<<64,width_radix)):\n\
+    \            out,_=self.evaluate(params={wkey:token});err_names.add(self.invalid(out,token,'alloc::string::String'))\n\
+    \        null,_=self.evaluate(params=with_width(0))\n        op_require(self.get_ok(null)==initial,'zero\
+    \ uses default outside geometry')\n        error=op_one(err_names,'common owned\
+    \ parse error')\n        default_width=initial[width_field]; default_start=initial[start_field]\n\
+    \        op_require(0<default_width<24 and default_start==0,'positive default\
+    \ width and zero start')\n        bases={};projections={}\n        inner=next(iter(sorted(l.nested)))\n\
+    \        first_words=[19+12*i for i in range(len(l.nested[inner][1]))]\n   \
+    \     for mask,mode,key in modes:\n            if mode in bases:continue\n \
+    \           _,x=self.evaluate(mask,tag=inner,words=first_words)\n          \
+    \  op_require(len(x.logs)==2 and 2<=x.logs[1]<=36 and x.logs[1].is_integer(),'integer\
+    \ radix logarithm')\n            bases[mode]=int(x.logs[1])\n        op_require(set(bases)==set(l.mode_values),'every\
+    \ declared radix mode')\n        for tag,(name,offsets) in l.nested.items():\n\
+    \            for base_num,step in ((19,12),(29,8)):\n                words=[base_num+step*i\
+    \ for i in range(len(offsets))]\n                _,x=self.evaluate(tag=tag,words=words)\n\
+    \                op_require(len(x.logs)==2 and x.logs[0] in words,'enum payload\
+    \ logarithm')\n                which=words.index(x.logs[0])\n              \
+    \  if tag in projections:op_require(projections[tag]==which,'consistent payload\
+    \ field')\n                projections[tag]=which\n        for tag in l.explicit:\n\
+    \            out,x=self.evaluate(tag=tag)\n            op_require(self.get_ok(out)==initial\
+    \ and not x.logs,'inactive strategies preserve fields')\n        policies={};geometry_errors=set()\n\
+    \        parsed_mask,mode,start_key=next((ms,mo,key) for ms,mo,key in modes\
+    \ if key is not None)\n        geom_radix=bases[mode]\n        anchor=geom_radix**(default_width+1)+1\n\
+    \        op_require(anchor*3<1<<64 and limit>=default_width+5,'finite geometry\
+    \ domain')\n        def geometry(mask,tag,start_k,start_n,width,n):\n      \
+    \      opt={}\n            if start_k:opt[start_k]=op_digits(start_n,starts[start_k][1])\n\
+    \            if width is not None:opt.update(with_width(width))\n          \
+    \  words=[n+7*j for j in range(len(l.nested[tag][1]))]\n            words[projections[tag]]=n\n\
+    \            out,x=self.evaluate(mask,opt,tag,words)\n            m=next(m for\
+    \ ms,m,k in modes if ms==mask)\n            rad=bases[m];total=(start_n+n)%(1<<64)\n\
+    \            op_require(x.logs==[float(total),float(rad)] and len(x.divisions)==1,'logarithms\
+    \ of unsigned sum and selector radix')\n            lhs,rhs=x.divisions[0]\n\
+    \            op_require(lhs==(math.log(float(total)) if total else float('-inf'))\
+    \ and rhs==math.log(float(rad)),'change of logarithm base')\n            req=math.ceil(lhs/rhs)\
+    \ if total else 0\n            if 'ok' in out:\n                rec=out['ok'];op_require(rec[start_field]==start_n\
+    \ and rec[l.mode]==m and rec[l.owned]==self.seed,'geometry retains independent\
+    \ fields')\n                return req,rec[width_field],rec[l.dynamic]\n   \
+    \         op_require(out['kind']=='usize' and out['value']==req,'rounded width\
+    \ error payload')\n            geometry_errors.add(out['error'])\n         \
+    \   return req,None,None\n        # Exhaust the order/equality classes of start\
+    \ and extent, for each\n        # representation of an absent, zero or fixed\
+    \ bound. A deficit selects\n        # growth or a residual. A surplus must never\
+    \ shrink the initial value.\n        for rel,n in (('lt',anchor+1),('eq',anchor),('gt',anchor-1)):\n\
+    \            for cat,width in (('absent',None),('zero',0),('fixed',1)):\n  \
+    \              req,result,flag=geometry(parsed_mask,inner,start_key,anchor,width,n)\n\
+    \                initial_width=default_width if width is None else width\n \
+    \               op_require(req>initial_width and result in (None,req),'deficit\
+    \ chooses growth or error')\n                policies[rel,cat]=result is not\
+    \ None\n            req,result,flag=geometry(parsed_mask,inner,start_key,anchor,default_width+5,n)\n\
+    \            op_require(result==default_width+5 and flag==fixed,'sufficient\
+    \ fixed bound')\n        # Evaluate the Boolean transported by each policy.\
+    \ Check both explicit\n        # digits and the absent input through a positive,\
+    \ zero or absent width.\n        grow_flags=set()\n        for mask,mode,start_k\
+    \ in modes:\n            if len(mask)>1 and sum(mask)>1:continue\n         \
+    \   for k,start in ((None,default_start),(start_k,1)) if start_k else ((None,default_start),):\n\
+    \                for cat,width in (('absent',None),('zero',0),('fixed',1)):\n\
+    \                    initial_width=width if width is not None else default_width\n\
+    \                    for n in (1,3,bases[mode]**(default_width+1)+1):\n    \
+    \                    req,result,flag=geometry(mask,inner,k,start,width,n)\n\
+    \                        rel='lt' if start<n else 'gt' if start>n else 'eq'\n\
+    \                        can_grow=policies[rel,cat]\n                      \
+    \  expected=max(initial_width,req) if can_grow else initial_width if initial_width>=req\
+    \ else None\n                        if expected==0:expected=default_width\n\
+    \                        op_require(result==expected,'unified width policy')\n\
+    \                        if result is not None:\n                          \
+    \  before=fixed if cat=='fixed' else start_bool if k else initial[l.dynamic]\n\
+    \                            if can_grow:grow_flags.add(flag)\n            \
+    \                else:op_require(flag==before,'unchanged growth permission')\n\
+    \        grow_flag=op_one(grow_flags,'growth permission after automatic sizing')\n\
+    \        # Preserve the overflow behavior encoded by the actual addition.\n\
+    \        checked=False\n        try:\n            req,w,flag=geometry(parsed_mask,inner,start_key,(1<<64)-1,None,2)\n\
+    \        except OptionOverflow:\n            checked=True\n        return dict(prefix=self.prefix,modes=modes,starts={k:v[1]\
+    \ for k,v in starts.items()},\n                    fields=dict(start=start_field,width=width_field,mode=l.mode,dynamic=l.dynamic,owned=l.owned),\n\
+    \                    literals=dict(width=wkey,owned=self.required),defaults=[default_start,default_width,initial[l.dynamic]],\n\
+    \                    flags=[start_bool,fixed,grow_flag],wid_radix=width_radix,limit=limit,\n\
+    \                    mode_path=l.mode_path,mode_values=l.mode_values,error_path=l.error_path,\n\
+    \                    parse_error=error,owned_error=op_one(exclude_errors,'owned\
+    \ validation'),geometry_error=op_one(geometry_errors,'width residual'),\n  \
+    \                  exclude=op_one(exclusions,'delimiter'),shape=[[rel,cat,yes]\
+    \ for (rel,cat),yes in policies.items()],\n                    bases=bases,checked=checked,outer=l.strategy_path,active=l.active,inner=l.inner_path,\n\
+    \                    projections=[(name,len(offsets),projections[tag]) for tag,(name,offsets)\
+    \ in l.nested.items()],\n                    record=l.record_path,matches=l.matches,strategy=l.strategy,signature=l.signature)\n\
+    \n\n\ndef option_facts(function,spec):\n    \"\"\"Typed cells retain both the\
+    \ order of ABI reads and the configuration branches.\"\"\"\n    for key,value\
+    \ in spec.items():\n        if key=='modes':\n            for mask,tag,text\
+    \ in value:\n                bits=''.join('1' if b else '0' for b in mask)\n\
+    \                yield function,key,bits,'tag',tag\n                yield function,key,bits,'key',text\n\
+    \        elif key=='prefix':\n            for i,(text,method) in enumerate(value):\n\
+    \                yield function,key,i,'key',text\n                yield function,key,i,'method',method\n\
+    \        elif key=='shape':\n            for order,category,enabled in value:\n\
+    \                yield function,key,order,category,enabled\n        elif key=='projections':\n\
+    \            for variant,arity,index in value:\n                yield function,key,variant,'arity',arity\n\
+    \                yield function,key,variant,'index',index\n        elif isinstance(value,dict):\n\
+    \            for slot,cell in value.items():yield function,key,slot,'value',cell\n\
+    \        elif isinstance(value,list):\n            for slot,cell in enumerate(value):yield\
+    \ function,key,slot,'value',cell\n        else:\n            yield function,'scalar',key,'value',value\n\
+    \ndef transform(snapshot,binary):\n    out={'option_record_spec':[],'option_record_role':[],'option_record_gap':[]}\n\
+    \    nested_option_tables(snapshot,binary,out)\n    names={n for _,_,n,_,_ in\
+    \ snapshot['declared_type']}\n    if 'clap_builder::parser::matches::arg_matches::ArgMatches'\
+    \ not in names:\n        return out\n    for f,signature in snapshot['declared_signature']:\n\
+    \        try:\n            layout=OptionLayout(snapshot,f)\n        except (KeyError,IndexError,OptionShape):\n\
+    \            continue\n        try:\n            meta=binary.query(operation='metadata')\n\
+    \            op_require(meta['target_entry']==f,'frozen target entry')\n   \
+    \         view=OptionView(OptionImage(binary,f))\n            code={}\n    \
+    \        for start,size in meta['target_ranges']:\n                op_require(size>0,'nonempty\
+    \ target extent')\n                code.update(view.decode(start,size))\n  \
+    \          op_require(f in code,'selected target instructions')\n          \
+    \  inst={pc:view.ids[pc] for pc in code}\n            inference=OptionInference(view,code,layout,f)\n\
+    \            spec=inference.run()\n            # Attribute the reachable exceptional\
+    \ continuations of each\n            # operation to the same lifted operation,\
+    \ including implicit Rust\n            # drops. These are only candidate roles\
+    \ for existing emit spans.\n            roles=inference.role\n            todo=deque((p,role)\
+    \ for p,ss in list(roles.items()) for role in ss)\n            fixed=set(roles)\n\
+    \            while todo:\n                p,role=todo.popleft()\n          \
+    \      for q in successors(code,p):\n                    if q not in fixed and\
+    \ role not in roles[q]:\n                        roles[q].add(role);todo.append((q,role))\n\
+    \            out['option_record_spec'].extend(option_facts(f,spec))\n      \
+    \      out['option_record_role'].extend((f,inst[p],role) for p,ss in roles.items()\
+    \ if p in inst for role in sorted(ss))\n        except (OptionShape,KeyError,IndexError,ValueError,OverflowError,TypeError)\
+    \ as error:\n            out['option_record_gap'].append((f,str(error)))\n \
+    \   return out\n\n\n\n\ndef nested_option_tables(s,binary,out):\n    out['nested_option_spec']=[]\n\
+    \    out['nested_option_refusal']=[]\n    for f,entry,choice,record,error,width,okoff,erroff\
+    \ in s['nested_option_request']:\n        try:\n            # The calling analysis\
+    \ proves the first argument and the borrow\n            # of the prior result.\
+    \ Supply those types to the same record\n            # analysis used at a standalone\
+    \ entry.\n            types={t:(kind,name,w,a) for t,kind,name,w,a in s['declared_type']}\n\
+    \            args={(t,j):c for t,j,c in s['declared_type_arg']}\n          \
+    \  matches,=set(t for g,j,n,t,raw in s['declared_param'] if g==f and j==0)\n\
+    \            op_require(types[matches][0]=='&' and types[args[matches,0]][1]=='clap_builder::parser::matches::arg_matches::ArgMatches','nested\
+    \ match receiver')\n            choice_path=option_path(types[choice][1]);record_path=option_path(types[record][1]);err_path=option_path(types[error][1])\n\
+    \            ref,ret,ok,err=-1,-2,-3,-4\n            op_require(all(t not in\
+    \ types for t in (ref,ret,ok,err)) and width==types[record][2] and okoff==0\
+    \ and 0<erroff<width,'nested record ABI')\n            d=dict(s);res='core::result::Result<'+types[record][1]+',\
+    \ '+types[error][1]+'>'\n            def add(key,rows):d[key]=[list(v) for v\
+    \ in s[key]]+[list(v) for v in rows]\n            add('declared_type',[(ref,'&','&'+types[choice][1],8,8),(ret,'enum',res,width,8),\n\
+    \                                 (ok,'struct',res+'::Ok',width,8),(err,'struct',res+'::Err',width,8)])\n\
+    \            add('declared_type_arg',[(ref,0,choice),(ret,0,record),(ret,1,error)])\n\
+    \            add('declared_tag',[(ret,0,8)]);add('declared_variant',[(ret,0,'Ok',ok),(ret,1,'Err',err)])\n\
+    \            add('declared_discriminant',[(ret,1,(1<<64)-1)])\n            add('declared_field',[(ok,0,'__0',record,okoff,width,'public'),(err,0,'__0',error,erroff,types[error][2],'public')])\n\
+    \            d['declared_signature']=[(entry,'fn recovered(matches: &::clap::ArgMatches,\
+    \ mode: &'+choice_path+') -> Result<'+record_path+', '+err_path+'>')]\n    \
+    \        d['declared_result']=[(entry,ret,res)]\n            d['declared_param']=[(entry,0,'matches',matches,'matches:\
+    \ &::clap::ArgMatches'),(entry,1,'mode',ref,'mode: &'+choice_path)]\n      \
+    \      layout=OptionLayout(d,entry);view=OptionView(OptionImage(binary,entry))\n\
+    \            b=view.body(entry);op_require(b,'nested option body')\n       \
+    \     spec=OptionInference(view,b[0],layout,entry).run()\n            out['nested_option_spec'].extend(option_facts(f,spec))\n\
+    \        except (OptionShape,KeyError,IndexError,ValueError,OverflowError,TypeError,StopIteration)\
+    \ as exc:\n            out['nested_option_refusal'].append((f,str(exc)))\n\n\
+    \n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- nested_option_request
+outputs:
+- nested_option_refusal
+- nested_option_spec
+- option_record_gap
+- option_record_role
+- option_record_spec
+phase: compute
+role: analysis
+vocabulary: []

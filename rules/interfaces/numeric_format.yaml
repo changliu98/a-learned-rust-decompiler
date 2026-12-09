@@ -1,0 +1,982 @@
+control: imperative
+group: recovery candidates
+guideline: 'Compose complete binary-supported threshold selection, unsigned128 conversions,
+  finite floating arithmetic, scalar rounding and pinned formatting. Interpret all
+  target paths with initialized private byte cells, exact stack coordinates, ABI
+  clobbers and preserved saved registers. Bind jointly recovered format arguments
+  to actual values and require all three String words returned unchanged. In existing
+  selected graphs, fold a checked signed argument when its range, immutable input,
+  terminal use and pinned unwrap payload agree. Keep branch and call origins. Select
+  new numeric-format bodies only on complete instruction coverage. Nominal selector
+  identity and its initialized one-byte discriminant remain explicit signature predictions.
+
+  Prove finite nonnegative float ranges before ordering or rounding. Emit a geometric
+  radix recurrence only when every recovered base and threshold satisfies it with
+  no u128 overflow. The opaque selector boundary predicts one initialized zero-or-one
+  byte, stated as an unsafe contract. The complete body is a real block statement
+  for instruction lineage.'
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_call_symbol_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    base_fc_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    base_fc_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    base_fc_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    base_fc_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: type
+      type: str
+    base_fc_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    base_fc_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: str
+    base_fc_root:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    base_fc_selected:
+    - name: function
+      type: scalar
+    base_fc_template:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: source
+      type: str
+    base_fc_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    base_fc_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    fcp_argument:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: incoming_register
+      type: str
+    fcp_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: callee
+      type: int
+    - name: library
+      type: str
+    - name: symbol
+      type: str
+    fct_return:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: value_kind
+      type: str
+    - name: value_argument
+      type: str
+    - name: value_offset
+      type: int
+    - name: value_constant
+      type: int
+    fct_store:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: order
+      type: int
+    - name: argument
+      type: str
+    - name: offset
+      type: int
+    - name: bytes
+      type: int
+    - name: value_kind
+      type: str
+    - name: value_argument
+      type: str
+    - name: value_offset
+      type: int
+    - name: value_constant
+      type: int
+    fct_summary:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: callee
+      type: int
+    - name: argument
+      type: str
+    - name: offset
+      type: int
+    - name: bytes
+      type: int
+    fcu_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: landing
+      type: scalar
+    fmt_syntax_argument:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: source_argument
+      type: int
+    fmt_syntax_template:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: variant
+      type: int
+    - name: format_text
+      type: str
+    - name: rust_token
+      type: str
+    fmt_variant_argument:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: argument
+      type: int
+    - name: data_kind
+      type: str
+    - name: data
+      type: int
+    - name: callback
+      type: int
+    - name: type
+      type: str
+    - name: trait
+      type: str
+    - name: pointer_offset
+      type: int
+    - name: length_offset
+      type: int
+    fmt_variant_choice:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: join_instruction
+      type: scalar
+    - name: predecessor_instruction
+      type: scalar
+    fmt_variant_partition:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: recovered
+      type: int
+    - name: refused
+      type: int
+    - name: complete
+      type: bool
+    ovc_literal_byte:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    primitive_conversion_panic:
+    - name: function
+      type: scalar
+    - name: source_type
+      type: str
+    - name: target_type
+      type: str
+    - name: payload_type
+      type: str
+    - name: text
+      type: str
+    tqs_caller:
+    - name: function
+      type: scalar
+    - name: start
+      type: int
+    - name: end
+      type: int
+    tqs_evidence:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: target
+      type: int
+    - name: evidence
+      type: str
+    wf_scalar_float_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: input
+      type: str
+    - name: output
+      type: str
+    - name: operation
+      type: str
+    - name: linkage
+      type: str
+    wf_u128_float_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: low
+      type: str
+    - name: high
+      type: str
+    - name: linkage
+      type: str
+  language: python
+  outputs:
+    fc_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    fc_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    fc_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    fc_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: type
+      type: str
+    fc_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    fc_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: str
+    fc_root:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    fc_selected:
+    - name: function
+      type: scalar
+    fc_template:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: source
+      type: str
+    fc_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    fc_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    nfmt_proof:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+    nfmt_refusal:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Compose complete physical call certificates with jointly recovered\
+    \ formatting.\n\nNo source names, target labels, image addresses, radix or suffixes\
+    \ select a rule.\nPrivate byte cells retain definedness; context never contributes\
+    \ target origins.\nThe one-byte nominal selector representation is an explicit\
+    \ signature prediction.\n\"\"\"\nimport copy\nimport json\nimport math\nimport\
+    \ re\nimport struct\n\nABI = ('rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9')\nSAVED\
+    \ = ('rbx', 'rbp', 'r12', 'r13', 'r14', 'r15')\nVOLATILE = ABI + ('rax', 'r10',\
+    \ 'r11')\nFC = ('fc_selected', 'fc_root', 'fc_node', 'fc_template', 'fc_edge',\n\
+    \      'fc_value', 'fc_origin', 'fc_unknown', 'fc_param', 'fc_result', 'fc_rejected')\n\
+    \n\nclass Refusal(Exception):\n    pass\n\n\ndef require(condition, reason):\n\
+    \    if not condition:\n        raise Refusal(reason)\n\n\ndef rust_string(text):\n\
+    \    out = '\"'\n    for char in text:\n        out += {'\\\\': '\\\\\\\\',\
+    \ '\"': '\\\\\"', '\\n': '\\\\n', '\\r': '\\\\r',\n                '\\t': '\\\
+    \\t', '\\0': '\\\\0'}.get(char, char if char.isprintable()\n               \
+    \ else '\\\\u{' + format(ord(char), 'x') + '}')\n    return out + '\"'\n\n\n\
+    def indent(text):\n    return '\\n'.join('    '+line for line in text.split('\\\
+    n'))\n\n\ndef alias(name):\n    if name.startswith('xmm') and name[3:].isdigit()\
+    \ and int(name[3:]) < 16:\n        return name, 128\n    for root, names in\
+    \ (('rax', ('rax','eax','ax','al')), ('rbx', ('rbx','ebx','bx','bl')),\n   \
+    \                     ('rcx', ('rcx','ecx','cx','cl')), ('rdx', ('rdx','edx','dx','dl')),\n\
+    \                        ('rdi', ('rdi','edi','di','dil')), ('rsi', ('rsi','esi','si','sil')),\n\
+    \                        ('rsp', ('rsp','esp','sp','spl')), ('rbp', ('rbp','ebp','bp','bpl'))):\n\
+    \        if name in names:\n            return root, (64,32,16,8)[names.index(name)]\n\
+    \    for number in range(8, 16):\n        root = 'r' + str(number)\n       \
+    \ if name in (root, root+'d', root+'w', root+'b'):\n            return root,\
+    \ (64,32,16,8)[(root,root+'d',root+'w',root+'b').index(name)]\n    raise Refusal('unsupported\
+    \ register ' + name)\n\n\ndef encoded(value, size):\n    if isinstance(value,\
+    \ int):\n        return list((value % (1 << (size*8))).to_bytes(size, 'little'))\n\
+    \    return [('byte', value, size, index) for index in range(size)]\n\n\ndef\
+    \ decoded(data):\n    require(data and None not in data, 'uninitialized physical\
+    \ bytes')\n    if all(isinstance(x, int) for x in data):\n        return int.from_bytes(bytes(data),\
+    \ 'little')\n    first = data[0]\n    if (isinstance(first, tuple) and len(first)\
+    \ == 4 and first[0] == 'byte'\n            and first[1] == ('selector','rcx')\
+    \ and\n            data == encoded(first[1],first[2])[:len(data)]):\n      \
+    \  return first[1]\n    require(isinstance(first, tuple) and len(first) == 4\
+    \ and first[0] == 'byte'\n            and first[2] == len(data) and data ==\
+    \ encoded(first[1], len(data)),\n            'partial observation of a physical\
+    \ value')\n    return first[1]\n\n\nclass Machine:\n    def __init__(self, f,\
+    \ snapshot, binary):\n        self.f, self.s = f, snapshot\n        facts =\
+    \ [row for row in snapshot['asm_inst'] if row[0] == f]\n        require(0 <\
+    \ len(facts) <= 256, 'numeric-format instruction budget')\n        expected\
+    \ = {row[1]: tuple(row[2:]) for row in facts}\n        starts = [a for _,_,a,_,_\
+    \ in facts]\n        end = max(a+n for _,_,a,n,_ in facts)\n        frames =\
+    \ [tuple(r[1:]) for r in snapshot['tqs_caller'] if r[0] == f]\n        require(frames\
+    \ == [(min(starts), end)], 'complete caller unwind frame is not proved')\n \
+    \       reply = binary.query(operation='decode', address=min(starts), size=end-min(starts))\n\
+    \        self.ins = {r['address']: r for r in reply['instructions']}\n     \
+    \   require({r['id']: (r['address'], r['size'], r['mnemonic']) for r in self.ins.values()}\n\
+    \                == expected, 'target decode identity disagreement')\n     \
+    \   entries = [i for g,i in snapshot['asm_entry'] if g == f]\n        require(len(entries)\
+    \ == 1, 'ambiguous target entry')\n        self.entry = next(r['address'] for\
+    \ r in self.ins.values() if r['id'] == entries[0])\n        self.ids = set(expected)\n\
+    \        self.seen = set()\n        self.serial = self.steps = 0\n        self.param_roles\
+    \ = None\n        self.tables = {}\n        for name in ('tqs_evidence','wf_u128_float_call','wf_scalar_float_call',\n\
+    \                     'fct_summary','fct_return','fct_store','fcp_library','fcp_argument',\n\
+    \                     'fmt_variant_argument','fmt_variant_choice','fmt_variant_partition',\n\
+    \                     'fmt_syntax_template','fmt_syntax_argument','ovc_literal_byte'):\n\
+    \            self.tables[name] = {}\n            for row in snapshot[name]:\n\
+    \                if row[0] == f:\n                    self.tables[name].setdefault(row[1],\
+    \ []).append(tuple(row[2:]))\n        self.libraries = {}\n        for g,i,name\
+    \ in snapshot['asm_call_library']:\n            if g == f:\n               \
+    \ self.libraries.setdefault(i, set()).add(name)\n        self.conflicts = {r[1]\
+    \ for name in ('asm_call_library_conflict','asm_call_symbol_conflict')\n   \
+    \                       for r in snapshot[name] if r[0] == f}\n        require(not\
+    \ any(r[0] == f for r in snapshot['fcu_edge']), 'caller has an exceptional edge')\n\
+    \        self.trace = []\n\n    def rows(self, name, i):\n        return self.tables[name].get(i,\
+    \ [])\n\n    @staticmethod\n    def register(row, operand):\n        require(operand['type']\
+    \ == 1, 'expected register operand')\n        number = operand['register']\n\
+    \        name = row['register_names'].get(str(number), row['register_names'].get(number,\
+    \ ''))\n        register, width = alias(name)\n        require(width == operand['size']*8,\
+    \ 'register width disagreement')\n        return register, width\n\n    def\
+    \ reg_value(self, state, register, width=64):\n        if register == 'rsp':\n\
+    \            require(width == 64, 'partial stack pointer')\n            return\
+    \ ('stack', state['sp'])\n        data = state['reg'].get(register)\n      \
+    \  require(data is not None and width <= len(data)*8, 'undefined register '\
+    \ + register)\n        return decoded(data[:width//8])\n\n    def write_reg(self,\
+    \ state, register, width, value):\n        require(register != 'rsp', 'unmodeled\
+    \ write to stack pointer')\n        if width == 128:\n            require(register.startswith('xmm'),\
+    \ 'wide nonvector destination')\n        length = 16 if register.startswith('xmm')\
+    \ else 8\n        data = encoded(value, width//8)\n        if width == 32:\n\
+    \            data += [0]*4\n        elif width < length*8:\n            data\
+    \ += state['reg'].get(register, [None]*length)[len(data):]\n        state['reg'][register]\
+    \ = data\n\n    def address(self, state, row, operand):\n        require(operand['type']\
+    \ == 3, 'expected memory operand')\n        mem = operand['memory']; names =\
+    \ row['register_names']\n        name = lambda key: names.get(str(key), names.get(key,\
+    \ '')) if key else ''\n        require(not mem['segment'] and not mem['index']\
+    \ and mem['scale'] == 1,\n                'indexed or segmented target memory')\n\
+    \        base = name(mem['base'])\n        if base == 'rip':\n            return\
+    \ ('image', row['address']+row['size']+mem['disp'])\n        register, width\
+    \ = alias(base)\n        require(width == 64, 'partial address base')\n    \
+    \    pointer = self.reg_value(state, register)\n        require(isinstance(pointer,\
+    \ tuple) and pointer[0] in ('stack','output'),\n                'unproved memory\
+    \ provenance')\n        return pointer[0], pointer[1]+mem['disp']\n\n    @staticmethod\n\
+    \    def region(state, pointer, size):\n        kind, offset = pointer\n   \
+    \     require(size > 0 and size <= 256, 'physical access extent')\n        if\
+    \ kind == 'stack':\n            require(state['sp'] <= offset and offset+size\
+    \ <= 0, 'private frame access outside allocation')\n            return state['memory'],\
+    \ offset\n        require(kind == 'output' and 0 <= offset and offset+size <=\
+    \ 24, 'write outside String output')\n        return state['output'], offset\n\
+    \n    def load(self, state, pointer, size):\n        cells, offset = self.region(state,\
+    \ pointer, size)\n        data = [cells.get(offset+k) for k in range(size)]\n\
+    \        require(None not in data, 'read of uninitialized private cell')\n \
+    \       return data\n\n    def store(self, state, pointer, data):\n        cells,\
+    \ offset = self.region(state, pointer, len(data))\n        for k, byte in enumerate(data):\n\
+    \            require(byte is not None, 'store of undefined physical value')\n\
+    \            cells[offset+k] = byte\n\n    def operand(self, state, row, operand,\
+    \ low_bytes=None):\n        if operand['type'] == 1:\n            r,w = self.register(row,\
+    \ operand)\n            size = w//8 if low_bytes is None else low_bytes\n  \
+    \          require(0 < size <= w//8, 'partial operand extent')\n           \
+    \ if r == 'rsp':\n                require(size == 8, 'partial stack pointer\
+    \ operand')\n                return encoded(self.reg_value(state,r,w), size)\n\
+    \            data = state['reg'].get(r, [None]*size)[:size]\n            require(None\
+    \ not in data and len(data) == size, 'undefined operand register ' + r)\n  \
+    \          return data\n        if operand['type'] == 2:\n            return\
+    \ encoded(operand['immediate'], operand['size'])\n        pointer = self.address(state,row,operand)\n\
+    \        if pointer[0] == 'image':\n            values = dict(self.rows('ovc_literal_byte',\
+    \ row['id']))\n            if values:\n                require(set(values) ==\
+    \ set(range(16)), 'incomplete protected literal')\n                return [values[k]\
+    \ for k in range(operand['size'])]\n            # An image word is opaque. Only\
+    \ independently certified call targets\n            # may consume it, never\
+    \ arithmetic or emitted numeric data.\n            require(operand['size'] ==\
+    \ 8 and row['mnemonic'] == 'mov', 'unproved immutable load')\n            return\
+    \ encoded(('link', pointer[1]), 8)\n        return self.load(state,pointer,operand['size'])\n\
+    \n    def set_operand(self, state, row, operand, data):\n        require(len(data)\
+    \ == operand['size'], 'move width mismatch')\n        if operand['type'] ==\
+    \ 1:\n            r,w = self.register(row,operand)\n            require(r !=\
+    \ 'rsp', 'unexpected stack pointer move')\n            if w == 32:\n       \
+    \         data += [0]*4\n            elif w < (128 if r.startswith('xmm') else\
+    \ 64):\n                length = 16 if r.startswith('xmm') else 8\n        \
+    \        data += state['reg'].get(r,[None]*length)[len(data):]\n           \
+    \ state['reg'][r] = data\n        else:\n            self.store(state,self.address(state,row,operand),data)\n\
+    \n    def fresh(self, text, statements, prefix='value'):\n        self.serial\
+    \ += 1\n        name = prefix+'_'+str(self.serial)\n        statements.append('let\
+    \ '+name+' = '+text+';')\n        return name\n\n    @staticmethod\n    def\
+    \ scalar(value):\n        require(isinstance(value, tuple) and value[0] == 'float',\
+    \ 'non-floating numeric operand')\n        return value[1]\n\n    def as_float(self,\
+    \ data):\n        value = decoded(data[:8])\n        if isinstance(value,int):\n\
+    \            number = struct.unpack('<d', value.to_bytes(8,'little'))[0]\n \
+    \           require(math.isfinite(number), 'nonfinite literal')\n          \
+    \  return ('float', repr(number)+'f64', number >= 0, number > 0, number, number)\n\
+    \        require(isinstance(value,tuple) and value[0] == 'float', 'unproved\
+    \ f64 bits')\n        return value\n\n    @staticmethod\n    def clobber(state):\n\
+    \        for register in VOLATILE + tuple('xmm'+str(k) for k in range(16)):\n\
+    \            state['reg'].pop(register, None)\n        state['flags'] = None\n\
+    \n    def call(self, state, row, statements):\n        i = row['id']; require(i\
+    \ not in self.conflicts, 'ambiguous call identity')\n        require((8+state['sp'])\
+    \ % 16 == 0, 'misaligned call stack')\n        threshold = self.rows('tqs_evidence',i)\n\
+    \        if threshold:\n            require(len(threshold) == 1, 'ambiguous\
+    \ table selector')\n            proof = json.loads(threshold[0][1]); roles =\
+    \ proof['inputs']\n            low = self.reg_value(state,roles['low']); high\
+    \ = self.reg_value(state,roles['high'])\n            tag = self.reg_value(state,roles['selector'],32)\n\
+    \            require(low == ('input','rsi') and high == ('input','rdx') and\n\
+    \                    tag == ('selector','rcx'), 'unsupported source parameter\
+    \ grouping')\n            require(self.param_roles is None, 'repeated threshold\
+    \ call')\n            self.param_roles = ('rsi','rdx','rcx')\n            dest\
+    \ = self.reg_value(state,proof['output'])\n            require(dest[0] == 'stack'\
+    \ and (8+dest[1]) % proof['alignment'] == 0,\n                    'table result\
+    \ must have private aligned storage')\n            self.region(state,dest,proof['size'])\n\
+    \            count = proof['count']\n            if 'entries_tables' in proof:\n\
+    \                tables = proof['entries_tables']\n            else:\n     \
+    \           bases,suffixes = proof['base_tables'],proof['suffix_tables']\n \
+    \               require(len(bases) == len(suffixes) == 2 and\n             \
+    \           all(len(b) == count+2 and all(0 < n < 1<<128 for n in b)\n     \
+    \                       and all(a < b for a,b in zip(b,b[1:])) for b in bases),\n\
+    \                        'nonpositive or nonmonotone table')\n             \
+    \   tables = [[(b[k],b[k+1]-b[k],s[k]) for k in range(count)]\n            \
+    \              for b,s in zip(bases,suffixes)]\n            require(count >\
+    \ 0 and len(tables) == 2 and all(len(t) == count for t in tables)\n        \
+    \            and all(0 < b < 1<<128 and 0 <= limit < (1<<128)-1\n          \
+    \                  for t in tables for b,limit,_ in t)\n                   \
+    \ and all(all(a[1] < b[1] for a,b in zip(t,t[1:])) for t in tables),\n     \
+    \               'interval table result extent')\n            self.base_bounds\
+    \ = (float(min(b for t in tables for b,_,_ in t)),\n                       \
+    \         float(max(b for t in tables for b,_,_ in t)))\n            # Read-only\
+    \ table content, ordering, loop bound and the panic are\n            # certified\
+    \ by the helper interpreter, not guessed from a radix.\n            statements.append('let\
+    \ selector = unsafe { *(&raw const p_1 as *const u8) };')\n            # A compact\
+    \ recurrence is allowed only after every row proves it.\n            # This\
+    \ is algebra over recovered bytes, not a suffix/radix dictionary.\n        \
+    \    ratios = [t[1][0] if len(t)>1 and t[0][0] == 1 else 0 for t in tables]\n\
+    \            geometric = all(radix>1 and all(b == radix**k and limit == b*(radix-1)\n\
+    \                and b*radix < 1<<128 for k,(b,limit,_) in enumerate(t)) for\
+    \ t,radix in zip(tables,ratios))\n            if geometric:\n              \
+    \  arms = ['('+str(radix)+'u128, ['+', '.join(rust_string(text) for _,_,text\
+    \ in t)+'])'\n                        for t,radix in zip(tables,ratios)]\n \
+    \               statements.append('let (radix, suffixes) = if selector == 0\
+    \ { '+arms[0]+' } else { '+arms[1]+' };')\n                statements.append('let\
+    \ mut base = 1u128;')\n                statements.append('let mut index = 0usize;')\n\
+    \                statements.append('while index < '+str(count)+' && base * (radix\
+    \ - 1) < p_0 {\\n    base *= radix;\\n    index += 1;\\n}')\n              \
+    \  statements.append('let suffix = suffixes[index];')\n            else:\n \
+    \               quoted = ['['+', '.join('('+str(b)+'u128, '+str(limit)+'u128,\
+    \ '+rust_string(text)+')'\n                                       for b,limit,text\
+    \ in t)+']' for t in tables]\n                statements.append('let entries\
+    \ = if selector == 0 { '+quoted[0]+' } else { '+quoted[1]+' };')\n         \
+    \       statements.append('let mut index = 0usize;')\n                statements.append('while\
+    \ index < '+str(count)+' && entries[index].1 < p_0 { index += 1; }')\n     \
+    \           statements.append('let (base, _, suffix) = entries[index];')\n \
+    \           self.clobber(state)\n            words = [('wide','base',0),('wide','base',1),('str','suffix',0),('str','suffix',1)]\n\
+    \            self.store(state,dest,sum((encoded(v,8) for v in words), []))\n\
+    \            self.write_reg(state,'rax',64,dest)\n            self.trace.append((i,'complete\
+    \ threshold table'))\n            return\n        conversion = self.rows('wf_u128_float_call',i)\n\
+    \        if conversion:\n            require(len(conversion) == 1, 'ambiguous\
+    \ unsigned conversion')\n            _,_,lo,hi,_ = conversion[0]\n         \
+    \   low,high = self.reg_value(state,lo),self.reg_value(state,hi)\n         \
+    \   if (low,high) == (('input','rsi'),('input','rdx')):\n                expression,positive,bounds\
+    \ = 'p_0', False, (0.0,float((1<<128)-1))\n            else:\n             \
+    \   require((low,high) == (('wide','base',0),('wide','base',1)),\n         \
+    \               'conversion input is not one proved u128')\n               \
+    \ expression,positive,bounds = 'base',True,self.base_bounds\n            require(self.param_roles\
+    \ is not None, 'numeric input grouping not established')\n            expression\
+    \ = self.fresh(expression+' as f64',statements)\n            self.clobber(state)\n\
+    \            state['reg']['xmm0'] = encoded(('float',expression,True,positive,*bounds),8)+[0]*8\n\
+    \            self.trace.append((i,'unsigned128 to binary64'))\n            return\n\
+    \        rounding = self.rows('wf_scalar_float_call',i)\n        if rounding:\n\
+    \            require(len(rounding) == 1, 'ambiguous scalar rounding')\n    \
+    \        _,_,source,dest,operation,_ = rounding[0]\n            require(operation\
+    \ == 'signed_half_truncate_f64', 'unsupported floating operation')\n       \
+    \     value = self.as_float(state['reg'].get(source,[]))\n            require(value[2],\
+    \ 'rounded input not proved finite nonnegative')\n            # For finite nonnegative\
+    \ division of u128 values the signed-half\n            # truncation packet agrees\
+    \ with nearest, halfway-away f64::round.\n            result = self.fresh(self.scalar(value)+'.round()',statements)\n\
+    \            self.clobber(state)\n            state['reg'][dest] = encoded(('float',result,True,False,0.0,value[5]+1.0),8)+[None]*8\n\
+    \            self.trace.append((i,'finite nonnegative rounding'))\n        \
+    \    return\n        library = set(self.libraries.get(i,set()))\n        forwarded\
+    \ = self.rows('fcp_library',i)\n        if forwarded:\n            require(len(forwarded)\
+    \ == 1 and not library, 'conflicting forwarded library')\n            library\
+    \ = {forwarded[0][1]}\n            bindings = dict(self.rows('fcp_argument',i))\n\
+    \            require(all(bindings.get(r) == r for r in ('rdi','rsi','rdx')),\n\
+    \                    'nonidentity format forwarding')\n        if library ==\
+    \ {'alloc::fmt::format::format_inner'}:\n            partitions = self.rows('fmt_variant_partition',i)\n\
+    \            require(len(partitions) == 1 and partitions[0][1:] == (0,True),\n\
+    \                    'format partition is incomplete')\n            candidates\
+    \ = []\n            for case,text,token in self.rows('fmt_syntax_template',i):\n\
+    \                choices = [(join,parent) for variant,join,parent in self.rows('fmt_variant_choice',i)\n\
+    \                           if variant == case]\n                if all((parent,join)\
+    \ in state['edges'] for join,parent in choices):\n                    candidates.append((case,token))\n\
+    \            require(len(candidates) == 1, 'format path choice is not unique')\n\
+    \            case,token = candidates[0]; values = {}\n            for variant,index,kind,data,callback,ty,trait,po,lo\
+    \ in self.rows('fmt_variant_argument',i):\n                if variant != case:\
+    \ continue\n                require(kind == 'stack' and trait == 'Display',\
+    \ 'unsupported typed format argument')\n                if ty == 'f64':\n  \
+    \                  values[index] = self.scalar(self.as_float(self.load(state,('stack',data),8)))\n\
+    \                elif ty == '&str':\n                    pointer = decoded(self.load(state,('stack',data+po),8))\n\
+    \                    length = decoded(self.load(state,('stack',data+lo),8))\n\
+    \                    require(pointer == ('str','suffix',0) and length == ('str','suffix',1),\n\
+    \                            'format string descriptor not proved')\n      \
+    \              values[index] = 'suffix'\n                else: raise Refusal('unsupported\
+    \ formatter input type '+ty)\n            mapping = sorted((position,source)\
+    \ for variant,position,source in self.rows('fmt_syntax_argument',i)\n      \
+    \                       if variant == case)\n            require(mapping and\
+    \ [p for p,_ in mapping] == list(range(len(mapping))) and\n                \
+    \    all(source in values for _,source in mapping), 'format argument mapping\
+    \ gap')\n            dest = self.reg_value(state,'rdi'); self.region(state,dest,24)\n\
+    \            result = self.fresh('::std::format!('+token+', '+', '.join(values[q]\
+    \ for _,q in mapping)+')',\n                                statements,'formatted')\n\
+    \            self.clobber(state)\n            self.store(state,dest,sum((encoded(('string',result,k),8)\
+    \ for k in range(3)),[]))\n            self.write_reg(state,'rax',64,dest)\n\
+    \            self.trace.append((i,'joint format case '+str(case)))\n       \
+    \     return\n        transports = self.rows('fct_summary',i)\n        if transports:\n\
+    \            require(len(transports) == 1 and not library, 'ambiguous physical\
+    \ transport')\n            _,argument,offset,size = transports[0]\n        \
+    \    old = copy.deepcopy(state)\n            if argument != 'none':\n      \
+    \          base = self.reg_value(old,argument)\n                require(isinstance(base,tuple)\
+    \ and base[0] == 'stack', 'transport output not private')\n                self.region(old,('stack',base[1]+offset),size)\n\
+    \            else:\n                require(size == 0 and not self.rows('fct_store',i),\
+    \ 'transport footprint disagreement')\n            def value(kind,reg,delta,constant):\n\
+    \                if kind == 'constant': return encoded(constant,8)\n       \
+    \         require(kind == 'argument' and delta == 0, 'unsupported physical return\
+    \ equation')\n                return old['reg'].get(reg,[None]*8)\n        \
+    \    stores = sorted(self.rows('fct_store',i))\n            require([r[0] for\
+    \ r in stores] == list(range(len(stores))), 'transport store order gap')\n \
+    \           for _,reg,delta,width,kind,source,addend,constant in stores:\n \
+    \               pointer = self.reg_value(old,reg)\n                require(reg\
+    \ == argument and offset <= delta and delta+width <= offset+size,\n        \
+    \                'transport store outside certified footprint')\n          \
+    \      self.store(state,('stack',pointer[1]+delta),value(kind,source,addend,constant)[:width])\n\
+    \            returns = [(reg,value(kind,source,delta,constant))\n          \
+    \             for reg,kind,source,delta,constant in self.rows('fct_return',i)]\n\
+    \            self.clobber(state)\n            for reg,data in returns: state['reg'][reg]\
+    \ = data\n            self.trace.append((i,'complete private word transport'))\n\
+    \            return\n        raise Refusal('unproved call at '+str(i))\n\n \
+    \   def run_path(self, address, state, path):\n        statements = []\n   \
+    \     while True:\n            require(address in self.ins and address not in\
+    \ path, 'cycle or outside target control flow')\n            self.steps += 1;\
+    \ require(self.steps <= 1024, 'numeric-format path budget')\n            row\
+    \ = self.ins[address]; i = row['id']; m = row['mnemonic']; ops = row['operands']\n\
+    \            require(row['x86']['addr_size'] == 8 and row['prefix'][:2] == [0,0]\
+    \ and\n                    row['prefix'][3] == 0, 'unsupported target instruction\
+    \ prefix')\n            path = path | {address}; self.seen.add(i)\n        \
+    \    following = address+row['size']\n            if m == 'push':\n        \
+    \        require(len(ops) == 1 and ops[0]['size'] == 8, 'push form')\n     \
+    \           data = self.operand(state,row,ops[0]); state['sp'] -= 8\n      \
+    \          require(state['sp'] >= -4096, 'private frame budget')\n         \
+    \       self.store(state,('stack',state['sp']),data)\n            elif m ==\
+    \ 'pop':\n                require(len(ops) == 1 and ops[0]['size'] == 8, 'pop\
+    \ form')\n                self.set_operand(state,row,ops[0],self.load(state,('stack',state['sp']),8));\
+    \ state['sp'] += 8\n            elif m in ('add','sub') and len(ops) == 2 and\
+    \ ops[0]['type'] == 1 and self.register(row,ops[0]) == ('rsp',64):\n       \
+    \         require(ops[1]['type'] == 2 and 0 <= ops[1]['immediate'] <= 4096,\
+    \ 'frame adjustment')\n                state['sp'] += (1 if m == 'add' else\
+    \ -1)*ops[1]['immediate']\n                require(-4096 <= state['sp'] <= 0,\
+    \ 'private frame extent'); state['flags'] = None\n            elif m == 'lea':\n\
+    \                require(len(ops) == 2 and ops[0]['size'] == 8, 'LEA form')\n\
+    \                self.set_operand(state,row,ops[0],encoded(self.address(state,row,ops[1]),8))\n\
+    \            elif m in ('mov','movabs'):\n                require(len(ops) ==\
+    \ 2, 'move arity')\n                self.set_operand(state,row,ops[0],self.operand(state,row,ops[1]))\n\
+    \            elif m == 'movzx':\n                require(len(ops) == 2 and ops[0]['size']\
+    \ > ops[1]['size'], 'zero-extension form')\n                value = decoded(self.operand(state,row,ops[1]))\n\
+    \                require(isinstance(value,int) or value == ('selector','rcx'),\
+    \ 'zero-extension value')\n                r,w = self.register(row,ops[0]);\
+    \ self.write_reg(state,r,w,value)\n            elif m == 'and':\n          \
+    \      require(len(ops) == 2 and ops[1]['type'] == 2, 'mask instruction form')\n\
+    \                value = decoded(self.operand(state,row,ops[0])); mask = ops[1]['immediate']\n\
+    \                if isinstance(value,int): value &= mask\n                else:\
+    \ require(value == ('selector','rcx') and mask == 1, 'unsupported input mask')\n\
+    \                self.set_operand(state,row,ops[0],encoded(value,ops[0]['size']));\
+    \ state['flags'] = None\n            elif m in ('movups','movaps','movupd','movapd','movdqu','movdqa'):\n\
+    \                require(len(ops) == 2 and all(o['size'] == 16 for o in ops),\
+    \ 'packed move form')\n                if m in ('movaps','movapd','movdqa'):\n\
+    \                    for op in ops:\n                        if op['type'] ==\
+    \ 3:\n                            pointer = self.address(state,row,op)\n   \
+    \                         require(pointer[0] == 'stack' and (8+pointer[1]) %\
+    \ 16 == 0,\n                                    'aligned vector access not proved')\n\
+    \                self.set_operand(state,row,ops[0],self.operand(state,row,ops[1]))\n\
+    \            elif m == 'movsd':\n                require(len(ops) == 2, 'scalar\
+    \ move arity')\n                if ops[0]['type'] == 1:\n                  \
+    \  r,w = self.register(row,ops[0]); require(w == 128, 'scalar vector destination')\n\
+    \                    data = self.operand(state,row,ops[1],8)\n             \
+    \       upper = [0]*8 if ops[1]['type'] == 3 else state['reg'].get(r,[None]*16)[8:]\n\
+    \                    state['reg'][r] = data+upper\n                else:\n \
+    \                   require(ops[0]['size'] == 8, 'scalar memory destination')\n\
+    \                    self.store(state,self.address(state,row,ops[0]),self.operand(state,row,ops[1],8))\n\
+    \            elif m == 'divsd':\n                require(len(ops) == 2, 'division\
+    \ arity')\n                left = self.as_float(self.operand(state,row,ops[0]));\
+    \ right = self.as_float(self.operand(state,row,ops[1]))\n                require(left[2]\
+    \ and right[3] and right[4] > 0 and math.isfinite(left[5]/right[4]),\n     \
+    \                   'finite nonnegative division not proved')\n            \
+    \    bounds = (left[4]/right[5], left[5]/right[4])\n                result =\
+    \ self.fresh(self.scalar(left)+' / '+self.scalar(right),statements,'quotient')\n\
+    \                r,w = self.register(row,ops[0]); require(w == 128, 'scalar\
+    \ division destination')\n                state['reg'][r] = encoded(('float',result,True,bounds[0]>0,*bounds),8)+state['reg'][r][8:]\n\
+    \            elif m == 'ucomisd':\n                require(len(ops) == 2, 'comparison\
+    \ arity')\n                state['flags'] = ('float_compare',self.as_float(self.operand(state,row,ops[0])),\n\
+    \                                   self.as_float(self.operand(state,row,ops[1])))\n\
+    \            elif m == 'call':\n                self.call(state,row,statements)\n\
+    \            elif m == 'jmp' or m in ('jb','jbe','ja','jae','je','jne'):\n \
+    \               require(len(ops) == 1 and ops[0]['type'] == 2, 'indirect branch')\n\
+    \                target = ops[0]['immediate']; require(target in self.ins, 'branch\
+    \ outside target')\n                if m == 'jmp':\n                    following\
+    \ = target\n                else:\n                    require(state['flags']\
+    \ is not None and state['flags'][0] == 'float_compare',\n                  \
+    \          'unproved branch flags')\n                    _,left,right = state['flags']\n\
+    \                    relation = {'jb':'<','jbe':'<=','ja':'>','jae':'>=','je':'==','jne':'!='}[m]\n\
+    \                    condition = self.scalar(left)+' '+relation+' '+self.scalar(right)\n\
+    \                    yes,no = copy.deepcopy(state),copy.deepcopy(state)\n  \
+    \                  yes['edges'].add((i,self.ins[target]['id']))\n          \
+    \          no['edges'].add((i,self.ins[following]['id']))\n                \
+    \    a = self.run_path(target,yes,path); b = self.run_path(following,no,path)\n\
+    \                    statements.append('if '+condition+' {\\n'+indent('\\n'.join(a))+'\\\
+    n} else {\\n'+indent('\\n'.join(b))+'\\n}')\n                    return statements\n\
+    \            elif m == 'ret':\n                require(row['bytes'] == 'c3'\
+    \ and state['sp'] == 0, 'unbalanced or nonplain return')\n                require(self.reg_value(state,'rax')\
+    \ == ('output',0), 'return does not preserve String output pointer')\n     \
+    \           require(all(self.reg_value(state,r) == ('saved',r) for r in SAVED),\
+    \ 'callee-saved register not restored')\n                words = [decoded([state['output'].get(k+j)\
+    \ for j in range(8)]) for k in (0,8,16)]\n                require(all(isinstance(x,tuple)\
+    \ and x[0] == 'string' and x[2] == n for n,x in enumerate(words))\n        \
+    \                and len({x[1] for x in words}) == 1, 'returned storage is not\
+    \ one complete String')\n                returned = words[0][1]\n          \
+    \      prefix = 'let '+returned+' = '\n                if statements and statements[-1].startswith(prefix)\
+    \ and statements[-1].endswith(';'):\n                    returned = statements.pop()[len(prefix):-1]\n\
+    \                statements.append(returned); return statements\n          \
+    \  else:\n                raise Refusal('unsupported target instruction '+m+'\
+    \ at '+str(i))\n            require(following in self.ins, 'fallthrough outside\
+    \ target')\n            state['edges'].add((i,self.ins[following]['id'])); address\
+    \ = following\n\n    def run(self):\n        state = {'sp':0,'memory':{},'output':{},'edges':set(),'flags':None,\n\
+    \                 'reg':{r:encoded(('input',r),8) for r in ABI}}\n        state['reg']['rdi']\
+    \ = encoded(('output',0),8)\n        # This is the sole explicit nominal-layout\
+    \ prior. The actual binary\n        # observation is the low 32 bits of an otherwise\
+    \ opaque physical word.\n        state['reg']['rcx'] = encoded(('selector','rcx'),4)+[0]*4\n\
+    \        state['reg'].update({r:encoded(('saved',r),8) for r in SAVED})\n  \
+    \      body = self.run_path(self.entry,state,set())\n        require(self.seen\
+    \ == self.ids and self.param_roles is not None,\n                'not every\
+    \ immutable target instruction has a semantic explanation')\n        return\
+    \ body\n\n\ndef transform(snapshot, binary=None):\n    out = {name:list(snapshot['base_'+name])\
+    \ for name in FC}\n    out['nfmt_refusal'] = []; out['nfmt_proof'] = []\n  \
+    \  selected = {f for f, in out['fc_selected']}\n    candidates = {f for f,_,_,_\
+    \ in snapshot['tqs_evidence']}\n    for f in sorted(candidates-selected,key=repr):\n\
+    \        try:\n            machine = Machine(f,snapshot,binary)\n          \
+    \  body = machine.run()\n            node = 'numeric_format:'+str(f)\n     \
+    \       # Template transport escaping is distinct from Rust literal escaping.\n\
+    \            source = indent('{\\n'+indent('\\n'.join(body))+'\\n}').replace('\\\
+    \\','\\\\\\\\').replace('$','$$')\n            for relation in FC:\n       \
+    \         out[relation] = [row for row in out[relation] if row[0] != f]\n  \
+    \          out['fc_selected'].append((f,)); out['fc_root'].append((f,node))\n\
+    \            out['fc_node'].append((f,node,'closed_numeric_format'))\n     \
+    \       out['fc_template'].append((f,node,source))\n            out['fc_origin'].extend((f,node,i)\
+    \ for i in sorted(machine.ids))\n            out['fc_param'].extend(((f,0,'rsi','u128'),(f,1,'rcx','impl\
+    \ Copy')))\n            out['fc_result'].append((f,'String'))\n            out['fc_value'].append((f,node,'numeric_format_proof','complete\
+    \ numeric-format composition v1'))\n            out['fc_value'].append((f,node,'signature_prediction',\n\
+    \                'u128 input; opaque Copy selector has one initialized discriminant\
+    \ byte valued zero or one; String ownership from pinned formatter'))\n     \
+    \       out['nfmt_proof'].append((f,json.dumps(machine.trace)))\n        except\
+    \ (Refusal,ValueError,KeyError,StopIteration) as error:\n            out['nfmt_refusal'].append((f,str(error)))\n\
+    \    recover_checked_scalar_transfers(snapshot, out)\n    return out\n\n\ndef\
+    \ recover_checked_scalar_transfers(snapshot, out):\n    \"\"\"Join the machine\
+    \ range test and pinned unwrap failure to the signed use.\"\"\"\n    from collections\
+    \ import Counter, defaultdict\n    seen = defaultdict(dict)\n    for f, source,\
+    \ target, payload, message in snapshot['primitive_conversion_panic']:\n    \
+    \    if payload == 'owned_string':\n            seen[f][source,target] = message\n\
+    \    for f, in out['fc_selected']:\n        if not seen.get(f):\n          \
+    \  continue\n        forms = {n:t for owner,n,t in out['fc_template'] if owner\
+    \ == f}\n        kinds = {n:k for owner,n,k in out['fc_node'] if owner == f}\n\
+    \        roots = {n for owner,n in out['fc_root'] if owner == f}\n        unknown\
+    \ = {n for owner,n,_ in out['fc_unknown'] if owner == f}\n        values = defaultdict(dict)\n\
+    \        for owner,n,k,v in out['fc_value']:\n            if owner == f:\n \
+    \               values[n][k] = v\n        parents = Counter()\n        edges\
+    \ = defaultdict(list)\n        for owner,n,role,idx,child in out['fc_edge']:\n\
+    \            if owner == f:\n                edges[n].append((role,idx,child))\n\
+    \                parents[child] += 1\n        params = {'p_'+str(j):t for owner,j,_,t\
+    \ in out['fc_param'] if owner == f}\n        bound = set(re.findall(r'\\b[A-Za-z_]\\\
+    w*\\b', ' '.join(forms.values())))\n\n        def private(n):\n            return\
+    \ n in forms and n not in roots and n not in unknown and parents[n] == 1\n\n\
+    \        def leaf(block):\n            if not private(block) or kinds[block]\
+    \ != 'memory_prefix_block' or len(edges[block]) != 1:\n                return\
+    \ None\n            if not re.fullmatch(r'\\{\\s*\\$\\{statement(?::(?:\\\\\
+    n|\\s)*)?\\}\\s*\\}', forms[block]):\n                return None\n        \
+    \    role, index, child = edges[block][0]\n            if (role,index) != ('statement',0)\
+    \ or not private(child) or edges[child]:\n                return None\n    \
+    \        return child\n\n        def checked_guard(text):\n            suffix\
+    \ = ' \\u0024{then} else \\u0024{else}'\n            if not text.startswith('if\
+    \ ') or not text.endswith(suffix):\n                return None\n          \
+    \  cond = text[3:-len(suffix)]\n            signed = re.fullmatch(r'\\((p_[0-9]+)\
+    \ as i(8|16|32|64)\\) (<|>=) 0(?:i(?:8|16|32|64))?',cond)\n            if signed:\n\
+    \                p, bits, relation = signed.groups()\n                return\
+    \ p,bits,relation == '<'\n            bound = re.fullmatch(r'(p_[0-9]+) (<=|>)\
+    \ ([0-9]+)u(8|16|32|64)',cond)\n            if bound:\n                p,relation,n,bits\
+    \ = bound.groups()\n                if int(n) == (1 << (int(bits)-1))-1:\n \
+    \                   return p,bits,relation == '>'\n            return None\n\
+    \n        removed = {}\n        changed = {}\n        roles = {}\n        transfers\
+    \ = []\n        metadata = []\n        for guard, kind in kinds.items():\n \
+    \           if guard in unknown or len(edges[guard]) != 2:\n               \
+    \ continue\n            if kind == 'private_scalar_partition':\n           \
+    \     # Its two bounded helper executions propagate every written result byte\n\
+    \                # into the caller. The exclusive terminal arms below consume\
+    \ that state.\n                if values[guard].get('effect') != 'complete unsigned-domain\
+    \ partition; pure bounded private writes only':\n                    continue\n\
+    \            elif kind != 'memory_prefix_branch':\n                continue\n\
+    \            test = checked_guard(forms.get(guard,''))\n            if not test:\n\
+    \                continue\n            p, bits, failure_on_true = test\n   \
+    \         unsigned, signed = 'u'+bits, 'i'+bits\n            panic_message =\
+    \ seen[f].get((unsigned,signed))\n            if params.get(p) != unsigned or\
+    \ not panic_message:\n                continue\n            arms = {(r,i):n\
+    \ for r,i,n in edges[guard]}\n            if set(arms) != {('then',0),('else',0)}:\n\
+    \                continue\n            fail_block = arms['then' if failure_on_true\
+    \ else 'else',0]\n            ok_block = arms['else' if failure_on_true else\
+    \ 'then',0]\n            panic, use = leaf(fail_block), leaf(ok_block)\n   \
+    \         if not panic or not use or kinds[panic] != 'borrowed_constant_unwrap':\n\
+    \                continue\n            if (values[panic].get('library') != 'core::result::unwrap_failed'\n\
+    \                    or values[panic].get('effect') != 'closed constant Debug\
+    \ formatting; no retained owners or local unwind cleanup'\n                \
+    \    or forms[panic] != '::std::panic::panic_any(::std::string::String::from('+json.dumps(panic_message)+'));'):\n\
+    \                continue\n            # The explicit cast is a value-use of\
+    \ the immutable incoming scalar.\n            # No byte strings, macros, user\
+    \ scopes or arbitrary source are rewritten.\n            cast = re.compile(r'\\\
+    ((?:' + p + r'|\\('+p+r' as '+unsigned+r'\\)) as '+signed+r'\\)')\n        \
+    \    normal = forms[use]\n            seek = (kinds[use] in ('file_seek_direct_return','file_seek_tail','file_seek_call')\
+    \ and\n                    bits == '64' and re.search(r'::std::io::SeekFrom::(?:End|Current)\\\
+    ('+cast.pattern+r'\\)',normal))\n            bare = re.fullmatch(r'return '+cast.pattern+r';',normal)\n\
+    \            if (not (seek or bare) or len(cast.findall(normal)) != 1 or\n \
+    \                   len(re.findall(r'\\b'+p+r'\\b',normal)) != 1):\n       \
+    \         continue\n            group = {guard,panic,use,fail_block,ok_block}\n\
+    \            if len(group) != 5 or group.intersection(removed) or group.intersection(changed):\n\
+    \                continue\n            name = 'signed_offset' if seek else 'signed_value'\n\
+    \            while name in bound:\n                name += '_'\n           \
+    \ bound.add(name)\n            changed[guard] = forms[ok_block]\n          \
+    \  changed[panic] = 'let '+name+' = <'+signed+' as ::core::convert::TryFrom<'+unsigned+'>>::try_from('+p+').unwrap();'\n\
+    \            changed[use] = cast.sub(name,normal)\n            roles[guard],roles[panic]\
+    \ = 'memory_prefix_block','checked_integer_conversion'\n            removed[fail_block]\
+    \ = removed[ok_block] = panic\n            transfers.append((guard,panic,use,cast,name))\n\
+    \            metadata.extend([(f,panic,'primitive_from',unsigned),(f,panic,'primitive_to',signed),\n\
+    \                             (f,panic,'conversion_input',p),(f,panic,'conversion_output',name)])\n\
+    \        if not transfers:\n            continue\n        guards = {guard for\
+    \ guard,_,_,_,_ in transfers}\n        panic_nodes = {panic for _,panic,_,_,_\
+    \ in transfers}\n        replaced = {use:(cast,name) for _,_,use,cast,name in\
+    \ transfers}\n        out['fc_node'] = [(ff,n,roles.get(n,k) if ff == f else\
+    \ k) for ff,n,k in out['fc_node'] if ff != f or n not in removed]\n        out['fc_template']\
+    \ = [(ff,n,changed.get(n,t) if ff == f else t) for ff,n,t in out['fc_template']\
+    \ if ff != f or n not in removed]\n        out['fc_edge'] = [row for row in\
+    \ out['fc_edge'] if row[0] != f or row[1] not in guards and row[1] not in removed]\n\
+    \        out['fc_origin'] = [(ff,removed.get(n,n) if ff == f else n,i) for ff,n,i\
+    \ in out['fc_origin']]\n        new_values = []\n        for ff,n,k,v in out['fc_value']:\n\
+    \            if ff == f and n in removed:\n                if k != 'depth':\n\
+    \                    new_values.append((f,removed[n],'checked_arm:'+str(n)+':'+k,v))\n\
+    \                continue\n            if ff == f and n in guards and k == 'inverse_condition':\n\
+    \                continue\n            if ff == f and n in panic_nodes and k\
+    \ == 'effect':\n                v = 'checked same-width conversion with the\
+    \ pinned owned-String unwrap failure'\n            if ff == f and n in replaced\
+    \ and k == 'result_expression':\n                cast, name = replaced[n]\n\
+    \                v = cast.sub(name,v)\n            new_values.append((ff,n,k,v))\n\
+    \        out['fc_value'] = new_values + metadata\n        for guard,panic,use,_,_\
+    \ in transfers:\n            out['fc_edge'].extend([(f,guard,'statement',0,panic),(f,guard,'statement',1,use)])\n\
+    \            out['fc_origin'].extend((f,panic,i) for ff,n,i in tuple(out['fc_origin'])\
+    \ if ff == f and n == guard)\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol_conflict
+- asm_entry
+- asm_inst
+- base_fc_edge
+- base_fc_node
+- base_fc_origin
+- base_fc_param
+- base_fc_rejected
+- base_fc_result
+- base_fc_root
+- base_fc_selected
+- base_fc_template
+- base_fc_unknown
+- base_fc_value
+- fcp_argument
+- fcp_library
+- fct_return
+- fct_store
+- fct_summary
+- fcu_edge
+- fmt_syntax_argument
+- fmt_syntax_template
+- fmt_variant_argument
+- fmt_variant_choice
+- fmt_variant_partition
+- ovc_literal_byte
+- primitive_conversion_panic
+- tqs_caller
+- tqs_evidence
+- wf_scalar_float_call
+- wf_u128_float_call
+outputs:
+- fc_edge
+- fc_node
+- fc_origin
+- fc_param
+- fc_rejected
+- fc_result
+- fc_root
+- fc_selected
+- fc_template
+- fc_unknown
+- fc_value
+- nfmt_proof
+- nfmt_refusal
+phase: compute
+role: analysis
+vocabulary: []

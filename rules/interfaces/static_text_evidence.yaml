@@ -1,0 +1,48 @@
+control: fixpoint
+group: literals
+guideline: 'Decode the complete finite 16-byte table-entry domain exported by rec_stack_table_read/entry
+  into candidate readonly pointer-length text descriptors. All address selection,
+  byte decoding, range and relocation checks are Datalog. Require both eight-byte
+  words, nonnull pointer, initialized readonly descriptor storage and pointee range,
+  no relocation in either containing span, and no RELR section. Words outside the
+  positive exact 2^61 integer domain remain unresolved, never truncated. Empty strings
+  need no pointee bytes. Export exact range/byte requests for the text-only literal
+  pass; missing bytes and invalid UTF-8 cannot yield a literal. These are candidate
+  data facts, not source types, lifetimes, nominal identities, proven string operations
+  or emission coverage. A consumer must validate EVERY member of the upstream total
+  domain, preserve all table alternatives and runtime selection, and may only use
+  generated literals rather than dereferencing original ELF addresses. Rejected
+  descriptors remain explicit evidence. No source labels, names, reference answers
+  or fixed target addresses are used. Consume shared evidence with the same existential
+  and boundary semantics as the previous private definitions: elf_readonly_span_relocated.
+  All additional admission and safety guards remain in their consumers. Export static_integer_request(Value)
+  for operand-1 immediates of decoded CMP, MOV and MOVABS. This Datalog-only selection
+  is an independent superset of every current literal_integer_byte consumer: direct
+  and offset packed comparisons use CMP, and register comparison constants use MOV/MOVABS.
+  Preserve the exact integer cell without arithmetic, width, sign, reachability,
+  printable-byte or source-type filters. Literal conversion decomposes only these
+  requested values. New integer-byte consumers must independently extend the request
+  seeds; rejected candidates and all alternatives remain eligible. This reduces
+  representation work only and adds no recovery semantics.'
+inputs:
+- asm_inst
+- asm_op_imm
+- capstone_entry
+- data_byte
+- data_span
+- elf_link_relocation_site
+- elf_link_section_type
+- elf_readonly_span_relocated
+- rec_stack_table_entry
+- rec_stack_table_read
+outputs:
+- static_integer_request
+- static_text_byte
+- static_text_descriptor
+- static_text_range
+- static_text_rejected
+phase: compute
+role: analysis
+vocabulary:
+- ste_byte_offset
+- ste_word_offset

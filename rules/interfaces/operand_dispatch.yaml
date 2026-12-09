@@ -1,0 +1,1379 @@
+control: fixpoint
+guideline: Recover complete first-delimiter dispatch from verified suffix call arguments,
+  typed numeric and enum stores, complete token loops and fresh String replacement.
+  Preserve separately outlined callable units and compose the input statement lineage.
+  Recover standalone products from component search, scale, owned error and warning
+  evidence, and ordered byte-vector operations from per-tag calls, field loads and
+  byte indexing. Restore complete token loops from their delimiter, borrowed field
+  updates and typed error ownership. Compose generic iterator folds from checked
+  private dispatch, owned residuals, and cursor and owner transports. Recover formatted
+  writer calls from the registry of checked argument values, format commands, immutable
+  suffix tables and localized message intervals.
+implementation:
+  inputs:
+    asm_inst: relation
+    borrowed_block_slice: relation
+    borrowed_slice_role: relation
+    character_partition: relation
+    character_partition_role: relation
+    checked_size_product: relation
+    closure_origins: rust_emit_origin
+    command_builder: relation
+    command_builder_role: relation
+    component_product_root: relation
+    constructed_origins: rust_emit_origin
+    declared_discriminant: relation
+    declared_field: relation
+    declared_param: relation
+    declared_result: relation
+    declared_signature: relation
+    declared_tag: relation
+    declared_type: relation
+    declared_type_arg: relation
+    declared_variant: relation
+    descriptor_origins: rust_emit_origin
+    file_idiom_items: rust_emit_item
+    file_idiom_origins: rust_emit_origin
+    file_idiom_rust: rust_source
+    file_idiom_spans: rust_emit_span
+    function_plan_emit: function_plan_emit
+    function_plan_origin: function_plan_origin
+    iterator_fold_role: relation
+    iterator_text_update: relation
+    local_fn_origins: rust_emit_origin
+    localized_rate_report: relation
+    localized_rate_role: relation
+    mapped_numeric_result: relation
+    marked_size_component: relation
+    match_settings: relation
+    match_settings_role: relation
+    matched_choice: relation
+    matched_choice_role: relation
+    named_origins: rust_emit_origin
+    nested_option_spec: relation
+    optional_text_filter: relation
+    ordinary_origins: rust_emit_origin
+    output_view_origins: rust_emit_origin
+    owned_text_guard: relation
+    pattern_origins: rust_emit_origin
+    predicate_origins: rust_emit_origin
+    prefix_numeric_variant: relation
+    prefix_operand_action: relation
+    private_module_origins: rust_emit_origin
+    readable_origins: rust_emit_origin
+    slice_origins: rust_emit_origin
+    text_filter_role: relation
+    token_error_constructor: relation
+    token_receiver_effect: relation
+    token_receiver_window: relation
+    view_origins: rust_emit_origin
+    whole_text_result: relation
+    whole_token_arm: relation
+    word_origins: rust_emit_origin
+  language: python
+  outputs:
+    operand_items: rust_emit_item
+    operand_notes: optimization_note
+    operand_origins: rust_emit_origin
+    operand_rust: rust_source
+    operand_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Reassemble exhaustive string-key dispatch over typed field updates\
+    \ and separately proved callees.\"\"\"\nimport re\nfrom collections import defaultdict\n\
+    \nIDENT=r'[A-Za-z_]\\w*'\nPATH=IDENT+r'(?:::'+IDENT+r')*'\nSTR=r'\"[A-Za-z0-9_\
+    \ -]+\"'\nTOKENS=re.compile(r'\"(?:\\\\.|[^\"\\\\])*\"|//[^\\n]*|[{}]')\nclass\
+    \ Unresolved(Exception):\n    pass\n\ndef need(value):\n    if not value:raise\
+    \ Unresolved()\n    return value\n\ndef one(values):\n    values=set(values)\n\
+    \    need(len(values)==1)\n    return next(iter(values))\n\ndef literal(value):\n\
+    \    esc={'\"':'\\\\\"','\\\\':'\\\\\\\\','\\n':'\\\\n','\\r':'\\\\r','\\t':'\\\
+    \\t'}\n    return '\"'+''.join(esc.get(c,c if c.isprintable() else '\\\\u{'+format(ord(c),'x')+'}')\
+    \ for c in value)+'\"'\n\ndef char(byte):\n    need(32<=byte<127 and chr(byte)\
+    \ not in (\"'\",'\\\\'))\n    return \"'\"+chr(byte)+\"'\"\n\ndef name(entry):\n\
+    \    return 'func_'+format(entry,'x')\n\ndef local(path):\n    return 'crate::'+path.split('::',1)[1]\n\
+    \ndef block(doc,start):\n    depth=0\n    for t in TOKENS.finditer(doc,start):\n\
+    \        if t[0]=='{':depth+=1\n        if t[0]=='}':\n            depth-=1\n\
+    \            if depth==0:return doc[start+1:t.start()],t.end()\n    raise Unresolved()\n\
+    \ndef outer_arms(doc):\n    arms={}\n    for m in re.finditer(r'::core::option::Option::Some\\\
+    (\\(('+STR+r'),\\s*(\\w+)\\)\\)\\s*=>\\s*(\\{)',doc):\n        code,end=block(doc,m.start(3))\n\
+    \        k=m[1][1:-1];need(k not in arms)\n        arms[k]=(m.start(3),end,code)\n\
+    \    return arms\n\ndef loop_tables(doc):\n    tables=[]\n    rx=r'for (\\w+)\
+    \ in (?:\\w+|\\w+\\[start\\.\\.\\])\\.split\\((\\'.\\')\\)\\s*\\{\\s*match \\\
+    1\\s*(\\{)'\n    for m in re.finditer(rx,doc):\n        body,end=block(doc,m.start(3));\
+    \ token=m[1]\n        cases={};fallback=None\n        entries=[p.strip() for\
+    \ p in body.split(',') if p.strip()]\n        for item in entries:\n       \
+    \     pattern,sep,action=item.partition('=>');need(sep)\n            pattern=pattern.strip();\
+    \ action=action.strip()\n            put=re.fullmatch(r'[\\s{]*(?:field_|self\\\
+    .)(\\w+)\\.(\\w+)\\s*=\\s*(true|false);?[\\s}]*',action)\n            error=re.fullmatch(r'return\\\
+    s+(?:::core::result::Result::)?Err\\(('+PATH+r')\\('+token+r'\\.to_owned\\(\\\
+    )\\)\\)',action)\n            if put:effect=('put',put[1],put[2],put[3])\n \
+    \           elif error:effect=('error',error[1])\n            elif re.fullmatch(r'(?:\\\
+    (\\)|[{}\\s]+)',action):effect=('accept',)\n            else:raise Unresolved()\n\
+    \            if pattern=='_':\n                need(effect[0]=='error' and fallback\
+    \ is None);fallback=effect[1]\n            else:\n                for key in\
+    \ pattern.split('|'):\n                    key=key.strip();need(re.fullmatch(STR,key)\
+    \ and key[1:-1] not in cases)\n                    cases[key[1:-1]]=effect\n\
+    \        need(fallback and cases)\n        tables.append((m.start(),end,ord(m[2][1]),tuple(sorted(cases.items())),fallback))\n\
+    \    return tables\n\ndef enum_tables(doc,outer,s):\n    result={}\n    for\
+    \ k,(a,b,arm) in outer.items():\n        m=re.search(r'let (\\w+) = match \\\
+    w+\\s*(\\{)',arm)\n        if not m:continue\n        src,end=block(arm,m.start(2))\n\
+    \        pairs=re.findall(r'('+STR+r')\\s*=>\\s*(?:::core::result::Result::)?Ok\\\
+    (('+PATH+r')\\)',src)\n        err=re.search(r'_\\s*=>\\s*(?:::core::result::Result::)?Err\\\
+    (('+PATH+r')\\(\\w+\\.to_owned\\(\\)\\)\\)',src)\n        setfield=re.search(r'&mut\
+    \ self\\.(\\w+),\\s*::core::option::Option::Some\\('+m[1]+r'\\)',arm[end:])\n\
+    \        if pairs and err and setfield:\n            result[k]=(setfield[1],dict((key[1:-1],v)\
+    \ for key,v in pairs),err[1])\n\n    low={}\n    for m in re.finditer(r'let\
+    \ byte:\\s*u8\\s*=\\s*match &\\w+\\[start\\.\\.\\]\\s*(\\{)',doc):\n       \
+    \ chunk,end=block(doc,m.start(1))\n        pairs=re.findall(r'b('+STR+r')\\\
+    s*=>\\s*(\\d+)u8',chunk)\n        err=re.search(r'bytes\\s*=>\\s*return ::core::result::Result::Err\\\
+    (('+PATH+r')\\(::core::str::from_utf8\\(bytes\\)\\.expect\\(\"[^\"]*\"\\)\\\
+    .to_owned\\(\\)\\)\\)',chunk)\n        if not (pairs and err):continue\n   \
+    \     before=doc[max(0,m.start()-2300):m.start()]\n        sources=list(re.finditer(r'\\\
+    b(read_[a-z0-9]+)\\s*=\\s*::core::option::Option::Some\\(\\(\\{ let input_bytes',before))\n\
+    \        if not sources:continue\n        var=sources[-1][1]\n        maps=re.findall(r'(?:replace\\\
+    (field_|&mut self\\.)(\\w+),\\s*::core::option::Option::Some\\(match '+re.escape(var)+r'\\\
+    .expect\\(\"[^\"]+\"\\)\\s*\\{([^}]+)\\}',doc)\n        for fld,arms in maps:\n\
+    \            entries=dict(re.findall(r'(\\d+|_)\\s*=>\\s*('+PATH+')',arms))\n\
+    \            values={k[1:-1]:entries.get(v,entries.get('_')) for k,v in pairs}\n\
+    \            if all(values.values()):low[fld]=(values,err[1])\n    return result,low\n\
+    \ndef flag_selection(s,f,site,entry,key,outer,tables,record):\n    windows=[(sep,t)\
+    \ for g,i,t,_,_,sep in s['token_receiver_window'] if (f,site)==(g,i)]\n    if\
+    \ key in outer:\n        a,b,_=outer[key]; choices={(sep,entries,error) for\
+    \ lo,hi,sep,entries,error in tables if a<lo<hi<=b}\n        return one(choices)\n\
+    \    sep=one(sep for sep,t in windows if t==entry)\n    templ=one(v for g,i,_,_,_,_,_,_,v\
+    \ in s['token_receiver_effect'] if (f,site)==(g,i))\n    roots={n:(t,off) for\
+    \ owner,j,n,t,off,w,_ in s['declared_field'] if owner==record}\n    fields={(owner,n):off\
+    \ for owner,j,n,t,off,w,_ in s['declared_field'] if w==1}\n    raw={}\n    for\
+    \ p in re.finditer(r'b('+STR+r')\\s*=>\\s*\\{(.*?)\\}\\s*,\\s*(?=b\"|_)',templ):\n\
+    \        old=p[2];v=re.search(r'wrapping_add\\((\\d+)usize\\) as \\*mut u8,\\\
+    s*([01])u8',old)\n        if v:raw[p[1][1:-1]]=(int(v[1]),v[2]=='1')\n     \
+    \   elif not old.strip():raw[p[1][1:-1]]=()\n    matches=set()\n    for _,_,d,entries,error\
+    \ in tables:\n        if d!=sep:continue\n        ops={}\n        for text,e\
+    \ in entries:\n            if e[0]=='put':\n                if e[1] not in roots:break\n\
+    \                t,base=roots[e[1]]\n                if (t,e[2]) not in fields:break\n\
+    \                ops[text]=(base+fields[t,e[2]],e[3]=='true')\n            elif\
+    \ e[0]=='accept':ops[text]=()\n        else:\n            if ops==raw:matches.add((sep,entries,error))\n\
+    \    return one(matches)\n\nclass Output:\n    def __init__(self):\n       \
+    \ self.text='';self.lines=[];self.items=[];self.group='dispatch';self.shared_flags=set()\n\
+    \    def line(self,depth,source,group=None):\n        start=len(self.text.encode())\n\
+    \        self.text+='    '*depth+source+'\\n'\n        self.lines.append((start,len(self.text.encode()),group\
+    \ or self.group))\n    def start(self,scope,symbol,decl,group):\n        if\
+    \ self.text:self.text+='\\n'\n        self.items.append((scope,symbol));self.group=group\n\
+    \        self.line(0,decl+' {')\n    def finish(self):self.line(0,'}')\n\ndef\
+    \ render_flags(out,callee,error,flags):\n    sep,cases,fallback=flags\n    out.start('impl',callee,'fn\
+    \ '+callee+'(&mut self, value: &str) -> Result<(), '+error+'>',callee)\n   \
+    \ out.line(1,'for token in value.split('+char(sep)+') {')\n    out.line(2,'match\
+    \ token {')\n    groups=defaultdict(list)\n    for k,v in cases:groups[v].append(literal(k))\n\
+    \    for effect,keys in sorted(groups.items(),key=lambda x:x[1][0]):\n     \
+    \   if effect[0]=='put':body='self.'+effect[1]+'.'+effect[2]+' = '+effect[3]\n\
+    \        elif effect[0]=='accept':body='()'\n        else:body='return Err('+effect[1]+'(token.to_owned()))'\n\
+    \        out.line(3,' | '.join(keys)+' => '+body+',')\n    out.line(3,'_ =>\
+    \ return Err('+fallback+'(token.to_owned())),')\n    out.line(2,'}');out.line(1,'}');out.line(1,'Ok(())');out.finish()\n\
+    \ndef render_numeric(out,numeric,error):\n    positive,classified,product,piece,unit,bound,message,markers,factors,warning,invalid,parse_failure,overflow,range_error,enum=numeric\n\
+    \    amount,plain,marked=enum\n    out.start('impl',positive,'fn '+positive+'(text:\
+    \ &str) -> Result<usize, '+error+'>',positive)\n    out.line(1,'let value =\
+    \ '+product+'(text)?;')\n    out.line(1,'match value {')\n    out.line(2,'0\
+    \ => Err('+invalid+'(text.to_owned())),')\n    out.line(2,str(bound)+'.. =>\
+    \ Err('+range_error+'(text.to_owned(), '+literal(message)+'.to_owned())),')\n\
+    \    out.line(2,'_ => Ok(value as usize),')\n    out.line(1,'}');out.finish()\n\
+    \    out.start('impl',classified,'fn '+classified+'(text: &str) -> Result<'+amount+',\
+    \ '+error+'>',classified)\n    out.line(1,'let value = '+product+'(text)?;')\n\
+    \    out.line(1,'Ok(if text.contains('+char(unit)+') { '+marked+'(value) } else\
+    \ { '+plain+'(value) })');out.finish()\n    header='fn '+product+'(text: &str)\
+    \ -> Result<u64, '+error+'>'\n    render_product(out,'module',product,header,'text',piece,warning,invalid,False)\n\
+    \    render_component(out,piece,error,markers,factors,message,invalid,parse_failure,overflow,range_error)\n\
+    \ndef render_product(out,scope,symbol,header,text,piece,warning,invalid,standalone):\n\
+    \    w,k1,q1,k2,q2=warning\n    out.start(scope,symbol,header,symbol)\n    out.line(1,'use\
+    \ ::uucore::display::Quotable;')\n    item_type='&str' if standalone else '_'\n\
+    \    out.line(1,'let parts: Vec<'+item_type+'> = '+text+'.split('+char(ord(q1[-1]))+').collect();','split'\
+    \ if standalone else None)\n    if standalone:\n        out.line(1,'if parts.len()\
+    \ == 1 {','single-count')\n        out.line(2,'return '+piece+'('+text+', parts[0]);','direct-component')\n\
+    \        out.line(1,'}')\n    out.line(1,'let mut total: u64 = 1;' if standalone\
+    \ else 'let mut total = 1u64;')\n    parts_iter='parts.iter()' if standalone\
+    \ else 'parts.iter().copied()'\n    out.line(1,'for (index, part) in '+parts_iter+'.enumerate()\
+    \ {','product-loop' if standalone else None)\n    operand='*part' if standalone\
+    \ else 'part'\n    out.line(2,'if '+operand+' == '+literal(q1[:-1])+' && index\
+    \ + 1 < parts.len() {','warning' if standalone else None)\n    out.line(3,'::uucore::show_warning!(\"\
+    {}\", ::uucore::translate!('+literal(w)+', '+literal(k1)+' => '+literal(q1)+'.quote(),\
+    \ '+literal(k2)+' => '+literal(q2)+'.quote()));')\n    out.line(2,'}')\n   \
+    \ out.line(2,'let value = '+piece+'('+text+', part)?;','component' if standalone\
+    \ else None)\n    out.line(2,'total = total.checked_mul(value).ok_or_else(||\
+    \ '+invalid+'('+text+'.to_owned()))?;','product' if standalone else None)\n\
+    \    out.line(1,'}');out.line(1,'Ok(total)');out.finish()\n\ndef render_component(out,piece,error,markers,factors,message,invalid,parse_failure,overflow,range_error,\n\
+    \                     header=None,config=None,conflict=None):\n    scope='target'\
+    \ if header else 'module'\n    out.start(scope,piece,header or 'fn '+piece+'(text:\
+    \ &str, part: &str) -> Result<u64, '+error+'>','search' if header else piece)\n\
+    \    out.line(1,'use ::uucore::parser::parse_size::{Parser, ParseSizeError};')\n\
+    \    searches=[('find' if i==0 else 'rfind')+'('+char(m)+')' for i,m in enumerate(markers)]\n\
+    \    out.line(1,'let (end, scale) = match ('+', '.join('part.'+q for q in searches)+')\
+    \ {')\n    out.line(2,'(None, None, None) => {')\n    fields='no_empty_numeric:\
+    \ true, capital_b_bytes: true'\n    if config is not None:\n        fields=',\
+    \ '.join(k+': '+('true' if flag else 'false') for k,flag in\n              \
+    \           zip(('no_empty_numeric','capital_b_bytes','b_byte_count'),config))\n\
+    \    out.line(3,'let parser = Parser { '+fields+', ..Parser::default() };')\n\
+    \    out.line(3,'return parser.parse_u64(part).map_err(|error| match error {','size'\
+    \ if header else None)\n    out.line(4,'ParseSizeError::SizeTooBig(_) => '+range_error+'(text.to_owned(),\
+    \ '+literal(message)+'.to_owned()),')\n    out.line(4,'_ => '+invalid+'(text.to_owned()),')\n\
+    \    out.line(3,'});');out.line(2,'},')\n    for i,m in enumerate(markers):\n\
+    \        pat=['None']*len(markers);pat[i]='Some(end)'\n        out.line(2,'('+',\
+    \ '.join(pat)+') => (end, '+str(factors[m])+'u64),')\n    out.line(2,'_ => return\
+    \ Err('+(conflict or parse_failure)+'(text.to_owned())),')\n    out.line(1,'};')\n\
+    \    out.line(1,'let value = part[..end].parse::<u64>().map_err(|_| '+parse_failure+'(part.to_owned()))?;','prefix'\
+    \ if header else None)\n    out.line(1,'value.checked_mul(scale).ok_or_else(||\
+    \ '+overflow+'(text.to_owned()))','product' if header else None)\n    out.finish()\n\
+    \n\ndef named_flag_table(data, error_type):\n    separator, cases, fallback\
+    \ = data\n    members = []\n    owners = set()\n    ignored = []\n    rejected\
+    \ = defaultdict(list)\n\n    def variant(path):\n        prefix = error_type\
+    \ + '::'\n        need(path.startswith(prefix) and re.fullmatch(IDENT, path[len(prefix):]))\n\
+    \        return path[len(prefix):]\n\n    for token, effect in cases:\n    \
+    \    if effect[0] == 'put':\n            _, owner, member, value = effect\n\
+    \            need(token == member and re.fullmatch(IDENT, member) and value\
+    \ == 'true')\n            owners.add(owner)\n            members.append(member)\n\
+    \        elif effect[0] == 'accept':\n            ignored.append(literal(token))\n\
+    \        else:\n            need(effect[0] == 'error')\n            rejected[variant(effect[1])].append(literal(token))\n\
+    \    return (separator, one(owners), variant(fallback), sorted(members),\n \
+    \           sorted(ignored), sorted((err, sorted(tokens)) for err, tokens in\
+    \ rejected.items()))\n\n\ndef quantity_helper_name(numeric):\n    # This address\
+    \ identifies the shared recovered callee in this ELF.\n    return 'parse_quantity_'\
+    \ + numeric[2].removeprefix('func_')\n\n\ndef emit_product_helper(out, numeric,\
+    \ error_type):\n    _, _, product, piece, _, _, message, markers, factors, warning,\
+    \ invalid, parse_failure, overflow, range_error, _ = numeric\n    def error(path):\n\
+    \        need(path.startswith(error_type + '::'))\n        return 'OperandError'\
+    \ + path[len(error_type):]\n\n    warning_key, first_key, first_text, second_key,\
+    \ second_text = warning\n    delim = char(ord(first_text[-1]))\n    warn = ('::uucore::show_warning!(\"\
+    {}\", ::uucore::translate!(' + literal(warning_key) +\n            ', ' + literal(first_key)\
+    \ + ' => ' + literal(first_text) + '.quote(), ' +\n            literal(second_key)\
+    \ + ' => ' + literal(second_text) + '.quote()));')\n    helper = quantity_helper_name(numeric)\n\
+    \    out.start('module', helper, 'fn ' + helper + '(value: &str) -> Result<u64,\
+    \ ' + error_type + '>', product)\n    out.line(1, 'use ' + error_type + ' as\
+    \ OperandError;', product)\n    out.line(1, 'use ::uucore::{display::Quotable,\
+    \ parser::parse_size::{ParseSizeError, Parser as SizeParser}};', piece)\n  \
+    \  out.line(1, 'let parser = SizeParser { no_empty_numeric: true, capital_b_bytes:\
+    \ true, ..Default::default() };', piece)\n    out.line(1, 'let mut parts = value.split('\
+    \ + delim + ').peekable();', product)\n    out.line(1, 'let mut total = 1u64;',\
+    \ product)\n    out.line(1, 'while let Some(part) = parts.next() {', product)\n\
+    \    out.line(2, 'if part == ' + literal(first_text[:-1]) + ' && parts.peek().is_some()\
+    \ {', product)\n    out.line(3, warn, product)\n    out.line(2, '}', product)\n\
+    \    searches = [('find' if i == 0 else 'rfind') + '(' + char(mark) + ')'\n\
+    \                for i, mark in enumerate(markers)]\n    options = ', '.join('(part.'\
+    \ + seek + ', ' + str(factors[mark]) + 'u64)'\n                        for seek,\
+    \ mark in zip(searches, markers))\n    out.line(2, 'let markers = [' + options\
+    \ + '];', piece)\n    out.line(2, 'let mut found = markers.into_iter().filter_map(|(at,\
+    \ scale)| Some((at?, scale)));', piece)\n    out.line(2, 'let n = match (found.next(),\
+    \ found.next()) {', piece)\n    out.line(3, '(None, _) => parser.parse_u64(part).map_err(|error|\
+    \ match error {', piece)\n    range_failure = error(range_error) + '(value.to_owned(),\
+    \ ' + literal(message) + '.to_owned())'\n    invalid_value = error(invalid)\
+    \ + '(value.to_owned())'\n    out.line(4, 'ParseSizeError::SizeTooBig(_) =>\
+    \ ' + range_failure + ',', piece)\n    out.line(4, '_ => ' + invalid_value +\
+    \ ',', piece)\n    out.line(3, '})?,', piece)\n    out.line(3, '(Some((end,\
+    \ scale)), None) => part[..end].parse::<u64>()', piece)\n    out.line(4, '.map_err(|_|\
+    \ ' + error(parse_failure) + '(part.to_owned()))?', piece)\n    out.line(4,\
+    \ '.checked_mul(scale).ok_or_else(|| ' + error(overflow) + '(value.to_owned()))?,',\
+    \ piece)\n    out.line(3, '_ => return Err(' + error(parse_failure) + '(value.to_owned())),',\
+    \ piece)\n    out.line(2, '};', piece)\n    out.line(2, 'total = total.checked_mul(n).ok_or_else(||\
+    \ ' + invalid_value + ')?;', product)\n    out.line(1, '}', product)\n    out.line(1,\
+    \ 'Ok(total)', product)\n    out.finish()\n\n\ndef emit_quantity_conversions(out,\
+    \ numeric, error_type, visible_error):\n    positive, classified, _, _, unit,\
+    \ bound, message, _, _, _, invalid, _, _, range_error, enum = numeric\n    need(all(path.startswith(error_type\
+    \ + '::') for path in (invalid, range_error)))\n    invalid_value = visible_error\
+    \ + invalid[len(error_type):] + '(value.to_owned())'\n    range_failure = visible_error\
+    \ + range_error[len(error_type):] + '(value.to_owned(), ' + literal(message)\
+    \ + '.to_owned())'\n    read = quantity_helper_name(numeric) + '(value)'\n \
+    \   out.line(1, 'let block_size = || match ' + read + '? {', positive)\n   \
+    \ out.line(2, '0 => Err(' + invalid_value + '),', positive)\n    out.line(2,\
+    \ str(bound) + '.. => Err(' + range_failure + '),', positive)\n    out.line(2,\
+    \ 'n => Ok(n as usize),', positive)\n    out.line(1, '};', positive)\n    _,\
+    \ plain, marked = enum\n    out.line(1, 'let count = || ' + read + '.map(|n|\
+    \ if value.contains(' + char(unit) + ') { ' +\n             marked + '(n) }\
+    \ else { ' + plain + '(n) });', classified)\n\n\ndef compact_key_dispatch(header,\
+    \ symbol, operand, sep, error_type, visible_error, unknown,\n              \
+    \           groups, helpers, calls, numeric):\n    flags = {entry: named_flag_table(data,\
+    \ error_type)\n             for entry, (kind, data) in helpers.items() if kind\
+    \ == 'flags'}\n    need(len(flags) >= 2)\n    separator = one(table[0] for table\
+    \ in flags.values())\n    header, n = re.subn(r'\\b' + re.escape(operand) +\
+    \ r'(?=:\\s*&str)', 'input', header)\n    need(n == 1)\n    out = Output()\n\
+    \    out.start('target', symbol, header, 'dispatch')\n    reject = visible_error\
+    \ + '::' + unknown + '(input.to_owned())'\n    out.line(1, 'let (key, value)\
+    \ = input.split_once(' + char(int(sep)) + ').ok_or_else(|| ' + reject + ')?;',\
+    \ 'split')\n    out.line(1, 'macro_rules! set_flags {', 'flag dispatch')\n \
+    \   out.line(2, '($group:ident, $unknown:ident, [$($field:ident),*], [$($skip:literal),*]\
+    \ $(, $err:ident => [$($bad:literal),+])*) => {', 'flag dispatch')\n    out.line(3,\
+    \ 'for token in value.split(' + char(separator) + ') {', 'flag dispatch')\n\
+    \    out.line(4, 'match token {', 'flag dispatch')\n    out.line(5, '$(stringify!($field)\
+    \ => self.$group.$field = true,)*', 'flag dispatch')\n    out.line(5, '$($skip\
+    \ => (),)*', 'flag dispatch')\n    out.line(5, '$($($bad)|+ => return Err('\
+    \ + visible_error + '::$err(token.to_owned())),)*', 'flag dispatch')\n    out.line(5,\
+    \ '_ => return Err(' + visible_error + '::$unknown(token.to_owned())),', 'flag\
+    \ dispatch')\n    out.line(4, '}', 'flag dispatch')\n    out.line(3, '}', 'flag\
+    \ dispatch')\n    out.line(2, '};', 'flag dispatch')\n    out.line(1, '}', 'flag\
+    \ dispatch')\n    emit_quantity_conversions(out, numeric, error_type, visible_error)\n\
+    \    positive, classified = numeric[:2]\n    out.line(1, 'match key {')\n  \
+    \  for action, keys in sorted(groups.items(), key=lambda pair: pair[1][0]):\n\
+    \        pattern = ' | '.join(literal(k) for k in keys)\n        role = 'key:'\
+    \ + keys[0]\n        entry = one(calls[k][2] for k in keys)\n        if entry\
+    \ in flags:\n            _, owner, fallback, members, ignored, rejected = flags[entry]\n\
+    \            role = name(entry)\n            setup, bit = one((calls[k][4],\
+    \ calls[k][5]) for k in keys)\n            indent = 3 if setup else 2\n    \
+    \        prefix = '' if setup else pattern + ' => '\n            if setup:\n\
+    \                out.line(2, pattern + ' => {', role)\n                out.line(3,\
+    \ 'self.' + setup + ' = ' + ('true' if bit else 'false') + ';', role)\n    \
+    \        end = ');' if setup else '),'\n            args = [owner, fallback,\
+    \ '[' + ', '.join(members) + ']', '[' + ', '.join(ignored) + ']']\n        \
+    \    first = prefix + 'set_flags!(' + ', '.join(args)\n            if rejected:\n\
+    \                out.line(indent, first + ',', role)\n                for j,\
+    \ (err, tokens) in enumerate(rejected):\n                    out.line(indent\
+    \ + 1, err + ' => [' + ', '.join(tokens) + ']' +\n                         \
+    \    (end if j == len(rejected) - 1 else ','), role)\n            else:\n  \
+    \              out.line(indent, first + end, role)\n            if setup:\n\
+    \                out.line(2, '}', role)\n        elif entry in helpers:\n  \
+    \          kind, (_, choices, bad) = helpers[entry]\n            need(kind ==\
+    \ 'enum' and bad.startswith(error_type + '::'))\n            assignment = re.fullmatch(r'self\\\
+    .(\\w+) = Some\\(Self::' + name(entry) + r'\\(value\\)\\?\\)', action)\n   \
+    \         need(assignment)\n            out.line(2, pattern + ' => self.' +\
+    \ assignment[1] + ' = Some(match value {', name(entry))\n            for token,\
+    \ variant in choices:\n                out.line(3, literal(token) + ' => ' +\
+    \ variant + ',', name(entry))\n            out.line(3, '_ => return Err(' +\
+    \ visible_error + bad[len(error_type):] + '(value.to_owned())),', name(entry))\n\
+    \            out.line(2, '}),', name(entry))\n        else:\n            action\
+    \ = action.replace('Self::' + positive + '(value)?', 'block_size()?')\n    \
+    \        action = action.replace('Self::' + classified + '(value)?', 'count()?')\n\
+    \            out.line(2, pattern + ' => ' + action + ',', role)\n    out.line(2,\
+    \ '_ => return Err(' + reject + '),', 'split')\n    out.line(1, '}')\n    out.line(1,\
+    \ 'Ok(())')\n    out.finish()\n    emit_product_helper(out, numeric, error_type)\n\
+    \    out.shared_flags = {name(entry) for entry in flags}\n    return out\n\n\
+    \ndef recover(s,f,symbol,doc):\n    guard=one(text for g,_,_,text in s['owned_text_guard']\
+    \ if g==f).split('\\t')\n    need(len(guard)==10);j,sep,errpath,unknown=guard[:4]\n\
+    \    need(re.fullmatch(PATH,errpath) and re.fullmatch(IDENT,unknown))\n    keys={bytes.fromhex(x[1:]).decode()\
+    \ for x in guard[4].split(',') if x.startswith('k')}\n    calls={bytes.fromhex(h).decode():(mode,i,t,field,setup,bit)\
+    \ for g,h,mode,i,t,field,setup,bit,_ in s['prefix_operand_action'] if g==f}\n\
+    \    need(keys and keys==calls.keys())\n    sig=one(v for g,v in s['declared_signature']\
+    \ if g==f)\n    m=need(re.fullmatch(r'((?:pub(?:\\(crate\\))? )?fn )\\w+(\\\
+    (&mut self,\\s*(\\w+):\\s*&str\\)\\s*->\\s*Result<\\(\\),\\s*('+PATH+r')>)',sig.strip()))\n\
+    \    operand=m[3];need(operand not in ('key','value'));header=m[1]+symbol+m[2]\n\
+    \    types={t:p for t,k,p,w,a in s['declared_type']};args={(p,i):c for p,i,c\
+    \ in s['declared_type_arg']}\n    ret=one(t for g,t,_ in s['declared_result']\
+    \ if g==f)\n    err=args[ret,1];need(local(types[err])==errpath)\n    disc={(t,j):v&((1<<64)-1)\
+    \ for t,j,v in s['declared_discriminant']}\n    fields=defaultdict(list)\n \
+    \   for t,i,n,ty,off,width,_ in s['declared_field']:fields[t].append((i,n,ty,off,width))\n\
+    \    variant_by_tag={};double=[]\n    for t,i,n,p in s['declared_variant']:\n\
+    \        if t!=err:continue\n        fs=sorted(fields[p])\n        if [types[q[2]]\
+    \ for q in fs]==['alloc::string::String'] and (t,i) in disc:\n            variant_by_tag[disc[t,i]]=errpath+'::'+n\n\
+    \        if [types[q[2]] for q in fs]==['alloc::string::String']*2 and [q[3]\
+    \ for q in fs]==[0,24]:\n            double.append(errpath+'::'+n)\n    huge=one(double)\n\
+    \    record=args[one(t for ff,i,n,t,_ in s['declared_param'] if ff==f and n=='self'),0]\n\
+    \    root_fields={n:ty for _,n,ty,_,_ in fields[record]}\n    product_data=one(tuple(row[1:])\
+    \ for row in s['checked_size_product'] if row[0]==f)\n    pos,tagged,prod,unit,limit,message,ms,ts,w,k1,q1,k2,q2,piece=product_data\n\
+    \    delimiter=one(re.findall(r\"\\bnumeric_text\\.split\\('(.)'\\)\",doc))\n\
+    \    class_byte=one(re.findall(r\"\\bnumeric_suffix\\.ends_with\\('(.)'\\)\"\
+    ,doc))\n    need(q1=='0'+delimiter and q2=='0'+q1 and unit==ord(class_byte))\n\
+    \    markers=tuple(map(int,ms.split(',')));need(len(markers)==3)\n    failure=one(re.findall(r'if\
+    \ numeric_text\\.len\\(\\)[^{\\n]*\\{[\\s\\n]*return ::core::result::Result::Err\\\
+    (('+PATH+r')\\(\\{',doc)\n                or re.findall(r'return ::core::result::Result::Err\\\
+    (('+PATH+r')\\(\\{\\s*let mut parts',doc))\n    invalid=one(re.findall(r'if\
+    \ numeric_value == 0[^\\n]*\\{\\s*return ::core::result::Result::Err\\(('+PATH+r')\\\
+    (numeric_text\\.to_owned\\(\\)\\)\\)',doc))\n    overflow=one(v for i in map(int,ts.split(','))\
+    \ for v in [variant_by_tag.get(i)] if v and v not in (failure,invalid))\n  \
+    \  need(failure.startswith(errpath+'::') and invalid.startswith(errpath+'::'))\n\
+    \    bykey=defaultdict(list)\n    for g,h,i,b,field,scalar,cs,factor in s['prefix_numeric_variant']:\n\
+    \        if g==f:bykey[bytes.fromhex(h).decode()].append((i,b,field,scalar,tuple(cs.split(',')),int(factor)))\n\
+    \    tables=loop_tables(doc);outer=outer_arms(doc);high,low=enum_tables(doc,outer,s)\n\
+    \    remaining=keys-set(bykey)-{k for k,v in calls.items() if v[0] in ('owner','mutable')}\n\
+    \    need(set(high)<=remaining and (not low or len(remaining-set(high))==len(low)==1))\n\
+    \    groups=defaultdict(list);helpers={};enums=set();factor_sets=defaultdict(set)\n\
+    \    for key in sorted(keys):\n        mode,site,entry,field,setup,bit=calls[key];set_first=''\n\
+    \        if setup:\n            need(types[root_fields[setup]]=='bool' and bit\
+    \ in (0,1))\n            set_first='self.'+setup+' = '+('true' if bit else 'false')+';\
+    \ '\n        if mode=='owner':\n            need(types[root_fields[field]]=='core::option::Option<alloc::string::String>'\
+    \ and not setup)\n            code='self.'+field+' = Some(value.to_owned())'\n\
+    \        elif key in bykey:\n            rows=bykey[key];need(all(r[0]==site\
+    \ for r in rows) and not setup)\n            field=one(r[2] for r in rows);scalar=one(r[3]\
+    \ for r in rows)\n            wrap=one(r[4][0]=='core::option::Option::Some'\
+    \ for r in rows)\n            unwrapped=lambda r:r[4][int(wrap):]\n        \
+    \    for r in rows:\n                if r[1] in markers:factor_sets[r[1]].add(r[5])\n\
+    \            if entry==pos:\n                need(mode=='pair3' and scalar=='usize'\
+    \ and all(not unwrapped(r) for r in rows))\n            else:\n            \
+    \    need(entry==tagged and mode=='pair1' and scalar=='u64')\n             \
+    \   plain=one(unwrapped(r) for r in rows if r[1]==-1)\n                marked=one(unwrapped(r)\
+    \ for r in rows if r[1]==unit)\n                need(len(plain)==len(marked)==1\
+    \ and plain!=marked)\n                enum=local(plain[0]).rsplit('::',1)[0]\n\
+    \                need(enum==local(marked[0]).rsplit('::',1)[0])\n          \
+    \      enums.add((enum,local(plain[0]),local(marked[0])))\n            call='Self::'+name(entry)+'(value)?'\n\
+    \            code='self.'+field+' = '+('Some('+call+')' if wrap else call)\n\
+    \        elif mode=='mutable':\n            flags=flag_selection(s,f,site,entry,key,outer,tables,record)\n\
+    \            helper=('flags',flags)\n            need(entry not in helpers or\
+    \ helpers[entry]==helper);helpers[entry]=helper\n            code='self.'+name(entry)+'(value)?'\n\
+    \        else:\n            need(mode=='pair1' and key in remaining and not\
+    \ setup)\n            if key in high:field,values,enum_err=high[key]\n     \
+    \       else:field=one(low); values,enum_err=low[field]\n            ty=args[root_fields[field],0];kind=local(types[ty])\n\
+    \            need(all(p.rsplit('::',1)[0]==kind for p in values.values()) and\
+    \ enum_err.startswith(errpath+'::'))\n            helpers[entry]=('enum',(kind,tuple(sorted(values.items())),enum_err))\n\
+    \            code='self.'+field+' = Some(Self::'+name(entry)+'(value)?)'\n \
+    \       if set_first:code='{ '+set_first+code+'; }'\n        groups[code].append(key)\n\
+    \    out=Output()\n    out.start('target',symbol,header,'dispatch')\n    reject=errpath+'::'+unknown+'('+operand+'.to_owned())'\n\
+    \    out.line(1,'let (key, value) = '+operand+'.split_once('+char(int(sep))+').ok_or_else(||\
+    \ '+reject+')?;','split')\n    out.line(1,'match key {')\n    for code,group\
+    \ in sorted(groups.items(),key=lambda pair:pair[1][0]):\n        out.line(2,'\
+    \ | '.join(literal(k) for k in group)+' => '+code+',','key:'+group[0])\n   \
+    \ out.line(2,'_ => return Err('+reject+'),','split')\n    out.line(1,'}');out.line(1,'Ok(())');out.finish()\n\
+    \    for entry,(kind,data) in sorted(helpers.items()):\n        callee=name(entry)\n\
+    \        if kind=='flags':render_flags(out,callee,errpath,data);continue\n \
+    \       ty,choices,bad=data\n        out.start('impl',callee,'fn '+callee+'(value:\
+    \ &str) -> Result<'+ty+', '+errpath+'>',callee)\n        out.line(1,'match value\
+    \ {')\n        for k,v in choices:out.line(2,literal(k)+' => Ok('+v+'),')\n\
+    \        out.line(2,'_ => Err('+bad+'(value.to_owned())),')\n        out.line(1,'}');out.finish()\n\
+    \    numeric=(name(pos),name(tagged),name(prod),name(piece),unit,int(limit),message,markers,\n\
+    \             {m:one(factor_sets[m]) for m in markers},(w,k1,q1,k2,q2),invalid,failure,overflow,huge,one(enums))\n\
+    \    render_numeric(out,numeric,errpath)\n    try:\n        out = compact_key_dispatch(header,\
+    \ symbol, operand, sep, errpath, m[4], unknown,\n                          \
+    \         groups, helpers, calls, numeric)\n    except Unresolved:\n       \
+    \ pass\n    # The previous optimized text may contain duplicate CFG sections.\
+    \ Group\n    # each nested token comparison, copy, and owned return by the same\
+    \ callee.\n    anchors=[]\n    for key,(a,b,_) in outer.items():\n        if\
+    \ key in calls:\n            mode,_,entry,*_=calls[key]\n            anchors.append((a,b,name(entry)\
+    \ if entry in helpers else 'key:'+key))\n    for a,b,sep,cases,bad in tables:\n\
+    \        entries=[e for e,h in helpers.items() if h==('flags',(sep,cases,bad))]\n\
+    \        if len(entries)==1:anchors.append((a,b,name(entries[0])))\n    return\
+    \ out,calls,numeric,anchors\n\nORIGINS=[\"readable_origins\",\"constructed_origins\"\
+    ,\"view_origins\",\"slice_origins\",\"output_view_origins\",\"pattern_origins\"\
+    ,\"descriptor_origins\",\"named_origins\",\"word_origins\",\"local_fn_origins\"\
+    ,\"closure_origins\",\"ordinary_origins\",\"predicate_origins\",\"private_module_origins\"\
+    ,\"file_idiom_origins\"]\n\ndef old_groups(s,f,calls):\n    sites={row[3]:name(row[4])\
+    \ for row in s['prefix_operand_action'] if row[0]==f and row[3]}\n    named=defaultdict(set)\n\
+    \    for ff,h,m,site,t,field,pre,bit,ids in s['prefix_operand_action']:\n  \
+    \      if ff==f:\n            for i in ids.split(','):\n                if i:named[int(i)].add('key:'+bytes.fromhex(h).decode())\n\
+    \    plan=defaultdict(set)\n    for g,node,inst in s['function_plan_origin']:\n\
+    \        if f==g:\n            if inst in sites:plan[node].add(sites[inst])\n\
+    \            if len(named.get(inst,()))==1:plan[node].update(named[inst])\n\
+    \    previous=defaultdict(set)\n    for g,plan_node,statement in s['function_plan_emit']:\n\
+    \        if g==f:previous[statement].update(plan[plan_node])\n    for relation\
+    \ in ORIGINS:\n        current=defaultdict(set)\n        for g,node,source in\
+    \ s[relation]:\n            if g==f and previous.get(source):current[node].update(previous[source])\n\
+    \        previous=current\n    return previous\n\ndef place_output(s,f,old,rows,items,recipe,syntax):\n\
+    \    out,calls,numeric,anchors=recipe\n    parsed=syntax({'operation':'parse','source':out.text})\n\
+    \    need(not parsed.get('parse_error') and not any(ord(c)>127 for c in old))\n\
+    \    unit_id=one(n for g,n,scope,_,_ in items if g==f and scope=='target')\n\
+    \    names=dict((symbol,scope) for scope,symbol in out.items)\n    placed=[];\
+    \ spans=[]; buckets=defaultdict(list)\n    need({q['name'] for q in parsed['items']}==set(names))\n\
+    \    for q in parsed['items']:\n        scope=names[q['name']]\n        placed.append((f,unit_id\
+    \ if scope=='target' else 'outlined:'+q['name'],scope,q['start'],q['end']))\n\
+    \    fn_end=one(r[4] for r in placed if r[2]=='target')\n    for st in parsed['statements']:\n\
+    \        a,b=st['start'],st['end']\n        role=one(group for lo,hi,group in\
+    \ out.lines if lo<=a<hi)\n        node='operand:'+str(a)+':'+str(b)\n      \
+    \  spans.append((f,node,a,b));buckets[role].append((a,b,node))\n    header=one(k\
+    \ for g,k,a,b in spans if a<fn_end and out.text[a:b].startswith('match key'))\n\
+    \    split=one(k for g,k,a,b in spans if a<fn_end and out.text[a:b].startswith('let\
+    \ (key, value)'))\n    lineage=old_groups(s,f,calls)\n    parents=set()\n  \
+    \  def select_group(role):\n        group=buckets.get(role)\n        if not\
+    \ group:return header\n        return max(group,key=lambda v:v[1]-v[0])[2]\n\
+    \    for _,node,a,b in rows:\n        source=old[a:b];groups=set()\n       \
+    \ for lo,hi,role in anchors:\n            if lo<=a and b<=hi and role in buckets:groups.add(role)\n\
+    \        if not groups and len(source)<3500:\n            if 'piece_value' in\
+    \ source or 'numeric_factor' in source or 'numeric_digits' in source:groups.add(numeric[3])\n\
+    \            if 'numeric_product' in source or \"numeric_text.split(\" in source:groups.add(numeric[2])\n\
+    \            if 'numeric_value == 0' in source:groups.add(numeric[0])\n    \
+    \        if 'numeric_amount = if' in source:groups.add(numeric[1])\n       \
+    \ if not groups:\n            groups=lineage.get(node,set())\n        if groups:\n\
+    \            for group in groups:\n                parents.add((f,select_group(group),node))\n\
+    \                if group in out.shared_flags and 'flag dispatch' in buckets:\n\
+    \                    parents.add((f,select_group('flag dispatch'),node))\n \
+    \       elif 'split_once(' in source or re.match(r'let prefix_is_\\w+ = ',source):\n\
+    \            parents.add((f,split,node))\n        else:parents.add((f,header,node))\n\
+    \    return out.text,spans,placed,sorted(parents,key=repr)\n\n\ndef semantic_snapshot(s,f):\n\
+    \    types={ty:(kind,path,size) for ty,kind,path,size,_ in s['declared_type']}\n\
+    \    args={(ty,j):child for ty,j,child in s['declared_type_arg']}\n    fields=defaultdict(list)\n\
+    \    for ty,j,n,child,off,w,_ in s['declared_field']:\n        fields[ty].append((j,n,child,off,w))\n\
+    \    params=sorted((j,n,ty) for g,j,n,ty,_ in s['declared_param'] if g==f)\n\
+    \    need(all(re.fullmatch(IDENT,n) for j,n,ty in params))\n    ret=one(ty for\
+    \ g,ty,_ in s['declared_result'] if g==f)\n    sig=one(sig for g,sig in s['declared_signature']\
+    \ if g==f)\n    return types,args,fields,params,ret,sig\n\ndef callable_header(sig,symbol):\n\
+    \    need(re.fullmatch(IDENT,symbol) and re.match(r'(?:pub(?:\\(crate\\))?\\\
+    s+)?fn\\s+'+IDENT+r'\\s*\\(',sig))\n    return re.sub(r'\\bfn\\s+'+IDENT+r'\\\
+    s*\\(', 'fn '+symbol+'(',sig,count=1)\n\ndef component_root(s,f,symbol):\n \
+    \   entry,separator,markers,scales,invalid,failed,overflow,message,w,k1,v1,k2,v2,events=one(\n\
+    \        tuple(row[1:]) for row in s['component_product_root'] if row[0]==f)\n\
+    \    types,args,fields,params,ret,sig=semantic_snapshot(s,f)\n    need(len(params)==1\
+    \ and types[params[0][2]][1]=='&str' and types[ret][1].startswith('core::result::Result<')\n\
+    \         and types[args[ret,0]][1]=='u64')\n    param=params[0][1]\n    err=args[ret,1];path=local(types[err][1]);need(types[err][0]=='enum'\
+    \ and re.fullmatch(PATH,path))\n    tags={(t,j):int(v)%(1<<64) for t,j,v in\
+    \ s['declared_discriminant']}\n    single={};pairs=[]\n    for ty,j,n,v in s['declared_variant']:\n\
+    \        if ty!=err:continue\n        fs=sorted(fields[v])\n        if any(types[c][1]!='alloc::string::String'\
+    \ for _,_,c,_,_ in fs):continue\n        if len(fs)==1 and (ty,j) in tags:single[tags[ty,j]]=path+'::'+n\n\
+    \        if len(fs)==2 and [field[3] for field in fs]==[0,24]:pairs.append(path+'::'+n)\n\
+    \    invalid,failed,overflow=(single[int(tag)] for tag in (invalid,failed,overflow))\n\
+    \    marks=tuple(map(int,markers.split(',')));scale=tuple(map(int,scales.split(',')))\n\
+    \    need(len(set(marks))==len(scale)==len(marks)==3 and all(v>0 for v in scale)\n\
+    \         and v1=='0'+chr(separator) and v2=='0'+v1)\n    out=Output();callee=name(entry)\n\
+    \    render_product(out, 'target',symbol,callable_header(sig,symbol),param,callee,(w,k1,v1,k2,v2),invalid,True)\n\
+    \    render_component(out,callee,path,marks,dict(zip(marks,scale)),message,invalid,failed,overflow,one(pairs))\n\
+    \    roles=defaultdict(set)\n    for row in events.split('|'):\n        role,pc_list=row.split(':')\n\
+    \        for pc in pc_list.split(','):roles[int(pc)].add(role)\n    return out,roles,'product-loop'\n\
+    \ndef place_semantic_unit(s,f,symbol,recipe,oldrows,olditems,syntax):\n    out,roles,default=recipe\n\
+    \    parsed=syntax({'operation':'parse','source':out.text})\n    need(not parsed.get('parse_error'))\n\
+    \    scopes={name:scope for scope,name in out.items}\n    original=one(i for\
+    \ _,i,scope,_,_ in olditems if scope=='target')\n    places=[];spans=[];anchors=defaultdict(list)\n\
+    \    for it in parsed['items']:\n        name=it['name'];scope=scopes[name]\n\
+    \        places.append((f,original if name==symbol else 'outlined:'+name,scope,it['start'],it['end']))\n\
+    \    need(len(places)==len(scopes))\n    for st in parsed['statements']:\n \
+    \       a,b=st['start'],st['end'];node='semantic:'+str(a)+':'+str(b)\n     \
+    \   spans.append((f,node,a,b))\n        role=one(group for lo,hi,group in out.lines\
+    \ if lo<=a<hi)\n        anchors[role].append((b-a,node))\n    representatives={role:max(choices)[1]\
+    \ for role,choices in anchors.items()}\n    need(default in representatives)\n\
+    \    addresses={i:pc for g,i,pc,_,_ in s['asm_inst'] if g==f}\n    by_plan=defaultdict(set)\n\
+    \    for g,node,i in s['function_plan_origin']:\n        if g==f:by_plan[node].update(roles.get(addresses.get(i),()))\n\
+    \    previous=defaultdict(set)\n    for g,node,stmt in s['function_plan_emit']:\n\
+    \        if g==f:previous[stmt].update(by_plan.get(node,()))\n    for relation\
+    \ in ORIGINS:\n        current=defaultdict(set)\n        for g,node,ancestor\
+    \ in s[relation]:\n            if g==f and previous.get(ancestor):current[node].update(previous[ancestor])\n\
+    \        previous=current\n    links=[]\n    for _,old,_,_ in oldrows:\n   \
+    \     choices=previous.get(old,set())\n        role=next(iter(choices)) if len(choices)==1\
+    \ else default\n        links.append((f,representatives.get(role,representatives[default]),old))\n\
+    \    return out.text,spans,places,links\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    result={k:[] for k in ('operand_rust','operand_spans','operand_origins','operand_items','operand_notes')}\n\
+    \    for f,symbol,source in snapshot['file_idiom_rust']:\n        rows=[r for\
+    \ r in snapshot['file_idiom_spans'] if r[0]==f]\n        items=[r for r in snapshot['file_idiom_items']\
+    \ if r[0]==f]\n        origins=[(f,n,n) for _,n,_,_ in rows]\n        if len(items)==1\
+    \ and any(r[0]==f for r in snapshot['checked_size_product']):\n            try:\n\
+    \                recipe=recover(snapshot,f,symbol,source)\n                source,rows,items,origins=place_output(snapshot,f,source,rows,items,recipe,rust_syntax)\n\
+    \                result['operand_notes'].append((f,'operand dispatch','Recovered\
+    \ the complete key dispatch, owned replacements, typed residuals and separated\
+    \ internal call bodies.'))\n            except (Unresolved,KeyError,IndexError,ValueError):\n\
+    \                result['operand_notes'].append((f,'operand dispatch','Retained\
+    \ the incoming unit because a key, declared layout or statement placement was\
+    \ unresolved.'))\n        for relation,build,description in (('optional_text_filter',render_optional_text_filter,'a\
+    \ conditional text partition with UTF-8 checking, moved owners and ordered flag\
+    \ updates'),\n                                           ('borrowed_block_slice',render_block_slice,'bounded\
+    \ file reads, in-place padding and swapping, and an owned or borrowed byte result'),\n\
+    \                                           ('match_settings',render_match_settings,'an\
+    \ initialized record assembled from proven nested conversions and typed borrowed\
+    \ arguments'),\n                                           ('matched_choice',render_matched_choice,'a\
+    \ provenance-selected argument parser with typed success and error payloads'),\n\
+    \                                           ('command_builder',render_command_builder,'an\
+    \ initialized clap command and its argument records'),\n                   \
+    \                        ('character_partition',render_character_partition,'a\
+    \ UTF-8 character partition with typed string ownership'),\n               \
+    \                            ('localized_rate_report',localized_rate_unit,'localized\
+    \ output over a checked numeric partition and an owned writer error'),\n   \
+    \                                        ('iterator_text_update',typed_fold_unit,'an\
+    \ ordered fold over borrowed text with owned residuals'),\n                \
+    \                           ('whole_token_arm',complete_token_loop,'an exhaustive\
+    \ borrowed token loop with field updates and owned errors'),\n             \
+    \                              ('mapped_numeric_result',mapped_numeric,'the\
+    \ checked parser and its mapped successful value with preserved owned errors'),\n\
+    \                                           ('marked_size_component',marked_component,'delimiter-selected\
+    \ decimal prefixes with checked scales and typed size-parser errors'),\n   \
+    \                                        ('whole_text_result',whole_text_result,'whole-string\
+    \ matches and an owned error for the remaining inputs'),\n                 \
+    \                          ('component_product_root',component_root,'a checked\
+    \ product of independently parsed components')):\n            if (relation in\
+    \ ('optional_text_filter','mapped_numeric_result','marked_size_component','whole_text_result','borrowed_block_slice','whole_token_arm','iterator_text_update','localized_rate_report','character_partition','command_builder','matched_choice','match_settings')\
+    \ or len(items)==1) and any(r[0]==f for r in snapshot[relation]):\n        \
+    \        try:\n                    candidate=build(snapshot,f,symbol)\n    \
+    \                source,rows,items,origins=place_semantic_unit(snapshot,f,symbol,candidate,rows,items,rust_syntax)\n\
+    \                    result['operand_notes'].append((f,'typed dispatch','Recovered\
+    \ '+description+'.'))\n                except (Unresolved,KeyError,IndexError,ValueError)\
+    \ as err:\n                    result['operand_notes'].append((f,'typed dispatch','Unresolved\
+    \ layout or statement ancestry for '+description+': '+str(err)))\n        result['operand_rust'].append((f,symbol,source))\n\
+    \        result['operand_spans'].extend(rows);result['operand_items'].extend(items);result['operand_origins'].extend(origins)\n\
+    \    return result\n\n\n\ndef complete_token_loop(s, f, symbol):\n    \"\"\"\
+    Restore the iteration, ordered field effects and the first rejected token's\
+    \ owner.\"\"\"\n    types, args, fields, params, ret, sig = semantic_snapshot(s,\
+    \ f)\n    need(len(params) == 2 and params[0][1] == 'self' and types[params[0][2]][0]\
+    \ == '&mut'\n         and types[params[1][2]][1] == '&str' and types[args[ret,\
+    \ 0]][1] == '()')\n    source = params[1][1]\n    token = 'token' if source\
+    \ != 'token' else 'item'\n    success = one((off, str(int(value) % (1 << 64)))\
+    \ for g, v, name, _ in s['declared_variant']\n                  if g == ret\
+    \ and name == 'Ok' for t, j, value in s['declared_discriminant'] if (t, j) ==\
+    \ (ret, v)\n                  for t, off, width in s['declared_tag'] if t ==\
+    \ ret and width == 8)\n    constructors = {(off, tag, owner): path for g, off,\
+    \ tag, owner, path in s['token_error_constructor'] if g == f}\n    entries =\
+    \ [r for r in s['whole_token_arm'] if r[0] == f]\n    sep = one(r[1] for r in\
+    \ entries)\n    separator = \"'\\\\u{\" + format(sep, 'x') + \"}'\" if not (32\
+    \ <= sep < 127 and chr(sep) not in \"'\\\\\") else char(sep)\n    actions =\
+    \ {}\n    visited = defaultdict(set)\n    offsets = []\n    for _, _, key, updates,\
+    \ off, tag, owner, sites in entries:\n        need(key not in actions)\n   \
+    \     if owner < 0:\n            need((off, tag) == success and key != '_')\n\
+    \            assignments = []\n            for update in updates.split(',')\
+    \ if updates else ():\n                field, bit = update.split('=')\n    \
+    \            need(re.fullmatch(IDENT + r'(?:\\.' + IDENT + r')*', field) and\
+    \ bit in ('0', '1'))\n                offsets.append(field.split('.'))\n   \
+    \             assignments.append((field, 'true' if bit == '1' else 'false'))\n\
+    \            actions[key] = ('update', tuple(assignments))\n        else:\n\
+    \            name = constructors[off, tag, owner]\n            need(not updates\
+    \ and re.fullmatch(PATH, name))\n            actions[key] = ('error', name)\n\
+    \        for pc in sites.split(','):\n            visited[int(pc)].add(key)\n\
+    \    need('_' in actions and offsets)\n    # Borrow a shared containing field\
+    \ once if every update traverses it.\n    prefix = []\n    for column in zip(*(path[:-1]\
+    \ for path in offsets)):\n        if len(set(column)) != 1:\n            break\n\
+    \        prefix.append(column[0])\n    group = 'flags' if 'flags' not in (source,\
+    \ token) else 'fields'\n    local_root = group if prefix else 'self'\n    common\
+    \ = '.'.join(prefix) + '.' if prefix else ''\n    out = Output()\n    out.start('target',\
+    \ symbol, callable_header(sig, symbol), 'loop')\n    if prefix:\n        out.line(1,\
+    \ 'let ' + group + ' = &mut self.' + '.'.join(prefix) + ';', 'borrow')\n   \
+    \ out.line(1, 'for ' + token + ' in ' + source + '.split(' + separator + ')\
+    \ {', 'loop')\n    out.line(2, 'match ' + token + ' {', 'dispatch')\n    grouped\
+    \ = defaultdict(list)\n    for key, action in actions.items():\n        if key\
+    \ != '_':\n            grouped[action].append(literal(bytes.fromhex(key).decode('utf-8')))\n\
+    \    def line_for(keys, action):\n        if action[0] == 'error':\n       \
+    \     return keys + ' => return Err(' + action[1] + '(' + token + '.to_string())),'\n\
+    \        writes = [local_root + '.' + path[len(common):] + ' = ' + value for\
+    \ path, value in action[1]]\n        body = '()' if not writes else writes[0]\
+    \ if len(writes) == 1 else '{ ' + '; '.join(writes) + '; }'\n        return\
+    \ keys + ' => ' + body + ','\n    for action, words in sorted(grouped.items(),\
+    \ key=lambda p: min(p[1])):\n        out.line(3, line_for(' | '.join(sorted(words)),\
+    \ action), 'dispatch')\n    out.line(3, line_for('_', actions['_']), 'dispatch')\n\
+    \    out.line(2, '}', 'dispatch')\n    out.line(1, '}', 'loop')\n    out.line(1,\
+    \ 'Ok(())', 'success')\n    out.finish()\n    mnemonics = {pc: m for g, _, pc,\
+    \ _, m in s['asm_inst'] if g == f}\n    roles = {}\n    for pc, keys in visited.items():\n\
+    \        if mnemonics.get(pc) == 'ret' and all(actions[key][0] == 'update' for\
+    \ key in keys):\n            roles[pc] = {'success'}\n        elif keys != set(actions):\n\
+    \            roles[pc] = {'dispatch'}\n    return out, roles, 'loop'\n\ndef\
+    \ common_flag_fields(spec, error):\n    \"\"\"Share a token loop only when each\
+    \ store selects the field named by its literal.\"\"\"\n    tables = {}\n   \
+    \ separators = {separator for _, (separator, _) in spec['flags']}\n    if len(spec['flags'])\
+    \ < 2 or len(separators) != 1:\n        return tables\n    prefix = error +\
+    \ '::'\n    for entry, (_, cases) in spec['flags']:\n        default_kind, default\
+    \ = cases['_']\n        if default_kind != 'error' or not default.startswith(prefix):\n\
+    \            return {}\n        fallback = default[len(prefix):]\n        if\
+    \ not re.fullmatch(IDENT, fallback):\n            return {}\n        parents\
+    \ = set()\n        fields = []\n        skipped = []\n        rejected = defaultdict(list)\n\
+    \        for key, (kind, data) in sorted(cases.items()):\n            if key\
+    \ == '_':\n                continue\n            word = bytes.fromhex(key).decode()\n\
+    \            if kind == 'error' and data.startswith(prefix) and re.fullmatch(IDENT,\
+    \ data[len(prefix):]):\n                rejected[data[len(prefix):]].append(literal(word))\n\
+    \            elif kind == 'put' and not data:\n                skipped.append(literal(word))\n\
+    \            elif kind == 'put':\n                place = re.fullmatch(r'('+IDENT+r'(?:\\\
+    .'+IDENT+r')*)\\.('+IDENT+r')=1', data)\n                if not place or place[2]\
+    \ != word:\n                    return {}\n                parents.add(place[1])\n\
+    \                fields.append(word)\n            else:\n                return\
+    \ {}\n        if len(parents) != 1:\n            return {}\n        tables[entry]\
+    \ = (parents.pop(), fallback, fields, skipped, rejected)\n    return tables\n\
+    \n\ndef render_flag_pattern(out, error, separator):\n    out.line(1, 'use '+error+'\
+    \ as FlagError;')\n    out.line(1, 'macro_rules! read_flags {')\n    out.line(2,\
+    \ '($input:expr => $record:expr, $fallback:ident, fields [$($field:ident),+],')\n\
+    \    out.line(3, 'skip [$($skip:literal),*], reject [$($bad:pat => $error:ident),*])\
+    \ => {')\n    out.line(3, 'for token in $input.split('+char(separator)+') {')\n\
+    \    out.line(4, 'match token {')\n    out.line(5, '$(::core::stringify!($field)\
+    \ => $record.$field = true,)+')\n    out.line(5, '$($skip => (),)*')\n    out.line(5,\
+    \ '$($bad => return Err(FlagError::$error(token.to_owned())),)*')\n    out.line(5,\
+    \ '_ => return Err(FlagError::$fallback(token.to_owned())),')\n    out.line(4,\
+    \ '}')\n    out.line(3, '}')\n    out.line(2, '};')\n    out.line(1, '}')\n\n\
+    \ndef render_flag_arm(out, keys, action, table):\n    parent, default, fields,\
+    \ skipped, rejected = table\n    _, entry, setup, bit = action\n    arm = '\
+    \ | '.join(keys)+' => '\n    depth = 2\n    if setup:\n        out.line(depth,\
+    \ arm+'{')\n        depth += 1\n        out.line(depth, 'self.'+setup+' = '+('true'\
+    \ if bit else 'false')+';')\n        arm = ''\n    out.line(depth, arm+'read_flags!(value\
+    \ => self.'+parent+', '+default+',')\n    field_line = 'fields ['\n    for word\
+    \ in fields:\n        if len(field_line)+len(word)+4*(depth+1) > 92:\n     \
+    \       out.line(depth+1, field_line.rstrip())\n            field_line = ' \
+    \       '\n        field_line += word+', '\n    out.line(depth+1, field_line[:-2]+'],')\n\
+    \    failures = [' | '.join(words)+' => '+variant for variant,words in rejected.items()]\n\
+    \    skipped_text = 'skip ['+', '.join(skipped)+'],'\n    rejected_text = 'reject\
+    \ ['+', '.join(failures)+'])'+(';' if setup else ',')\n    if skipped or failures:\n\
+    \        out.line(depth+1, skipped_text)\n        out.line(depth+1, rejected_text)\n\
+    \    else:\n        out.line(depth+1, skipped_text+' '+rejected_text)\n    if\
+    \ setup:\n        out.line(depth-1, '},')\n\n\ndef fold_action(out, spec, error):\n\
+    \    positive, classified = spec['consts'][:2]\n    update = name(spec['entry'])\n\
+    \    out.start('impl', update, 'fn '+update+'(&mut self, operand: &str) -> Result<(),\
+    \ '+error+'>', update)\n    reject = spec['fallback']+'(operand.to_owned())'\n\
+    \    shared_flags = common_flag_fields(spec, error)\n    if shared_flags:\n\
+    \        render_flag_pattern(out, error, spec['flags'][0][1][0])\n    out.line(1,\
+    \ 'let (key, value) = operand.split_once('+char(spec['separator'])+').ok_or_else(||\
+    \ '+reject+')?;')\n    out.line(1, 'match key {')\n    groups = defaultdict(list)\n\
+    \    for key, action in sorted(spec['branches'].items()):\n        kind = action[0]\n\
+    \        if kind in ('classified', 'positive'):\n            _, field, wrap\
+    \ = action\n            expr = 'Self::'+name(positive if kind=='positive' else\
+    \ classified)+'(value)?'\n            code = 'self.'+field+' = '+('Some('+expr+')'\
+    \ if wrap else expr)\n        elif kind == 'flags':\n            _, callee,\
+    \ setup, bit = action\n            if callee in shared_flags:\n            \
+    \    code = tuple(action)\n            else:\n                call = 'self.'+name(callee)+'(value)?'\n\
+    \                code = '{ self.'+setup+' = '+('true' if bit else 'false')+';\
+    \ '+call+'; }' if setup else call\n        elif kind == 'owner':\n         \
+    \   code = 'self.'+action[1]+' = Some(value.to_owned())'\n        else:\n  \
+    \          need(kind == 'enum')\n            code = 'self.'+action[2]+' = Some(Self::'+name(action[1])+'(value)?)'\n\
+    \        groups[code].append(literal(bytes.fromhex(key).decode()))\n    for\
+    \ code, words in groups.items():\n        if isinstance(code,tuple):\n     \
+    \       render_flag_arm(out, words, code, shared_flags[code[1]])\n        else:\n\
+    \            out.line(2, ' | '.join(words)+' => '+code+',')\n    out.line(2,\
+    \ '_ => return Err('+reject+'),')\n    out.line(1, '}')\n    out.line(1, 'Ok(())')\n\
+    \    out.finish()\n    for entry, (sep, cases) in spec['flags']:\n        if\
+    \ entry in shared_flags:\n            continue\n        helper = name(entry)\n\
+    \        out.start('impl', helper, 'fn '+helper+'(&mut self, value: &str) ->\
+    \ Result<(), '+error+'>', helper)\n        out.line(1, 'for token in value.split('+char(sep)+')\
+    \ {')\n        out.line(2, 'match token {')\n        def token_effect(action):\n\
+    \            kind, data = action\n            if kind == 'error':\n        \
+    \        need(re.fullmatch(PATH,data))\n                return 'return Err('+data+'(token.to_owned()))'\n\
+    \            need(kind == 'put')\n            assignments = []\n           \
+    \ for update in data.split(',') if data else ():\n                path, bit\
+    \ = update.split('=')\n                need(re.fullmatch(IDENT+r'(?:\\.'+IDENT+r')*',path)\
+    \ and bit in ('0','1'))\n                assignments.append('self.'+path+' =\
+    \ '+('true' if bit=='1' else 'false'))\n            if len(assignments)>1:\n\
+    \                return '{ '+'; '.join(assignments)+'; }'\n            return\
+    \ assignments[0] if assignments else '()'\n        groups = defaultdict(list)\n\
+    \        for key, action in sorted(cases.items()):\n            if key != '_':\n\
+    \                groups[token_effect(action)].append(literal(bytes.fromhex(key).decode()))\n\
+    \        for effect, words in groups.items():\n            out.line(3, ' | '.join(words)+'\
+    \ => '+effect+',')\n        out.line(3, '_ => '+token_effect(cases['_'])+',')\n\
+    \        out.line(2, '}')\n        out.line(1, '}')\n        out.line(1, 'Ok(())')\n\
+    \        out.finish()\n    for entry, (pairs, fallback) in spec['enums']:\n\
+    \        helper = name(entry)\n        ty = one(local(path).rsplit('::',1)[0]\
+    \ for key,path in pairs)\n        out.start('impl', helper, 'fn '+helper+'(value:\
+    \ &str) -> Result<'+ty+', '+error+'>', helper)\n        out.line(1, 'match value\
+    \ {')\n        for key, path in pairs:\n            out.line(2, literal(bytes.fromhex(key).decode())+'\
+    \ => Ok('+local(path)+'),')\n        out.line(2, '_ => Err('+fallback+'(value.to_owned())),')\n\
+    \        out.line(1, '}')\n        out.finish()\n    pos, classified, product,\
+    \ piece, unit, limit, message, marks, scales, warning, invalid, failed, overflow,\
+    \ double, enum = spec['consts']\n    plain, marked = map(local,enum)\n    ty\
+    \ = one(x.rsplit('::',1)[0] for x in (plain,marked))\n    numeric = (name(pos),name(classified),name(product),name(piece),unit,limit,message,marks,\n\
+    \               dict(zip(marks,scales)),warning,invalid,failed,overflow,double,(ty,plain,marked))\n\
+    \    render_numeric(out, numeric, error)\n\ndef read_recovery_tree(s,f,relation):\n\
+    \    nodes={}\n    for _,node,parent,key,kind,scalar in sorted(row for row in\
+    \ s[relation] if row[0]==f):\n        if kind=='record':value={}\n        elif\
+    \ kind=='list':value=[]\n        elif kind=='int':value=int(scalar)\n      \
+    \  elif kind=='bool':value=bool(int(scalar))\n        else:\n            need(kind=='str')\n\
+    \            value=scalar\n        nodes[node]=value\n        if parent<0:continue\n\
+    \        container=nodes[parent]\n        if isinstance(container,dict):container[key]=value\n\
+    \        else:\n            need(isinstance(container,list) and int(key)==len(container))\n\
+    \            container.append(value)\n    return nodes[0]\n\ndef fold_method_name(spec,\
+    \ receiver, collection, signature):\n    \"\"\"Infer a verb and object for the\
+    \ single verified per-item update.\"\"\"\n    error_path, _, rejection = spec['fallback'].rpartition('::')\n\
+    \    if error_path != spec['error']:\n        return None\n    error = error_path.rsplit('::',\
+    \ 1)[-1]\n    action = error.removesuffix('Error')\n    if not action or action\
+    \ == error:\n        return None\n    agent = action + ('r' if action.endswith('e')\
+    \ else 'er')\n    if receiver.rsplit('::', 1)[-1] != agent:\n        return\
+    \ None\n\n    def words(identifier):\n        return re.sub(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])',\n\
+    \                      '_', identifier).lower().split('_')\n\n    # The default\
+    \ arm moves the entire rejected item into this variant.\n    # Require its object\
+    \ to agree independently with the collection binding.\n    rejection_words =\
+    \ words(rejection)\n    for start in range(1, len(rejection_words)):\n     \
+    \   obj = '_'.join(rejection_words[start:])\n        if re.search(r'[^aeiou]y$',\
+    \ obj):\n            plural = obj[:-1] + 'ies'\n        else:\n            plural\
+    \ = obj + ('es' if obj.endswith(('s', 'x', 'z', 'ch', 'sh')) else 's')\n   \
+    \     if plural == collection:\n            method = '_'.join(words(action))\
+    \ + '_' + obj\n            if re.fullmatch(IDENT, method) and not re.search(r'\\\
+    bfn\\s+' + method + r'\\s*\\(', signature):\n                return method\n\
+    \    return None\n\n\ndef typed_fold_unit(s,f,symbol):\n    spec=read_recovery_tree(s,f,'iterator_text_update')\n\
+    \    types,args,fields,params,ret,sig = semantic_snapshot(s,f)\n    need(len(params)==2\
+    \ and params[0][1]=='self' and re.fullmatch(PATH,spec['error']))\n    param\
+    \ = params[1][1]\n    method = fold_method_name(spec, types[params[0][2]][1],\
+    \ param, sig)\n    item = 'item' if param!='item' else 'next_item'\n    out\
+    \ = Output()\n    header = callable_header(sig.strip(), symbol)\n    closing_indent\
+    \ = re.search(r'\\n([ \\t]+)\\)', header)\n    if closing_indent:\n        header\
+    \ = header.replace('\\n' + closing_indent[1], '\\n')\n    out.start('target',symbol,header,'iterate')\n\
+    \    out.line(1,'for '+item+' in '+param+' {','iterate')\n    out.line(2,'let\
+    \ text = '+item+'.as_ref();','borrow')\n    update = method or name(spec['entry'])\n\
+    \    out.line(2,'if let Err(error) = self.'+update+'(text) {','apply')\n   \
+    \ out.line(3,'return Err((text.to_owned(), error));','residual')\n    out.line(2,'}','apply')\n\
+    \    out.line(1,'}','iterate')\n    out.line(1,'Ok(self)','iterate')\n    out.finish()\n\
+    \    if method is None:\n        fold_action(out,spec,spec['error'])\n    roles=defaultdict(set)\n\
+    \    for g,pc,role in s['iterator_fold_role']:\n        if g==f:roles[pc].add(role)\n\
+    \    return out,roles,'iterate'\n\ndef localized_rate_unit(s,f,symbol):\n  \
+    \  spec=read_recovery_tree(s,f,'localized_rate_report')\n    _,_,_,params,ret,sig=semantic_snapshot(s,f)\n\
+    \    need(len(params)==3 and params[0][1]=='self')\n    writer,flag=params[1][1],params[2][1]\n\
+    \    used={n for i,n,t in params}\n    def variable(stem):\n        while stem\
+    \ in used:stem+='_'\n        used.add(stem)\n        return stem\n    total=variable('bytes');elapsed=variable('seconds');buffer=variable('buffer');duration=variable('duration_text')\n\
+    \    iformat,iformat2,rate=(variable(n) for n in ('first_size','second_size','rate_text'))\n\
+    \    msg=variable('message');vars_by_role={'total':total,'elapsed':duration,'number0':iformat,'number1':iformat2,'number2':rate}\n\
+    \    entry,radix,suffixes,threshold,low,round_low,high,round_high=spec['magnitude']\n\
+    \    helper=name(entry)\n    out=Output()\n    out.start('target',symbol,callable_header('\
+    \ '.join(sig.split()),symbol),'amount')\n\n    sequence=spec.get('sequence')\n\
+    \    if sequence:\n        predicate=flag if sequence['when'] else '!'+flag\n\
+    \        out.line(1,'if '+predicate+' {','prefix')\n        prefix=sequence['prefix']\n\
+    \        if prefix=='\\n':\n            out.line(2,'writeln!('+writer+')?;','prefix')\n\
+    \        else:\n            out.line(2,'::core::write!('+writer+', \"{}\", '+literal(prefix)+')?;','prefix')\n\
+    \        out.line(1,'}','prefix')\n        for guard,key,values in sequence['lines']:\n\
+    \            if guard:out.line(1,'if self.'+guard+' != 0 {','records')\n   \
+    \         level=2 if guard else 1\n            out.line(level,'writeln!('+writer+',\
+    \ \"{}\", ::uucore::translate!(','records')\n            out.line(level+1,literal(key)+',','records')\n\
+    \            for j,(k,field) in enumerate(values):\n                comma=','\
+    \ if j+1<len(values) else ''\n                out.line(level+1,literal(k)+'\
+    \ => self.'+field+comma,'records')\n            out.line(level,'))?;','records')\n\
+    \            if guard:out.line(1,'}','records')\n    out.line(1,'use ::uucore::format::num_format::{Float,\
+    \ FloatVariant, Formatter};','duration')\n    out.line(1,'let '+total+' = self.'+spec['source']+';','amount')\n\
+    \    selectors=['true' if x else 'false' for x in spec['selectors']]\n    for\
+    \ key,choice in zip((iformat,iformat2),selectors):\n        out.line(1,'let\
+    \ '+key+' = '+helper+'('+total+', '+choice+');','magnitude')\n    clock='self.'+spec['clock']\n\
+    \    out.line(1,'let '+elapsed+' = '+clock+'.as_secs_f64();','duration')\n \
+    \   per_sec='('+total+' * '+str(spec['unit'])+') / '+clock+'.as_millis().max(1)'\n\
+    \    out.line(1,'let '+rate+' = '+helper+'('+per_sec+', '+selectors[2]+');','rate')\n\
+    \    out.line(1,'let mut '+buffer+' = Vec::new();','duration')\n    variant=('Decimal','Scientific','Shortest','Hexadecimal')[spec['variant']]\n\
+    \    out.line(1,'Float { variant: FloatVariant::'+variant+', ..Default::default()\
+    \ }','duration')\n    out.line(2,'.fmt(&mut '+buffer+', &'+elapsed+'.into())?;','duration')\n\
+    \    out.line(1,'let '+duration+' = ::core::str::from_utf8(&'+buffer+').unwrap();','utf8')\n\
+    \    out.line(1,'let '+msg+' = match '+total+' {','localize')\n    def span(lo,hi):\n\
+    \        return str(lo) if lo==hi else str(lo)+'..='+str(hi)\n    for key,values,intervals\
+    \ in spec['arms']:\n        pieces=['_' if hi==(1<<128)-1 else span(lo,hi) for\
+    \ lo,hi in intervals]\n        need('_' not in pieces or len(pieces)==1)\n \
+    \       args=', '.join(literal(k)+' => '+vars_by_role[v] for k,v in values)\n\
+    \        out.line(2,' | '.join(pieces)+' => ::uucore::translate!('+literal(key)+',\
+    \ '+args+'),','localize')\n    out.line(1,'};','localize')\n    (form,original),(other,rewritten)=spec['write'];need(form==other\
+    \ and len(original)==len(rewritten))\n    args=[]\n    for j,((kind,a),(again,b))\
+    \ in enumerate(zip(original,rewritten)):\n        need(kind==again)\n      \
+    \  if kind=='message':args.append(msg)\n        elif sequence:args.append(literal(b\
+    \ if sequence['mode'] else a))\n        elif a==b:args.append(literal(a))\n\
+    \        else:\n            label=variable('prefix' if not args else 'suffix'\
+    \ if j==len(original)-1 else 'separator')\n            out.line(1,'let '+label+'\
+    \ = if '+flag+' { '+literal(b)+' } else { '+literal(a)+' };','write')\n    \
+    \        args.append(label)\n    out.line(1,'::core::write!('+writer+', '+literal(form)+',\
+    \ '+', '.join(args)+')?;','write')\n    out.line(1,'Ok(())','write')\n    out.finish()\n\
+    \    out.start('module',helper,'fn '+helper+'(number: u128, alternate: bool)\
+    \ -> String','unit-format')\n    out.line(1,'let (radix, suffixes) = if alternate\
+    \ {')\n    for j in (1,0):\n        row='('+str(radix[j])+'u128, ['+', '.join(literal(v)\
+    \ for v in suffixes[j])+'])'\n        out.line(2,row)\n        if j==1:out.line(1,'}\
+    \ else {')\n    out.line(1,'};')\n    out.line(1,'let mut base = 1u128;')\n\
+    \    out.line(1,'let mut index = 0;')\n    out.line(1,'while index < suffixes.len()\
+    \ && number > base * (radix - 1) {')\n    out.line(2,'base *= radix;')\n   \
+    \ out.line(2,'index += 1;')\n    out.line(1,'}')\n    out.line(1,'let suffix\
+    \ = suffixes[index];')\n    out.line(1,'let value = number as f64 / base as\
+    \ f64;')\n    out.line(1,'if value >= '+str(threshold)+' {')\n    for index,(text,rounded)\
+    \ in enumerate(((high,round_high),(low,round_low))):\n        out.line(2,'::std::format!('+literal(text)+',\
+    \ '+('value.round()' if rounded else 'value')+', suffix)')\n        if index==0:out.line(1,'}\
+    \ else {')\n    out.line(1,'}')\n    out.finish()\n    roles=defaultdict(set)\n\
+    \    for g,pc,role in s['localized_rate_role']:\n        if g==f:roles[pc].add('write'\
+    \ if role=='error' else role)\n    return out,roles,'amount'\n\ndef render_character_partition(s,f,symbol):\n\
+    \    spec=read_recovery_tree(s,f,'character_partition')\n    types,args,fields,params,ret,sig=semantic_snapshot(s,f)\n\
+    \    need(len(params)==2)\n    text,output=params[0][1],params[1][1]\n    out=Output()\n\
+    \    emit_character_function(out,'target',symbol,callable_header(' '.join(sig.split()),symbol),text,output,spec)\n\
+    \    roles=defaultdict(set)\n    for g,pc,role in s['character_partition_role']:\n\
+    \        if g==f:roles[pc].add(role)\n    return out,roles,'partition'\n\n\n\
+    def emit_character_function(out,scope,symbol,header,text,output,spec):\n   \
+    \ used={text,output}\n    def fresh(label):\n        while label in used:label+='_'\n\
+    \        used.add(label)\n        return label\n    c,chosen,remaining,state=(fresh(z)\
+    \ for z in ('ch','extracted','remaining','finished'))\n    def predicate(ranges):\n\
+    \        if ranges==[[48,57]]:return c+'.is_ascii_digit()'\n        if ranges==[[65,90],[97,122]]:return\
+    \ c+'.is_ascii_alphabetic()'\n        if not ranges:return 'false'\n       \
+    \ def codepoint(n):return \"'\\\\u{\"+format(n,'x')+\"}'\"\n        pattern='\
+    \ | '.join(codepoint(lo)+(('..='+codepoint(hi)) if lo!=hi else '') for lo,hi\
+    \ in ranges)\n        return 'matches!('+c+', '+pattern+')'\n    table=spec['ranges']\n\
+    \    empty,active,after=(predicate(table[key]) for key in ('empty','active','after'))\n\
+    \    mode='all' if empty==active==after else 'run' if empty==active and after=='false'\
+    \ else 'states'\n    out.start(scope,symbol,header,'partition')\n    out.line(1,'let\
+    \ mut '+chosen+' = Vec::new();')\n    if mode=='run':out.line(1,'let mut '+state+'\
+    \ = false;')\n    if mode=='states':\n        state=fresh('state')\n       \
+    \ out.line(1,'let mut '+state+' = 0u8;')\n    out.line(1,'let '+remaining+':\
+    \ Vec<_> = '+text+'.chars().filter(|&'+c+'| {')\n    if mode=='states':\n  \
+    \      pick=fresh('select')\n        out.line(2,'let '+pick+' = match '+state+'\
+    \ {')\n        for key,cond in (('0',empty),('1',active),('_',after)):out.line(3,key+'\
+    \ => '+cond+',')\n        out.line(2,'};')\n        out.line(2,'if '+pick+'\
+    \ {')\n        out.line(3,state+' = 1;')\n    else:\n        out.line(2,'if\
+    \ '+(('!'+state+' && ') if mode=='run' else '')+empty+' {')\n    out.line(3,chosen+'.push('+c+');')\n\
+    \    out.line(3,'false')\n    out.line(2,'} else {')\n    if mode=='run':out.line(3,state+'\
+    \ |= !'+chosen+'.is_empty();')\n    elif mode=='states':out.line(3,'if '+state+'\
+    \ != 0 { '+state+' = 2; }')\n    out.line(3,'true')\n    out.line(2,'}')\n \
+    \   out.line(1,'}).collect();')\n    out.line(1,'if '+chosen+'.is_empty() {','finish')\n\
+    \    out.line(2,'return Some('+text+'.into());','finish')\n    out.line(1,'}','finish')\n\
+    \    out.line(1,'*'+output+' = Some('+chosen+'.iter().collect());','update')\n\
+    \    cutoff=spec['cutoff']\n    retained=remaining+'.iter().collect::<String>()'+('.into()'\
+    \ if spec['os'] else '')\n    if cutoff:\n        pred=('!'+remaining+'.is_empty()')\
+    \ if cutoff==1 else remaining+'.len() >= '+str(cutoff)\n        out.line(1,'('+pred+').then(||\
+    \ '+retained+')','finish')\n    else:out.line(1,'Some('+retained+')','finish')\n\
+    \    out.finish()\n\n\n\ndef render_command_builder(s,f,symbol):\n    spec=read_recovery_tree(s,f,'command_builder')\n\
+    \    _,_,_,params,_,sig=semantic_snapshot(s,f)\n    need(not params)\n    def\
+    \ string_expr(value):\n        kind=value[0]\n        if kind=='text':return\
+    \ literal(value[1])\n        if kind=='name':return '::uucore::util_name()'\n\
+    \        expr=string_expr(value[1])\n        if kind=='template':return '::uucore::localized_help_template('+expr+')'\n\
+    \        if kind=='usage':return '::uucore::format_usage(&'+expr+')'\n     \
+    \   need(kind=='translate')\n        return '::uucore::translate!('+expr+')'\n\
+    \    def scalar_char(text):\n        need(len(text)==1)\n        if text.isprintable()\
+    \ and text not in (\"'\",\"\\\\\"):return \"'\"+text+\"'\"\n        return \"\
+    '\\\\u{\"+format(ord(text),'x')+\"}'\"\n    def argument(prop):\n        method,value=prop[:2]\n\
+    \        if method in ('short','short_alias','visible_short_alias','value_delimiter'):arg=scalar_char(value)\n\
+    \        elif method in ('help','long_help'):arg=string_expr(value)\n      \
+    \  elif method=='action':arg='::clap::ArgAction::'+value\n        elif method=='value_hint':arg='::clap::ValueHint::'+value\n\
+    \        elif method=='value_parser':\n            path={'OsString':'::std::ffi::OsString','PathBuf':'::std::path::PathBuf','bool':'bool','String':'String'}[value]\n\
+    \            arg='::clap::value_parser!('+path+')'\n        elif method=='num_args':\n\
+    \            hi=prop[2];arg=str(value) if value==hi else str(value)+'..' if\
+    \ hi==(1<<64)-1 else str(value)+'..='+str(hi)\n        elif type(value) is bool:arg='true'\
+    \ if value else 'false'\n        elif type(value) is int:arg=str(value)\n  \
+    \      elif isinstance(value,list):arg='['+', '.join(literal(t) for t in value)+']'\n\
+    \        else:arg=literal(value)\n        return '.'+method+'('+arg+')'\n  \
+    \  out=Output()\n    out.start('target',symbol,callable_header(' '.join(sig.split()),symbol),'construct')\n\
+    \    out.line(1,'::clap::Command::new('+literal(spec['name'])+')')\n    for\
+    \ method,value in spec['properties']:out.line(2,'.'+method+'('+string_expr(value)+')')\n\
+    \    if spec['infer']:out.line(2,'.infer_long_args(true)')\n    for key,properties\
+    \ in spec['arguments']:\n        out.line(2,'.arg(')\n        out.line(3,'::clap::Arg::new('+literal(key)+')')\n\
+    \        for prop in properties:out.line(4,argument(prop))\n        out.line(2,')')\n\
+    \    out.finish()\n    return out,{pc:{role} for g,pc,role in s['command_builder_role']\
+    \ if g==f},'construct'\n\n\n\ndef choice_type(path):\n    aliases={'uucore::features::parser::parse_size::ParseSizeError':'::uucore::parser::parse_size::ParseSizeError',\n\
+    \             'uucore::features::diagnostics_boundary::OptionValue':'::uucore::diagnostics::OptionValue'}\n\
+    \    if path in aliases:return aliases[path]\n    need(re.fullmatch(PATH,path)\
+    \ and '::' in path)\n    return 'crate::'+path.split('::',1)[1]\n\ndef choice_char(c):\n\
+    \    return \"'\"+c+\"'\" if c.isprintable() and c not in (\"'\",\"\\\\\") else\
+    \ \"'\\\\u{\"+format(ord(c),'x')+\"}'\"\n\ndef choice_expr(tree,env):\n    kind,*parts=tree\n\
+    \    if kind=='bind':return env[parts[0]]\n    if kind=='none':return 'None'\n\
+    \    if kind=='unit':return '()'\n    if kind=='int':return choice_char(chr(parts[1]))\
+    \ if parts[0]=='char' else str(parts[1])\n    if kind=='slice':return literal(parts[0])\n\
+    \    if kind=='owned':return literal(parts[1])+'.to_owned()'\n    if kind=='record':\n\
+    \        ty,fields=parts\n        if ty=='uucore::features::diagnostics_boundary::OptionValue':\n\
+    \            vs=dict(fields)\n            if vs['short'][0]==vs['long'][0]=='some':\n\
+    \                return choice_type(ty)+'::new('+', '.join(choice_expr(x,env)\
+    \ for x in (vs['value'],vs['short'][1],vs['long'][1]))+')'\n        return choice_type(ty)+'\
+    \ { '+', '.join(n+': '+choice_expr(v,env) for n,v in fields)+' }'\n    if kind=='enum':\n\
+    \        name=choice_type(parts[0])+'::'+parts[1];parts=parts[2:]\n    else:\n\
+    \        need(kind in ('Ok','Err','some'));name='Some' if kind=='some' else\
+    \ kind\n    return name+('('+', '.join(choice_expr(x,env) for x in parts)+')'\
+    \ if parts else '')\n\ndef choice_relation_condition(classes,left,right):\n\
+    \    points=[('lt',1,2),('gt',2,1),('eq',2,2),('left0',0,1),('right0',1,0),('both0',0,0)]\n\
+    \    ops=[(left+' == 0',lambda x,y:x==0),(right+' == 0',lambda x,y:y==0),\n\
+    \         (left+' != 0',lambda x,y:x!=0),(right+' != 0',lambda x,y:y!=0),\n\
+    \         (left+' < '+right,lambda x,y:x<y),(left+' > '+right,lambda x,y:x>y),\n\
+    \         (left+' == '+right,lambda x,y:x==y),(left+' != '+right,lambda x,y:x!=y),\n\
+    \         (left+' <= '+right,lambda x,y:x<=y),(left+' >= '+right,lambda x,y:x>=y)]\n\
+    \    singles=[(text,{k for k,x,y in points if op(x,y)}) for text,op in ops]\n\
+    \    opts=[name for name,ids in singles if ids==classes]\n    for a,aa in singles:\n\
+    \        for b,bb in singles:\n            if aa|bb==classes:opts.append(a+'\
+    \ || '+b)\n            if aa&bb==classes:opts.append(a+' && '+b)\n    if opts:return\
+    \ min(opts,key=lambda t:(len(t),t))\n    return ' || '.join('('+choice_relation_condition({k},left,right)+')'\
+    \ for k in sorted(classes))\n\ndef render_choice_arm(out,indent,spec,full,parts,names):\n\
+    \    env={'full':full+'.to_owned()','error':names['error']}\n    for i,t in\
+    \ enumerate(parts):env['own'+str(i)]=t+'.to_owned()';env['v'+str(i)]=names['values'][i]\n\
+    \    if 'invalid' in spec:\n        out.line(indent,choice_expr(spec['invalid'],env));return\n\
+    \    for (mode,i),err in zip(spec['order'],spec['errors']):\n        fn='::uucore::parser::parse_size::parse_size_u64'+('_max'\
+    \ if mode=='max' else '')\n        need(mode in ('plain','max') and err[0]=='Err')\n\
+    \        error=choice_expr(err[1],env)\n        binding=names['error'] if names['error']\
+    \ in re.findall(IDENT,error) else '_'\n        out.line(indent,'let '+env['v'+str(i)]+'\
+    \ = '+fn+'('+parts[i]+')')\n        out.line(indent+1,'.map_err(|'+binding+'|\
+    \ '+error+')?;')\n    choices=spec['templates'];cases=spec['outcomes']\n   \
+    \ ids=sorted(set(i for _,i in cases),key=lambda i:(sum(t==i for _,t in cases),i))\n\
+    \    for ix,code in enumerate(ids):\n        expr=choice_expr(choices[code],env)\n\
+    \        if ix==len(ids)-1:\n            out.line(indent+(ix!=0),expr)\n   \
+    \         if ix:out.line(indent,'}')\n        else:\n            classes={k\
+    \ for k,i in cases if i==code}\n            if len(parts)==1:\n            \
+    \    need(len(classes)==1);cond=names['values'][0]+(' == 0' if 'zero' in classes\
+    \ else ' != 0')\n            else:cond=choice_relation_condition(classes,*names['values'][:2])\n\
+    \            out.line(indent,('if ' if ix==0 else '} else if ')+cond+' {')\n\
+    \            out.line(indent+1,expr)\n            if ix+2==len(ids):out.line(indent,'}\
+    \ else {')\n\ndef spell_matched_choice(out,spec,matches,borrowed,indent):\n\
+    \    used={matches,borrowed}\n    def fresh(n):\n        while n in used:n+='_'\n\
+    \        used.add(n);return n\n    full,seq=fresh('text'),fresh('parts')\n \
+    \   part=[fresh(v) for v in ('first','second','third')]\n    names={'error':fresh('error'),'values':[fresh('value'),fresh('count')]}\n\
+    \    sources=['DefaultValue','EnvVariable','CommandLine'];need(0<=spec['active']<len(sources))\n\
+    \    keys=spec['keys'];out.line(indent,'match (')\n    out.line(indent+1,borrowed+',')\n\
+    \    for key in keys:out.line(indent+1,matches+'.value_source('+literal(key)+')\
+    \ == Some(::clap::parser::ValueSource::'+sources[spec['active']]+'),')\n   \
+    \ out.line(indent,') {')\n    inactive=', '.join(['false']*len(keys))\n    out.line(indent+1,'(None,\
+    \ '+inactive+') => '+choice_expr(spec['base'],{})+',')\n    for choice in spec['choices']:\n\
+    \        key=choice['key']\n        if key:\n            mask=', '.join('true'\
+    \ if x==key else 'false' for x in keys);pattern='(None, '+mask+')'\n       \
+    \ else:pattern='(Some('+full+'), '+inactive+')'\n        out.line(indent+1,pattern+'\
+    \ => {')\n        if key:out.line(indent+2,'let '+full+' = '+matches+'.get_one::<String>('+literal(key)+').unwrap().as_str();')\n\
+    \        if not choice['sep']:\n            render_choice_arm(out,indent+2,choice['arms'][0],full,[full],names)\n\
+    \        else:\n            out.line(indent+2,'let mut '+seq+' = '+full+'.split('+choice_char(choice['sep'])+');')\n\
+    \            out.line(indent+2,'match ('+', '.join(seq+'.next()' for _ in range(4))+')\
+    \ {')\n            for arm in choice['arms']:\n                pref=arm['prefix'];count=arm['pattern']\n\
+    \                pats=(['Some('+literal(pref)+')'] if pref else [])+['Some('+a+')'\
+    \ for a in part[:count]]\n                if 'invalid' in arm and arm['invalid']==choice['fallback']:continue\n\
+    \                pats+=['None']*(4-len(pats))\n                out.line(indent+3,'('+',\
+    \ '.join(pats)+') => {')\n                render_choice_arm(out,indent+4,arm,full,part[:count],names);out.line(indent+3,'}')\n\
+    \            out.line(indent+3,'_ => '+choice_expr(choice['fallback'],{'full':full+'.to_owned()'})+',')\n\
+    \            out.line(indent+2,'}')\n        out.line(indent+1,'}')\n    out.line(indent+1,'_\
+    \ => '+choice_expr(spec['conflict'],{})+',')\n    out.line(indent,'}')\n\ndef\
+    \ render_matched_choice(s,f,symbol):\n    spec=read_recovery_tree(s,f,'matched_choice')\n\
+    \    _,_,_,ps,_,sig=semantic_snapshot(s,f)\n    need(len(ps)==2)\n    out=Output();out.start('target',symbol,callable_header('\
+    \ '.join(sig.split()),symbol),'select')\n    spell_matched_choice(out,spec,ps[0][1],ps[1][1],1)\n\
+    \    out.finish()\n    return out,{pc:{role} for g,pc,role in s['matched_choice_role']\
+    \ if g==f},'select'\n\n\n\ndef read_option_cells(rows):\n    from collections\
+    \ import defaultdict\n    grouped=defaultdict(lambda:defaultdict(dict))\n  \
+    \  for _,kind,slot,attribute,value in rows:\n        grouped[kind][slot][attribute]=value\n\
+    \    spec={key:entry['value'] for key,entry in grouped.pop('scalar').items()}\n\
+    \    spec['modes']=[(tuple(b=='1' for b in bits),entry['tag'],entry['key'])\n\
+    \                   for bits,entry in sorted(grouped.pop('modes').items())]\n\
+    \    spec['prefix']=[(entry['key'],entry['method']) for _,entry in sorted(grouped.pop('prefix').items())]\n\
+    \    spec['shape']=[(rel,cat,enabled) for rel,values in grouped.pop('shape').items()\
+    \ for cat,enabled in values.items()]\n    spec['projections']=[(name,entry['arity'],entry['index'])\
+    \ for name,entry in sorted(grouped.pop('projections').items())]\n    for kind\
+    \ in ('flags','defaults'):\n        spec[kind]=[entry['value'] for i,entry in\
+    \ sorted(grouped.pop(kind).items())]\n    for kind,values in grouped.items():spec[kind]={slot:v['value']\
+    \ for slot,v in values.items()}\n    return spec\n\ndef option_choice_arms(spec):\n\
+    \    \"\"\"Factor the complete eager Boolean truth table into ordered match\
+    \ arms.\"\"\"\n    table={tuple(mask):(tag,key) for mask,tag,key in spec['modes']}\n\
+    \    width=len(spec['prefix'])\n    if len(table)!=2**width:raise ValueError('incomplete\
+    \ Boolean domain')\n    result=[]\n    while len(set(table.values()))>1:\n \
+    \       choices=[]\n        for i in range(width):\n            for bit in (True,False):\n\
+    \                subset={ms:v for ms,v in table.items() if ms[i]==bit}\n   \
+    \             if subset and len(subset)<len(table) and len(set(subset.values()))==1:\n\
+    \                    choices.append((-len(subset),i,not bit,subset))\n     \
+    \   if not choices:\n            for ms,v in sorted(table.items()):\n      \
+    \          result.append(('('+', '.join(str(b).lower() for b in ms)+')',v))\n\
+    \            return result\n        _,i,inverse,subset=min(choices,key=lambda\
+    \ x:x[:3])\n        pattern=['_']*width;pattern[i]=str(not inverse).lower()\n\
+    \        result.append(('('+', '.join(pattern)+')',next(iter(subset.values()))))\n\
+    \        table={ms:v for ms,v in table.items() if ms not in subset}\n    result.append(('_',next(iter(table.values()))))\n\
+    \    return result\n\ndef option_growth_condition(spec,start,count,fixed):\n\
+    \    policy={(r,k):v for r,k,v in spec['shape']}\n    operators={('lt',):'<',('gt',):'>',('eq',):'==',('eq','lt'):'<=',('eq','gt'):'>=',('gt','lt'):'!='}\n\
+    \    if any(policy[r,'absent']!=policy[r,'zero'] for r in ('lt','eq','gt')):\n\
+    \        raise ValueError('absent and zero have distinct growth rules')\n  \
+    \  classes={}\n    for k,flag in (('absent','!'+fixed),('fixed',fixed)):\n \
+    \       relations=tuple(sorted(r for r in ('lt','gt','eq') if policy[r,k]))\n\
+    \        if relations:classes.setdefault(relations,[]).append(flag)\n    terms=[]\n\
+    \    for relations,flags in classes.items():\n        parts=[]\n        if len(relations)!=3:parts.append('('+start+'\
+    \ as u64) '+operators[relations]+' '+count)\n        if len(flags)==1:parts.append(flags[0])\n\
+    \        terms.append(' && '.join(parts) or 'true')\n    return ' || '.join(terms)\
+    \ or 'false'\n\ndef spell_option_record(spec,symbol,mirror=None):\n    field=spec['fields'];receiver=spec['matches'];strategy=spec['strategy']\n\
+    \    used={receiver,strategy}\n    def name(suggestion):\n        value=suggestion\n\
+    \        while value in used:value+='_value'\n        used.add(value)\n    \
+    \    return value\n    local={k:name(v) for k,v in field.items()}\n    stype=local['mode'];start=local['start'];length=local['width'];dynamic=local['dynamic'];owned=local['owned']\n\
+    \    raw=name('start_option');fixed=name('fixed_length');text=name('text');radix=name('radix')\n\
+    \    parsed=name('parsed');payload=name('mode');count=name('chunks');needed=name('required')\n\
+    \    boolword=lambda x:'true' if x else 'false'\n    dstart,dwidth,initial_bool=spec['defaults']\n\
+    \    start_bool,fixed_bool,grow_bool=map(boolword,spec['flags'])\n    initial_bool=boolword(initial_bool)\n\
+    \    def short(k):return spec[k].split('::')[-1]\n    mode_ty=short('mode_path');err_ty=short('error_path');inner_ty=short('inner')\n\
+    \    if len({mode_ty,err_ty,inner_ty})!=3:raise ValueError('ambiguous local\
+    \ type spelling')\n    def mode(tag):return mode_ty+'::'+spec['mode_values'][tag]\n\
+    \    def err(key):return err_ty+'::'+spec[key]\n    signature,n=re.subn(r'\\\
+    bfn\\s+[A-Za-z_][A-Za-z_0-9]*\\s*\\(',lambda m:'fn '+symbol+'(',spec['signature'],count=1)\n\
+    \    if n!=1:raise ValueError('callable signature')\n    out=[signature+' {']\n\
+    \    def line(s,indent=1):out.append('    '*indent+s)\n    groups={}\n    for\
+    \ path in (spec['mode_path'],spec['error_path'],spec['inner']):\n        parent,leaf=path.rsplit('::',1);groups.setdefault(parent,[]).append(leaf)\n\
+    \    for parent,items in groups.items():\n        line('use '+parent+'::'+(items[0]\
+    \ if len(items)==1 else '{'+', '.join(sorted(items))+'}')+';')\n    markers={}\n\
+    \    def anchor(role,code):\n        markers[role]=code\n        line(code)\n\
+    \    def q(value):\n        if not re.fullmatch(r'[-_a-zA-Z0-9]+',value):raise\
+    \ ValueError('unquoted option identifier')\n        return '\"'+value+'\"'\n\
+    \    anchor('flags','let ('+stype+', '+raw+') = match (')\n    for key,kind\
+    \ in spec['prefix']:line(receiver+'.'+kind+'('+q(key)+'),',2)\n    line(') {')\n\
+    \    for pattern,(tag,key) in option_choice_arms(spec):\n        value=(receiver+'.get_one::<String>('+q(key)+').map(|'+text+'|\
+    \ ('+text+', '+str(spec['starts'][key])+'))') if key else 'None'\n        line(pattern+'\
+    \ => ('+mode(tag)+', '+value+'),',2)\n    line('};')\n    anchor('start','let\
+    \ ('+start+', mut '+dynamic+') = if let Some(('+text+', '+radix+')) = '+raw+'\
+    \ {')\n    line('(usize::from_str_radix('+text+', '+radix+').map_err(|_| '+err('parse_error')+'('+text+'.to_owned()))?,\
+    \ '+start_bool+')',2)\n    line('} else {')\n    line('('+str(dstart)+'usize,\
+    \ '+initial_bool+')',2)\n    line('};')\n    anchor('width','let (mut '+length+',\
+    \ '+fixed+') = if let Some('+text+') = '+receiver+'.get_one::<String>('+q(spec['literals']['width'])+')\
+    \ {')\n    conversion=text+'.parse::<usize>()' if spec['wid_radix']==10 else\
+    \ 'usize::from_str_radix('+text+', '+str(spec['wid_radix'])+')'\n    line('let\
+    \ '+parsed+' = '+conversion+'.map_err(|_| '+err('parse_error')+'('+text+'.to_owned()))?;',2)\n\
+    \    line('if '+parsed+' > '+str(spec['limit'])+' {',2)\n    line('return Err('+err('parse_error')+'('+text+'.to_owned()));',3)\n\
+    \    line('}',2);line('('+parsed+', '+parsed+' != 0)',2)\n    line('} else {');line('('+str(dwidth)+'usize,\
+    \ false)',2);line('};')\n    line('if '+fixed+' {');line(dynamic+' = '+fixed_bool+';',2);line('}')\n\
+    \    anchor('geometry','if let '+spec['outer']+'::'+spec['active']+'('+payload+')\
+    \ = '+strategy+' {')\n    line('let '+count+' = match '+payload+' {',2)\n  \
+    \  grouped={}\n    for variant,arity,index in spec['projections']:\n       \
+    \ pats=['_']*arity;pats[index]=count\n        grouped.setdefault((arity,index),[]).append(inner_ty+'::'+variant+'('+',\
+    \ '.join(pats)+')')\n    for patterns in grouped.values():\n        line(' |\
+    \ '.join(patterns)+' => *'+count+',',3)\n    line('};',2)\n    line('let '+radix+'\
+    \ = match '+stype+' {',2)\n    for tag,value in sorted(spec['bases'].items()):line(mode(tag)+'\
+    \ => '+str(value)+'.0f64,',3)\n    line('};',2)\n    added='('+start+' as u64).'+('checked_add('+count+').expect(\"\
+    attempt to add with overflow\")' if spec['checked'] else 'wrapping_add('+count+')')\n\
+    \    line('let '+needed+' = ('+added+' as f64).log('+radix+').ceil() as usize;',2)\n\
+    \    line('if '+option_growth_condition(spec,start,count,fixed)+' {',2)\n  \
+    \  line(dynamic+' = '+grow_bool+';',3);line(length+' = '+length+'.max('+needed+');',3);line('}',2)\n\
+    \    line('if '+length+' < '+needed+' {',2);line('return Err('+err('geometry_error')+'('+needed+'));',3);line('}',2);line('}')\n\
+    \    line('if '+length+' == 0 {');line(length+' = '+str(dwidth)+';',2);line('}')\n\
+    \    anchor('owner','let '+owned+' = '+receiver+'.get_one::<::std::ffi::OsString>('+q(spec['literals']['owned'])+').unwrap().clone();')\n\
+    \    char=spec['exclude']\n    predicate=('::std::path::is_separator' if char==ord('/')\
+    \ else \"|ch| ch == '\\\\u{\"+format(char,'x')+\"}'\")\n    line('if '+owned+'.to_string_lossy().chars().any('+predicate+')\
+    \ {')\n    line('return Err('+err('owned_error')+'('+owned+'));',2);line('}')\n\
+    \    fields=[field[k] if field[k]==local[k] else field[k]+': '+local[k] for\
+    \ k in ('mode','width','start','dynamic','owned')]\n    if mirror:\n       \
+    \ line('let initialized = '+mirror+' { '+', '.join(fields)+' };')\n        line('//\
+    \ The mirror owns the same fields at the offsets of the returned record.')\n\
+    \        anchor('aggregate','Ok(unsafe { ::std::mem::transmute::<'+mirror+',\
+    \ '+spec['record']+'>(initialized) })')\n    else:\n        anchor('aggregate','Ok('+spec['record']+'\
+    \ { '+', '.join(fields)+' })')\n    out.extend(['}',''])\n    return '\\n'.join(out),markers\n\
+    \n\ndef render_match_settings(s,f,symbol):\n    from collections import defaultdict\n\
+    \    spec=read_recovery_tree(s,f,'match_settings')\n    rows=[row for row in\
+    \ s['nested_option_spec'] if row[0]==f]\n    need(rows)\n    owned=read_option_cells(rows)\n\
+    \    _,_,_,ps,_,sig=semantic_snapshot(s,f)\n    need(len(ps)==2)\n    receiver,argument=[p[1]\
+    \ for p in ps]\n    used={receiver,argument}\n    def local(name):\n       \
+    \ need(re.fullmatch(IDENT,name))\n        while name in used:name+='_'\n   \
+    \     used.add(name)\n        return name\n    dest={n:local(n) for n in spec['fields']+[r[2]\
+    \ for r in spec['reads']]+[spec['group'][1],spec['number'][1]]}\n    first,second=spec['fields']\n\
+    \    first_fn,second_fn=['read_'+k+'_'+format(pc,'x') for k,pc in zip(spec['fields'],spec['children'])]\n\
+    \    yes,bad=spec['inner_types'][0]\n    record,error=map(choice_type,(spec['record'],spec['error']))\n\
+    \    need(owned['record']==choice_type(spec['inner_types'][1][0]) and owned['error_path']==choice_type(spec['inner_types'][1][1]))\n\
+    \    out=Output()\n    out.start('target',symbol,callable_header(' '.join(sig.split()),symbol),'collect')\n\
+    \    out.line(1,'let '+dest[first]+' = '+first_fn+'('+receiver+', '+argument+').map_err('+error+'::'+spec['wrap'][0]+')?;')\n\
+    \    out.line(1,'let '+dest[second]+' = '+second_fn+'('+receiver+', &'+dest[first]+').map_err('+error+'::'+spec['wrap'][1]+')?;')\n\
+    \    values,head,text,n=[local(k) for k in ('values','first','text','size')]\n\
+    \    key,field,default,aliases,unequal,multibyte=spec['group']\n    out.line(1,'let\
+    \ '+dest[field]+' = if let Some(mut '+values+') = '+receiver+'.get_many::<String>('+literal(key)+')\
+    \ {')\n    out.line(2,'let '+head+' = '+values+'.next().unwrap();')\n    out.line(2,'if\
+    \ !'+values+'.all(|'+text+'| '+text+' == '+head+') {')\n    out.line(3,'return\
+    \ Err('+error+'::'+unequal+');')\n    out.line(2,'}')\n    out.line(2,'match\
+    \ '+head+'.as_str() {')\n    for raw,byte in aliases:out.line(3,literal(raw)+'\
+    \ => '+str(byte)+',')\n    out.line(3,text+' if '+text+'.len() == 1 => '+text+'.as_bytes()[0],')\n\
+    \    out.line(3,'_ => return Err('+error+'::'+multibyte+'('+head+'.clone())),')\n\
+    \    out.line(2,'}')\n    out.line(1,'} else { '+str(default)+' };')\n    key,field,mode,high,invalid=spec['number']\n\
+    \    need(mode in ('plain','max') and 0<high<1<<64)\n    fn='::uucore::parser::parse_size::parse_size_u64'+('_max'\
+    \ if mode=='max' else '')\n    out.line(1,'let '+dest[field]+' = if let Some('+text+')\
+    \ = '+receiver+'.get_one::<String>('+literal(key)+') {')\n    out.line(2,'match\
+    \ '+fn+'('+text+') {')\n    out.line(3,'Ok('+n+' @ 1..='+str(high)+') => Some('+n+'),')\n\
+    \    out.line(3,'_ => return Err('+error+'::'+invalid+'('+text+'.clone())),')\n\
+    \    out.line(2,'}')\n    out.line(1,'} else { None };')\n    for kind,key,field,flag\
+    \ in spec['reads']:\n        if kind=='source':\n            sources=['DefaultValue','EnvVariable','CommandLine'];need(0<=flag<len(sources))\n\
+    \            value=receiver+'.value_source('+literal(key)+') == Some(::clap::parser::ValueSource::'+sources[flag]+')'\n\
+    \        elif kind=='bool':\n            need(flag in (0,1));value=('!' if not\
+    \ flag else '')+receiver+'.get_flag('+literal(key)+')'\n        else:\n    \
+    \        need(kind in ('os','str'));ty='::std::ffi::OsString' if kind=='os'\
+    \ else 'String'\n            value=receiver+'.get_one::<'+ty+'>('+literal(key)+')'+('.cloned()'\
+    \ if flag else '.unwrap().clone()')\n        out.line(1,'let '+dest[field]+'\
+    \ = '+value+';')\n    nullable,guard,patterns=spec['guard'];groups=defaultdict(list);bare=[]\n\
+    \    for enum,outer,inner,arm,arity in patterns:\n        head=choice_type(enum)+'::'+outer\n\
+    \        if inner:groups[head].append(choice_type(inner)+'::'+arm+('(..)' if\
+    \ arity else ''))\n        else:bare.append(head+('(..)' if arity else ''))\n\
+    \    pats=bare+[k+'('+' | '.join(v)+')' for k,v in groups.items()]\n    out.line(1,'if\
+    \ '+dest[nullable]+'.is_some() && matches!(&'+dest[first]+', '+' | '.join(pats)+')\
+    \ {')\n    out.line(2,'return Err('+error+'::'+guard+');');out.line(1,'}')\n\
+    \    fields=[name if name==var else name+': '+var for name,var in dest.items()]\n\
+    \    out.line(1,'Ok('+record+' { '+', '.join(fields)+' })')\n    out.finish()\n\
+    \    out.start('module',first_fn,'fn '+first_fn+'(matches: &::clap::ArgMatches,\
+    \ argument: Option<&str>) -> Result<'+choice_type(yes)+', '+choice_type(bad)+'>','collect')\n\
+    \    spell_matched_choice(out,spec['choice'],'matches','argument',1);out.finish()\n\
+    \    # Keep a private, foreign-module record's verified field initialization\n\
+    \    # and owner moves in one operation. repr(C) fixes the mirror's offsets.\n\
+    \    mirror=spec['mirror']\n    bridge='Recovered'+owned['record'].split('::')[-1]+'Fields'\n\
+    \    body,_=spell_option_record(owned,second_fn,bridge if mirror else None)\n\
+    \    lines=body.rstrip().splitlines();need(lines[0].endswith(' {') and lines[-1]=='}')\n\
+    \    out.start('module',second_fn,lines[0][:-2],'collect')\n    if mirror:\n\
+    \        out.line(1,'#[repr(C)]')\n        out.line(1,'struct '+bridge+' {')\n\
+    \        for name,path in mirror:\n            ty={'std::ffi::os_str::OsString':'::std::ffi::OsString','bool':'bool','usize':'usize'}.get(path)\n\
+    \            if ty is None:ty=choice_type(path)\n            out.line(2,name+':\
+    \ '+ty+',')\n        out.line(1,'}')\n    for line in lines[1:-1]:out.line(0,line)\n\
+    \    out.finish()\n    return out,{pc:{r} for g,pc,r in s['match_settings_role']\
+    \ if g==f},'collect'\n\n\n\n\ndef render_block_slice(s,f,symbol):\n    q=read_recovery_tree(s,f,'borrowed_block_slice')\n\
+    \    _,_,_,params,_,sig=semantic_snapshot(s,f)\n    need(q['params']==[n for\
+    \ j,n,t in params] and len(params)==4 and re.fullmatch(IDENT,symbol))\n    names=dict(zip(q['params'],('reader','backing','converted','limit')))\n\
+    \    sig=re.sub(r'\\bfn\\s+'+IDENT,lambda m:'fn '+symbol,sig,count=1)\n    sig=re.sub(r'\\\
+    b('+IDENT+r')(?=\\s*:(?!:))',lambda m:names.get(m[1],m[1]),sig)\n    complete='stats.'+q['names']['complete'];partial='stats.'+q['names']['partial']\n\
+    \    total='stats.'+q['names']['total'];truncated='stats.'+q['names']['truncated']\n\
+    \    def byte(v):\n        if v==10:return r\"b'\\n'\"\n        if 32<=v<=126\
+    \ and chr(v) not in \"'\\\\\":return \"b'\"+chr(v)+\"'\"\n        return str(v)\n\
+    \    delim=byte(q['separator']);fill=byte(q['filler'])\n    binding=' | '.join(q['source_ty']+'::'+arm+'(file)'\
+    \ for arm in q['file_arms'])\n    out=Output();out.start('target',symbol,' '.join(sig.split()),'view')\n\
+    \    def lines(group,depth,strings):\n        for line in strings:\n       \
+    \     spaces=len(line)-len(line.lstrip())\n            out.line(depth+spaces//4,line.lstrip(),group)\n\
+    \    lines('view',1,['let start = backing.'+q['offset']+';',\n             \
+    \       'let bytes = &mut backing.'+q['backing']+'[start..start + backing.'+q['extent']+'];',\n\
+    \                    'let target = &mut bytes[..limit];','let settings = reader.'+q['cfg']+';'])\n\
+    \    lines('read',1,['let ('+binding+') = &mut reader.'+q['source']+';',\n \
+    \                   'let mut read_into = |dst: &mut [u8]| -> ::std::io::Result<usize>\
+    \ {',\n                    '    let mut filled = 0;','    loop {',\n       \
+    \             '        match ::std::io::Read::read(file, &mut dst[filled..])\
+    \ {',\n                    '            Ok(0) => return Ok(filled),','     \
+    \       Ok(n) if settings.'+q['full']+' => {',\n                    '      \
+    \          filled += n;','                if filled >= dst.len() { return Ok(dst.len());\
+    \ }','            }',\n                    '            Ok(n) => return Ok(n),',\n\
+    \                    '            Err(err) if err.kind() == ::std::io::ErrorKind::Interrupted\
+    \ => continue,',\n                    '            Err(_) if settings.'+q['ignore']+'\
+    \ => return Ok(filled),','            Err(err) => return Err(err),','      \
+    \  }','    }','};'])\n    counted=', '.join(name+': 0' for name in q['names'].values())\n\
+    \    lines('read',1,['let mut stats = '+q['stat']+' { '+counted+' };','let stride\
+    \ = settings.'+q['stride']+';',\n                    'let mut used = 0;','if\
+    \ let Some(pad) = settings.'+q['pad']+' {',\n                    '    while\
+    \ used < limit {','        let end = (used + stride).min(limit);',\n       \
+    \             '        let part = &mut target[used..end];','        let n =\
+    \ read_into(part)?;',\n                    '        if n == 0 { break; }','\
+    \        '+total+' += n as '+q['total_type']+';',\n                    '   \
+    \     if n < part.len() {','            part[n..].fill(pad);','            '+partial+'\
+    \ += 1;',\n                    '        } else {','            '+complete+'\
+    \ += 1;','        }','        used += stride;','    }','} else {',\n       \
+    \             '    for part in target.chunks_mut(stride) {','        let n =\
+    \ read_into(part)?;',\n                    '        '+total+' += n as '+q['total_type']+';','\
+    \        if n < stride {',\n                    '            if n > 0 { '+partial+'\
+    \ += 1; }','            break;','        }','        '+complete+' += 1;',' \
+    \   }',\n                    '    used = '+total+' as usize;','}'])\n    lines('view',1,['if\
+    \ '+complete+' == 0 && '+partial+' == 0 { return Ok((stats, &[])); }'])\n  \
+    \  lines('swap',1,['if settings.'+q['swap']+' {','    for pair in target[..used].chunks_exact_mut(2)\
+    \ { pair.swap(0, 1); }','}'])\n    lines('view',1,['let input = &bytes[..used];','let\
+    \ Some(mode) = settings.'+q['conversion']+'.as_ref() else {',\n            \
+    \        '    return Ok((stats, input));','};'])\n    lines('convert',1,['let\
+    \ translate = |data: &[u8], table: &[u8; 256]| -> Vec<u8> {',\n            \
+    \           '    data.iter().map(|&b| table[b as usize]).collect()','};',\n\
+    \                       'let pack = |data: &[u8], width: usize, sync: bool,\
+    \ stats: &mut '+q['stat']+'| -> Vec<u8> {',\n                       '    let\
+    \ mut records: Vec<Vec<u8>> = data.split(|&b| b == '+delim+').map(|line| {',\n\
+    \                       '        if line.len() > width { '+truncated+' += 1;\
+    \ }',\n                       '        let mut record = line.to_vec();','  \
+    \      record.resize(width, '+fill+');','        record','    }).collect();',\n\
+    \                       '    if !sync || '+partial+' == 0 {','        records.pop_if(|last|\
+    \ last.iter().all(|&b| b == '+fill+'));','    }',\n                       '\
+    \    records.into_iter().flatten().collect()','};',\n                      \
+    \ 'let unpack = |data: &[u8], width: usize| -> Vec<u8> {',\n               \
+    \        '    let mut output = Vec::new();','    for record in data.chunks(width)\
+    \ {',\n                       '        let end = record.iter().rposition(|&b|\
+    \ b != '+fill+').map_or(0, |i| i + 1);',\n                       '        output.extend_from_slice(&record[..end]);','\
+    \        output.push('+delim+');','    }','    output','};',\n             \
+    \          '*converted = match mode {'])\n    for arm,slots,order in q['choices']:\n\
+    \        data='input'\n        if 'table' in slots and order!='after':\n   \
+    \         data='translate(input, table)' if len(slots)==1 else '&translate(input,\
+    \ table)'\n        if 'width' in slots:\n            data='pack('+data+', *width,\
+    \ *sync, &mut stats)' if 'sync' in slots else 'unpack('+data+', *width)'\n \
+    \       if 'table' in slots and order=='after':data='translate(&'+data+', table)'\n\
+    \        out.line(2,q['mode']+'::'+arm+'('+', '.join(slots)+') => '+data+',','convert')\n\
+    \    lines('convert',1,['};','Ok((stats, converted.as_slice()))'])\n    out.finish()\n\
+    \    return out,{pc:{role} for g,pc,role in s['borrowed_slice_role'] if g==f},'view'\n\
+    \ndef whole_text_result(s,f,symbol):\n    rows=[(bytes.fromhex(key).decode('utf-8'),arm,bad)\
+    \ for g,key,arm,bad in s['whole_text_result'] if g==f]\n    types,args,fields,params,ret,sig=semantic_snapshot(s,f)\n\
+    \    need(len(params)==1 and types[params[0][2]][1]=='&str')\n    param=params[0][1]\n\
+    \    ok=local(types[args[ret,0]][1]);error=local(types[args[ret,1]][1])\n  \
+    \  fallback=one(bad for _,_,bad in rows)\n    need(re.fullmatch(PATH,ok) and\
+    \ re.fullmatch(PATH,error) and re.fullmatch(IDENT,fallback)\n         and all(re.fullmatch(IDENT,arm)\
+    \ for _,arm,_ in rows))\n    out=Output();out.start('target',symbol,callable_header(sig,symbol),'match')\n\
+    \    out.line(1,'match '+param+' {')\n    for key,variant,_ in sorted(rows):\n\
+    \        out.line(2,literal(key)+' => Ok('+ok+'::'+variant+'),')\n    out.line(2,'_\
+    \ => Err('+error+'::'+fallback+'('+param+'.to_owned())),')\n    out.line(1,'}');out.finish()\n\
+    \    return out,{},'match'\n\ndef marked_component(s,f,symbol):\n    marks,factors,config,good,invalid,mixed,malformed,overflow,message,events=one(\n\
+    \        tuple(row[1:]) for row in s['marked_size_component'] if row[0]==f)\n\
+    \    types,args,fields,params,ret,sig=semantic_snapshot(s,f)\n    need(len(params)==2\
+    \ and all(types[t][1]=='&str' for _,_,t in params) and\n         types[ret][1].startswith('core::result::Result<')\
+    \ and types[args[ret,0]][1]=='u64')\n    err=args[ret,1]\n    match=need(re.search(r'\\\
+    bResult\\s*<\\s*u64\\s*,\\s*('+PATH+r')\\s*>\\s*$',sig))\n    error=match[1]\n\
+    \    tags={(t,i):int(v)%(1<<64) for t,i,v in s['declared_discriminant']}\n \
+    \   tag_places={t:(off,w) for t,off,w in s['declared_tag']}\n    need(tag_places[ret]==tag_places[err]==(0,8)\
+    \ and types[ret][2]==types[err][2]==48)\n    layout={arm:(j,fields[p]) for t,j,arm,p\
+    \ in s['declared_variant'] if t==ret}\n    success,ok_fields=layout['Ok'];failure,err_fields=layout['Err']\n\
+    \    need(len(layout)==2 and tags[ret,success]==int(good) and (ret,failure)\
+    \ not in tags\n         and len(ok_fields)==len(err_fields)==1 and ok_fields[0][2:]==(args[ret,0],8,8)\n\
+    \         and err_fields[0][2:]==(err,0,48))\n    single={};double=[]\n    for\
+    \ t,j,arm,p in s['declared_variant']:\n        if t!=err or not re.fullmatch(IDENT,arm):continue\n\
+    \        fs=sorted(fields[p])\n        layout=[(name,types[child][1],off,w)\
+    \ for i,name,child,off,w in fs]\n        if layout==[('__0','alloc::string::String',8,24)]\
+    \ and (t,j) in tags:\n            single[tags[t,j]]=error+'::'+arm\n       \
+    \ elif layout==[('__0','alloc::string::String',0,24),('__1','alloc::string::String',24,24)]\
+    \ and (t,j) not in tags:\n            double.append(error+'::'+arm)\n    bad,conflict,prefix,large=(single[int(t)]\
+    \ for t in (invalid,mixed,malformed,overflow))\n    marks=tuple(map(int,marks.split(',')))\n\
+    \    scales=tuple(map(int,factors.split(',')))\n    flags=tuple(map(int,config.split(',')))\n\
+    \    need(len(set(marks))==len(marks)==len(scales)==len(flags)==3 and all(k>0\
+    \ for k in scales)\n         and all(flag in (0,1) for flag in flags))\n   \
+    \ header=callable_header(sig,symbol)\n    names={p[1]:n for p,n in zip(params,('text','part'))}\n\
+    \    header=re.sub(r'\\b('+IDENT+r')(?=\\s*:(?!:))',lambda m:names.get(m[1],m[1]),header)\n\
+    \    out=Output()\n    render_component(out,symbol,error,marks,dict(zip(marks,scales)),message,bad,prefix,large,one(double),\n\
+    \                     header=header,config=flags,conflict=conflict)\n    roles=defaultdict(set)\n\
+    \    for event in events.split('|'):\n        role,sites=event.split(':')\n\
+    \        for site in sites.split(','):roles[int(site)].add(role)\n    return\
+    \ out,roles,'search'\n\ndef mapped_numeric(s,f,symbol):\n    (slot,kind,parameter,negative,positive,success,piece,product,sep,marks,factors,flags,\n\
+    \     invalid,conflict,prefix,overflow,message,warning,k1,v1,k2,v2,events)=one(\n\
+    \         tuple(row[1:]) for row in s['mapped_numeric_result'] if row[0]==f)\n\
+    \    types,args,fields,params,ret,sig=semantic_snapshot(s,f)\n    need(len(params)\
+    \ in (1,2) and slot<len(params) and all(types[t][1]=='&str' for _,_,t in params)\n\
+    \         and types[ret][1].startswith('core::result::Result<') and types[ret][2]==48)\n\
+    \    text=params[slot][1]\n    ok,err=args[ret,0],args[ret,1]\n    err_name=local(types[err][1])\n\
+    \    need(re.fullmatch(PATH,err_name) and types[err][0]=='enum')\n    tags={(t,j):int(v)%(1<<64)\
+    \ for t,j,v in s['declared_discriminant']}\n    places={t:(d,w) for t,d,w in\
+    \ s['declared_tag']}\n    variants={(t,n):(j,vt) for t,j,n,vt in s['declared_variant']}\n\
+    \    need(places[ret]==places[err]==(0,8) and int(success)==tags[ret,variants[ret,'Ok'][0]]\
+    \ and\n         [r[2:] for r in fields[variants[ret,'Err'][1]]]==[(err,0,48)]\
+    \ and\n         [r[2:] for r in fields[variants[ret,'Ok'][1]]]==[(ok,8,types[ok][2])])\n\
+    \    single={};pairs=[]\n    for (ty,n),(j,vt) in variants.items():\n      \
+    \  if ty!=err:continue\n        layout=[(types[c][1],d,w) for _,_,c,d,w in sorted(fields[vt])]\n\
+    \        val=err_name+'::'+n\n        if layout==[('alloc::string::String',8,24)]\
+    \ and (ty,j) in tags:single[tags[ty,j]]=val\n        if layout==[('alloc::string::String',0,24),('alloc::string::String',24,24)]\
+    \ and (ty,j) not in tags:\n            pairs.append(val)\n    range_err=one(pairs)\n\
+    \    invalid,conflict,prefix,overflow=(single[int(tag)] for tag in (invalid,conflict,prefix,overflow))\n\
+    \    marks=tuple(map(int,marks.split(',')));scales=tuple(map(int,factors.split(',')));flags=tuple(map(int,flags.split(',')))\n\
+    \    need(len(set(marks))==len(scales)==len(flags)==3 and all(v>0 for v in scales)\
+    \ and all(v in (0,1) for v in flags)\n         and v1=='0'+chr(sep) and v2=='0'+v1)\n\
+    \    # Keep both recovered private functions in the caller's lexical scope.\n\
+    \    out=Output()\n    out.start('target',symbol,callable_header(sig,symbol),'parse')\n\
+    \    helpers=Output()\n    render_product(helpers,'module','parse_product','fn\
+    \ parse_product(text: &str) -> Result<u64, '+err_name+'>',\n               \
+    \    'text','parse_component',(warning,k1,v1,k2,v2),invalid,True)\n    render_component(helpers,'parse_component',err_name,marks,dict(zip(marks,scales)),message,invalid,prefix,\n\
+    \                     overflow,range_err,config=flags,conflict=conflict)\n \
+    \   need(not set(x[1] for x in params).intersection(('parse_product','parse_component','amount')))\n\
+    \    for line in helpers.text.rstrip().splitlines():\n        out.line(1,line)\
+    \ if line else out.line(0,'')\n    out.line(1,'let amount = parse_product('+text+')?;','parse')\n\
+    \    if kind=='range':\n        need(types[ok][1]=='usize' and 0<int(parameter)<=1<<63)\n\
+    \        condition='i64::MAX as u64' if int(parameter)==(1<<63)-1 else parameter+'u64'\n\
+    \        out.line(1,'if amount == 0 {','map')\n        out.line(2,'Err('+single[int(negative)]+'('+text+'.to_owned()))','map')\n\
+    \        out.line(1,'} else if amount >= '+condition+' {','map')\n        out.line(2,'Err('+range_err+'('+text+'.to_owned(),\
+    \ '+literal(positive)+'.to_owned()))','map')\n        out.line(1,'} else {','map')\n\
+    \        out.line(2,'Ok(amount as usize)','map')\n        out.line(1,'}','map')\n\
+    \    else:\n        need(kind=='membership' and places[ok]==(0,8) and types[ok][2]==16)\n\
+    \        names={}\n        for (t,n),(j,vt) in variants.items():\n         \
+    \   if t!=ok:continue\n            need([ (types[c][1],d,w) for _,_,c,d,w in\
+    \ fields[vt]]==[('u64',8,8)])\n            names[tags[t,j]]=local(types[t][1])+'::'+n\n\
+    \        need(set(names)=={int(positive),int(negative)})\n        out.line(1,'Ok(if\
+    \ '+text+'.contains('+char(int(parameter))+') {','map')\n        out.line(2,names[int(positive)]+'(amount)','map')\n\
+    \        out.line(1,'} else {','map')\n        out.line(2,names[int(negative)]+'(amount)','map')\n\
+    \        out.line(1,'})','map')\n    out.finish()\n    roles=defaultdict(set)\n\
+    \    for group in events.split('|'):\n        role,sites=group.split(':')\n\
+    \        for site in sites.split(','):roles[int(site)].add(role)\n    return\
+    \ out,roles,'parse'\n\ndef render_optional_text_filter(s,f,symbol):\n    q=read_recovery_tree(s,f,'optional_text_filter')\n\
+    \    _,_,_,params,_,sig=semantic_snapshot(s,f)\n    need(len(params)==4)\n \
+    \   owner,output,left,right=(n for _,n,_ in params)\n    used={owner,output,left,right}\n\
+    \    def fresh(stem):\n        while stem in used:stem+='_'\n        used.add(stem)\n\
+    \        return stem\n    text,choose,result=(fresh(z) for z in ('text','extract','filtered'))\n\
+    \    def byte(n):\n        return \"b'\"+chr(n)+\"'\" if 32<=n<127 and chr(n)\
+    \ not in \"\\\\'\" else str(n)+'u8'\n    def options(keys):\n        need(keys)\n\
+    \        return ' | '.join(literal(bytes.fromhex(k).decode('utf-8')) for k in\
+    \ keys)\n    excluded=', '.join(byte(n) for n in q['excluded'])\n    helper=symbol+'_partition'\n\
+    \    out=Output()\n    out.start('target',symbol,callable_header(' '.join(sig.split()),symbol),'utf8')\n\
+    \    out.line(1,'let Some('+text+') = '+owner+'.to_str() else { return Some('+owner+');\
+    \ };','utf8')\n    out.line(1,'let '+choose+' = !*'+left+' && !*'+right,'predicate')\n\
+    \    out.line(2,'&& '+text+'.as_bytes().strip_prefix(&['+byte(q['prefix'])+'])','predicate')\n\
+    \    out.line(3,'.is_some_and(|tail| !tail.first().is_some_and(|b| ['+excluded+'].contains(b)));','predicate')\n\
+    \    out.line(1,'let '+result+' = if '+choose+' {','partition')\n    out.line(2,helper+'('+text+',\
+    \ '+output+')','partition')\n    out.line(1,'} else {','partition')\n    out.line(2,'Some(::std::ffi::OsString::from('+text+'))','partition')\n\
+    \    out.line(1,'};','partition')\n    for field,keys in ((left,q['first']),(right,q['second'])):\n\
+    \        out.line(1,'*'+field+' = matches!('+text+', '+options(keys)+');','flags')\n\
+    \    out.line(1,result,'partition')\n    out.finish()\n    decl='fn '+helper+'(text:\
+    \ &str, output: &mut Option<String>) -> Option<::std::ffi::OsString>'\n    emit_character_function(out,'module',helper,decl,'text','output',q['partition'])\n\
+    \    roles=defaultdict(set)\n    for g,pc,role in s['text_filter_role']:\n \
+    \       if g==f:roles[pc].add(role)\n    return out,roles,'utf8'\n"
+inputs:
+- asm_inst
+- borrowed_block_slice
+- borrowed_slice_role
+- character_partition
+- character_partition_role
+- checked_size_product
+- closure_origins
+- command_builder
+- command_builder_role
+- component_product_root
+- constructed_origins
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- descriptor_origins
+- file_idiom_items
+- file_idiom_origins
+- file_idiom_rust
+- file_idiom_spans
+- function_plan_emit
+- function_plan_origin
+- iterator_fold_role
+- iterator_text_update
+- local_fn_origins
+- localized_rate_report
+- localized_rate_role
+- mapped_numeric_result
+- marked_size_component
+- match_settings
+- match_settings_role
+- matched_choice
+- matched_choice_role
+- named_origins
+- nested_option_spec
+- optional_text_filter
+- ordinary_origins
+- output_view_origins
+- owned_text_guard
+- pattern_origins
+- predicate_origins
+- prefix_numeric_variant
+- prefix_operand_action
+- private_module_origins
+- readable_origins
+- slice_origins
+- text_filter_role
+- token_error_constructor
+- token_receiver_effect
+- token_receiver_window
+- view_origins
+- whole_text_result
+- whole_token_arm
+- word_origins
+outputs:
+- operand_items
+- operand_notes
+- operand_origins
+- operand_rust
+- operand_spans
+pass: reconstruction
+vocabulary: []

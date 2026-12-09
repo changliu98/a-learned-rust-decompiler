@@ -1,0 +1,57 @@
+# The signature measurement's contract (rlcrafter/oracle/signature.py; DESIGN 20.29).
+# The predicted source signature of a recovered function is documented here
+# and owned by whichever one substep derives it. Trusted code reads it after the fixed point and measures it against
+# the label's own signature; it decides nothing. The revision hashes the
+# documented relations with their columns, never the prose.
+version: 1
+
+summary: >-
+  The predicted source signature of each recovered function: signature_param,
+  signature_result and the type tree under signature_type, signature_type_arg
+  and signature_type_length, derived by any one substep and measured per label
+  against the label's own signature before any body emits.
+
+prose: |-
+  A recovered function's predicted source signature is rows like everything
+  else the rules derive, owned by whichever one substep declares them as
+  outputs, in any step. signature_param(Function, Index, Type) is the
+  parameter at 0-based Index, every index from 0 present once;
+  signature_result(Function, Type) is the return type, and a function with no
+  signature_result row returns (). Function is the recovered function's
+  identity, the address of its first instruction, so a label's prediction is
+  the one stated for its entry, whether or not that function is a target yet.
+
+  Type is a node of a type tree: any value unique in the program, such as
+  uuid(...) of what it describes. signature_type(Type, Constructor) names the
+  node's head, once: a primitive or a nominal path as Rust spells it (i32, u64,
+  f32, bool, char, str, usize, String, Vec, Option, Result, Box, Any,
+  std::collections::HashMap), or one of the structural constructors & (shared
+  reference), &mut, *const, *mut, [] (slice), [;] (array), () (tuple) and dyn
+  (trait object). A constructor is one head, never a spelled type: Vec<i32> is
+  the node Vec with one argument. signature_type_arg(Type, Index, Argument)
+  lists a node's arguments from index 0: the generic arguments of a path (Vec
+  has one, Result two), the referent of a reference or pointer, the element of
+  a slice or array, the elements of a tuple (none for the unit type ()), and
+  the trait of dyn. signature_type_length(Type, Length) is an array's length.
+
+  The framework spells each predicted parameter and the result as Rust text and
+  compares them, position by position, with the label's own source signature:
+  the header of its test record, the signature its tests call and its
+  unstripped twin's debug information describes. A position reads exact; or
+  adaptable, an equal-width integer of the other signedness, which the oracle's
+  call adapter accepts; or constructor, the same head with other arguments; or
+  category, the same kind of type (a primitive, a reference, an Option, a
+  Result, an array, a struct); or different. A label reads exact or adaptable
+  when every position does, partial when some do, mismatch otherwise, missing
+  when its recovered function states no prediction, and invalid, with the
+  reason, when the rows do not form a signature. Every check, correctness
+  reading and team cohort check reports this per label, before its body
+  emits. It decides nothing: acceptance is still emit, compile and tests, and
+  the oracle calls the signature the emitted text declares.
+
+relations:
+  signature_param: function index type
+  signature_result: function type
+  signature_type: type constructor
+  signature_type_arg: type index argument
+  signature_type_length: type length

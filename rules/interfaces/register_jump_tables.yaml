@@ -1,0 +1,214 @@
+control: imperative
+group: stack and control flow
+guideline: A unique immediately preceding readonly absolute table load can feed
+  a register jump. Each emitted lookup arm must match an unrelocated eight-byte
+  word to a decoded in-function target. The recovered load retains the exact target-address
+  bits; dispatch compares those bits. Unknown indices and targets remain explicit
+  holes. The observation budget never becomes an exhaustiveness claim.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    capstone_operand_memory:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: segment_id
+      type: int
+    - name: base_id
+      type: int
+    - name: index_id
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    jtr_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: successor
+      type: scalar
+    jtr_load:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: destination
+      type: str
+    - name: index
+      type: str
+    jtr_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    jtr_template:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: template
+      type: str
+    jtr_transfer:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: maximum
+      type: int
+  protocol: rlcrafter.relations.v2
+  source: "\ndef transform(snapshot,binary=None):\n    names = ('jtr_load','jtr_template','jtr_transfer','jtr_case','jtr_refusal')\n\
+    \    out = {name:[] for name in names}\n    if binary is None:return out\n \
+    \   inst = {i:(f,a,z,m) for f,i,a,z,m in snapshot['asm_inst']}\n    reg = {(i,p):(r,w,s)\
+    \ for i,p,r,w,s in snapshot['asm_op_reg']}\n    mem = {(i,p):(s,b,x,k,d) for\
+    \ i,p,s,b,x,k,d in snapshot['capstone_operand_memory']}\n    opmem = {(i,p):(k,d,w)\
+    \ for i,p,k,d,w in snapshot['asm_op_mem']}\n    mreg = {(i,p,k):(r,w,s) for\
+    \ i,p,k,r,w,s in snapshot['asm_mem_reg']}\n    x86 = {(i,k):v for i,k,v in snapshot['capstone_x86']}\n\
+    \    prefix = {(i,p):v for i,p,v in snapshot['capstone_prefix']}\n    entries\
+    \ = set(map(tuple,snapshot['asm_entry']))\n    edges,predecessors = {},{}\n\
+    \    for f,i,k,j in snapshot['asm_edge']:\n        edges.setdefault((f,i),set()).add((k,j))\n\
+    \        predecessors.setdefault((f,j),set()).add((k,i))\n    sections=relocations=None\n\
+    \    for jump,(f,address,size,mnemonic) in sorted(inst.items()):\n        dest=reg.get((jump,0))\n\
+    \        if mnemonic!='jmp' or dest is None or dest[1:]!=(64,0):continue\n \
+    \       pred=predecessors.get((f,jump),set())\n        if len(pred)!=1 or (f,jump)\
+    \ in entries:continue\n        kind,load=next(iter(pred))\n        if kind!='fallthrough'\
+    \ or inst[load][3]!='mov' or reg.get((load,0))!=dest:continue\n        if edges.get((f,load))!={('fallthrough',jump)}:continue\n\
+    \        form=mem.get((load,1))\n        if form is None or form[:2]!=(0,0)\
+    \ or not form[2] or form[3]!=8:continue\n        if opmem.get((load,1))!=(8,form[4],64):continue\n\
+    \        index=mreg.get((load,1,'index'))\n        if index is None or index[1:]!=(64,0):continue\n\
+    \        if (x86.get((load,'addr_size'))!=8 or x86.get((load,'op_count'))!=2\
+    \ or\n            x86.get((jump,'op_count'))!=1 or\n            any(prefix.get((i,p),-1)!=0\
+    \ for i in (load,jump) for p in range(4))):continue\n        successors=edges.get((f,jump),set())\n\
+    \        if not successors or any(k!='table' for k,j in successors):continue\n\
+    \        targets={inst[j][1]:j for k,j in successors if inst.get(j,(None,))[0]==f}\n\
+    \        if len(targets)!=len(successors):continue\n        if sections is None:\n\
+    \            sections=binary.query(operation='sections')['sections']\n     \
+    \       relocations=binary.query(operation='relocations')['relocations']\n \
+    \       base=form[4]\n        spans=[s for s in sections if s['kind']!=8 and\
+    \ s['flags']&2 and not s['flags']&1\n               and s['address']<=base<s['address']+s['size']]\n\
+    \        if len(spans)!=1:\n            out['jtr_refusal'].append((f,jump,'table\
+    \ is not unique initialized readonly data'));continue\n        span=spans[0]\n\
+    \        if any(span['address']<=r['offset']<span['address']+span['size'] for\
+    \ r in relocations):\n            out['jtr_refusal'].append((f,jump,'table section\
+    \ contains loader relocations'));continue\n        count=min(256,(span['address']+span['size']-base)//8)\n\
+    \        if not count:continue\n        data=bytes.fromhex(binary.query(operation='read',address=base,size=count*8)['bytes'])\n\
+    \        if len(data)!=count*8:\n            out['jtr_refusal'].append((f,jump,'table\
+    \ byte request was incomplete'));continue\n        arms=[]\n        for n in\
+    \ range(count):\n            target=int.from_bytes(data[n*8:n*8+8],'little')\n\
+    \            if target not in targets:break\n            arms.append((n,target,targets[target]))\n\
+    \        if not arms:continue\n        template='(match (${index}) as u64 {\
+    \ '+', '.join(str(n)+'u64 => '+str(t)+'u64' for n,t,j in arms)\n        template+=',\
+    \ _ => ::core::panic!(\"unresolved jump-table index\") })'\n        out['jtr_load'].append((f,load,dest[0],index[0]))\n\
+    \        out['jtr_template'].append((f,load,template))\n        out['jtr_transfer'].append((f,jump,dest[0],max(t\
+    \ for n,t,j in arms)+1))\n        out['jtr_case'].extend(sorted({(f,jump,t,j)\
+    \ for n,t,j in arms}))\n    return out\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- capstone_operand_memory
+- capstone_prefix
+- capstone_x86
+outputs:
+- jtr_case
+- jtr_load
+- jtr_refusal
+- jtr_template
+- jtr_transfer
+phase: compute
+role: analysis
+vocabulary: []

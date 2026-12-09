@@ -1,0 +1,195 @@
+control: fixpoint
+group: stack and control flow
+guideline: 'Recover exact full64 incoming SysV words through MOV and push/pop stack
+  stores/reloads, independently of grouping and source types. asm_stack_reload_origin(Function,Instruction,Destination,IncomingAbiRegister)
+  certifies a unique reaching incoming word at that reload. Demand traces every
+  predecessor and copy dependency with explicit unknown entry and clobber alternatives.
+  Partial/overlapping stores, unknown/nonstack/aliased writes, opaque effects, unknown
+  RSP, and slots outside the current frame/red-zone invalidate values; unknown calls
+  kill all slots. The pinned core::slice::memchr::memchr_aligned and core::slice::memchr::memrchr_aligned
+  implementations have no-caller-memory-write summaries, supported by core/src/slice/memchr.rs:53-109
+  and 123-173 and their register-return Option<usize> ABI. Both still kill red-zone
+  cells below caller RSP. Forward and reverse search direction is irrelevant to
+  these memory summaries; no call-result semantics are inferred. Other calls retain
+  all clobbers. Unknown aliases are killed rather than assumed disjoint; no no-escape
+  claim is made. Arithmetic and partial register writes lose exact origin. No source
+  spelling, bounds, lifetime, ownership or call behavior is recovered. Datalog only
+  over stripped evidence and pinned library/ISA knowledge. Private sv_slot_live
+  is restricted to the stack coordinates in sv_need. Its sole consumer already requires
+  the identical demand, and the backward demand closure is independent of liveness
+  and value propagation. All demanded liveness and unknown-RSP/red-zone invalidation
+  answers remain unchanged; only unused private rows disappear. A future liveness
+  consumer must extend independent demand as needed. This restriction adds no recovery,
+  bounds, lifetime or source-type evidence. The identical ordinary CFG is consumed
+  directly from linker_evidence as asm_ordinary_edge and, where needed, asm_ordinary_reachable.
+  Private edge, divergence and reachability aliases are removed. Edges include disconnected
+  instructions and cycles, so cycle guards and predecessor conflicts keep the same
+  domain; ordinary reachability alone starts at asm_entry. This changes no origin,
+  copy, clobber, source-type or instruction-semantics rule. Identified C memcpy
+  calls may preserve disjoint eight-byte stack cells above caller RSP. asm_stack_copy_range(Function,Instruction,EntryFrame,DestinationOffset,Bytes)
+  requires a unique reaching rdx definition and agreement of all reaching rdi definitions
+  on one coordinate, a full64 stack LEA or MOV-from-RSP with at most one constant
+  ADD, and a nonnegative immediate 32/64-bit size. The entire destination range
+  must lie within the current allocated caller frame. Definition identities retain
+  entry unknowns, partial and unsupported writes, call clobbers and all incoming
+  paths; arithmetic is nonrecursive. Every overlapping slot and every red-zone slot
+  remains clobbered; zero length preserves only above-RSP cells. Other calls, unknown
+  extents, opaque effects and aliased stores keep their existing invalidation. This
+  uses the standard memcpy normal-return write-extent contract, not a no-escape
+  assumption. It proves neither copied contents nor source-range validity, initialized
+  objects, ownership, nominal type or safe source-level call reconstruction. Private
+  stack-origin and memcpy-argument analyses now store only instruction-entry demand
+  and state. Backward dependencies and forward copy, preservation and unknown/write
+  transfers compose directly with every ordinary CFG edge. The removed sv_need_out,
+  sv_out, sv_mc_need_out and sv_mc_out projections had no independent consumer.
+  All entry demand, stack liveness, writes, reachability guards, competing definitions,
+  conflict checks, call extents and exported reload/copy-range witnesses retain
+  their previous semantics; future consumers of exit state must reconstruct the
+  transfer or declare a new interface. This reduces retained intermediate rows only
+  and adds no source-type, call, memory or recovery inference. Factor whole-stack
+  invalidation into private per-instruction sv_stack_barrier rows for opaque instructions
+  and unknown memory hazards; keep conditional call invalidation in the demand and
+  value transfer clauses. sv_write now retains only register writes and explicit
+  overlapping stack stores. Every demanded stack coordinate comes from a tracked
+  sv_slot through reload seeds and full-copy dependencies. At those coordinates
+  the new split guards are exactly the former write-union negation, including every
+  CFG predecessor, unreachable-source guard, call-preservation exception and copy-destination
+  precedence. Unknown alternatives remain explicit. No public interface, stack extent,
+  overlap, no-escape, memory-effect, source-type or origin semantics change. This
+  removes instruction-by-slot products, not invalidations; future consumers must
+  use the factored transfer rather than assume sv_write enumerates all stack effects.
+  Equal concrete destination coordinates may join across distinct definition sites
+  only when every reaching rdi identity maps to the same frame and offset; unmapped
+  entry/write/clobber definitions and differing coordinates reject the range. Size
+  remains uniquely immediate. Export asm_stack_copy_origin(Function,Call,Instruction)
+  for admitted destination, size and single-add base preparation. This proves only
+  normal-return destination extent, never source bytes or recovery. Export asm_stack_copy_source(Function,Call,Frame,Offset,Bytes)
+  and asm_stack_copy_source_origin(Function,Call,Instruction) for exact private-frame
+  memcpy sources. The same unique reaching-definition grammar now demands rsi as
+  well as rdi/rdx; full64 LEA/MOV-RSP with at most one constant ADD is admitted,
+  with every alternate definition or call clobber retained. Source range is inside
+  the current allocated caller frame. This witnesses coordinates only, never initialization,
+  copied contents, nonoverlap or source types. The sole destination-range producer
+  uses all-definition coordinate agreement. The superseded single-definition clause
+  is removed; every admitted LEA/MOV-RSP or single-ADD definition has one coordinate,
+  so a unique mapped definition already satisfies the agreement proof. This removes
+  a duplicate derivation and no instruction, origin, byte range, clobber, source-type
+  or emitted behavior. Consume shared assembly/linker guard projections instead
+  of duplicate private predicates. Nonzero raw segment IDs, presence of any normalized
+  index, any nonzero legacy prefix byte, and distinct call-library/call-symbol identities
+  keep their exact original domains wherever used here. Other prefix policies, zero-sentinel
+  requirements, wrong-library/address conflicts, reachability guards and semantic
+  checks remain unchanged. Allocator identity acceptance, where used, requires absence
+  of both independent call conflict predicates. This is a syntactic factoring only;
+  it adds no instruction, call, source-type, safety or origin claim. Restrict private
+  sv_call_preserves to sv_preserve_need: a call with a readonly or admitted copy-range
+  summary and an ordinary CFG successor whose stack coordinate is already demanded
+  by sv_need. A call without either summary cannot satisfy any original preservation
+  clause, so it needs no query row. Every positive preservation consumer and the
+  negative call-clobber test requires this identical call, edge and successor demand.
+  Positive demand/preservation recursion retains the same least fixed point; unknown-value
+  negation reads the completed closure. Preserve every predecessor, disconnected
+  component, cycle, copy-destination precedence, conflict and unknown alternative.
+  The readonly and memcpy frame/offset/extent/RSP/red-zone tests are unchanged.
+  No value, reachability or preservation answer filters demand seeds. This removes
+  unused call-by-slot products only; exported origins and copy extents, source types,
+  instruction semantics and Rust output are unchanged. Future preservation consumers
+  must contribute their own query demand before using the private relation. Consume
+  complete wide-conversion no-caller-write summaries only after wide_float_calls
+  proves an immutable target under its explicit ELF-loader model. Reuse the existing
+  readonly-call preservation rule, including unknown RSP, demanded frame/slot coordinates,
+  every predecessor and red-zone invalidation. This does not assert a return value,
+  initialized object, lifetime, source type or instruction recovery. Consume complete
+  internal normal-return write envelopes from fce_summary and the existing closed,
+  call-free, externally read-only fcl_template certificates. A no-external-write
+  proof preserves only demanded full-word cells at or above caller RSP; callee private
+  red-zone stores and the CALL return-address push never preserve caller red-zone
+  cells. For an RDI envelope, every reaching RDI definition must map to the same
+  exact private-frame coordinate; the entire write range must lie inside the allocated
+  caller frame, hence disjoint from the callee private frame. Preserve a demanded
+  eight-byte cell only when disjoint from that entire range and above caller RSP.
+  Unknown or conflicting coordinates, overlaps and red-zone cells keep their existing
+  clobbers. Export asm_stack_call_write_range and asm_stack_call_write_origin separately
+  from memcpy facts: these describe possible writes and argument preparation only,
+  never copied contents, initialization, ownership, nominal types, results or call
+  reconstruction. The existing independent reaching-definition grammar is reused
+  without extending its definition forms. Complete MOV-only leaf fct_summary envelopes
+  may enter the same normal-return memory transfer after framed-call, closed arithmetic
+  and wide-conversion proofs retain precedence. Conflicting callee identities, bases,
+  offsets or lengths refuse the leaf summary. Only none/zero/zero or a positive
+  RDI range at a nonnegative offset is admitted. The existing all-reaching-definition
+  agreement, allocated-frame bounds, full-word overlap, unknown-RSP and caller red-zone
+  checks remain mandatory. Leaf private writes never preserve caller red-zone cells.
+  Register and flag clobbers remain unchanged. No stored value, returned value,
+  initialization, lifetime, source parameter grouping, ownership or result type
+  is inferred from these write envelopes. Legacy MOVD/MOVQ/MOVDQA/MOVDQU/MOVAPS/MOVUPS/MOVAPD/MOVUPD
+  with memory operand zero write that operand independently of the decoder access
+  bitmap. Exact existing scalar stack coordinates invalidate overlapping saved words;
+  wide, indexed, segmented, aliased or unlocated destinations remain full stack
+  barriers. This adds invalidation only, never initialized bytes, register semantics,
+  source types or target coverage. In particular an access bitmap of read-only is
+  not a nonwrite proof for these store forms. Exact legacy scalar-XMM MOVSD/DIVSD/UCOMISD
+  forms with precisely two operands may preserve unaffected incoming GPR and stack
+  identities. The register operands must be XMM0 through XMM15 with decoded width
+  sixteen bytes; a memory source has width eight. MOVSD memory destinations require
+  an XMM source and invalidate their exact existing eight-byte stack range or every
+  stack cell when unlocated. Destination writes are recognized independently of
+  operand access bits. The same-name string MOVSD has no qualifying XMM operand
+  and remains opaque. Unknown memory access flags retain the existing conservative
+  barrier. This proves only absence of additional GPR/stack effects on normal fallthrough;
+  no floating result, flags value, exception freedom, source type or instruction
+  recovery is inferred. Other unsupported vector instructions keep their barriers.'
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_entry
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_reg
+- asm_ordinary_edge
+- asm_ordinary_reachable
+- asm_stack_access
+- asm_stack_pointer
+- asm_stack_pop
+- asm_stack_push
+- asm_write
+- capstone_operand
+- capstone_operand_register
+- fce_summary
+- fcl_template
+- fct_summary
+- private_borrowed_equality
+- private_fixed_copy
+- wf_readonly_call
+outputs:
+- asm_call_frame_readonly
+- asm_fixed_copy_source
+- asm_stack_call_write_origin
+- asm_stack_call_write_range
+- asm_stack_copy_origin
+- asm_stack_copy_range
+- asm_stack_copy_source
+- asm_stack_copy_source_origin
+- asm_stack_reload_origin
+phase: compute
+role: analysis
+vocabulary:
+- sv_abi
+- sv_caller_saved
+- sv_mc_arg
+- sv_mc_dest
+- sv_mc_dest_bad
+- sv_mc_dest_known
+- sv_mc_need
+- sv_mc_size_width
+- sv_ms_add
+- sv_ms_address
+- sv_ms_base
+- sv_plain
+- sv_readonly_library
+- sv_scalar_xmm_op
+- sv_vector_memory_destination
+- sv_xmm_register

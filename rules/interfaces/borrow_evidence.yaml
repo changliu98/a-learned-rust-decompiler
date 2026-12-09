@@ -1,0 +1,880 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: 'Recover assembly-only incoming ABI use, pointer/length grouping and
+  pinned library string constraints before expression recovery. These unchanged
+  source priors formerly lived in source_types; signatures there consume the borrow_slice,
+  borrow_string and borrow_string_evidence relations through the existing source_types
+  public aliases. be_origin_in remains an offset-tolerant grouping heuristic, never
+  exact-copy proof. New borrow_exact_origin(Function,Instruction,Register,IncomingRegister)
+  tracks only selected borrow pointer/length inputs, requires full 64-bit register
+  copies and rejects any alternative unknown/redefined incoming path. Partial writes,
+  arithmetic, stack loads and caller-save clobbers invalidate exact origins; callee-saved
+  copies remain. borrow_indexed_read(Function,Instruction,Operand,AbiSlot,PointerRegister,IndexRegister,ElementBits)
+  witnesses a read-only, unsegmented, zero-displacement memory operand using an
+  exact original shared-slice pointer and one scaled element index. This witness
+  is not an index bounds, lifetime, alias or code-motion proof. Consumers must preserve
+  memory effects and evaluation position and enforce a safe access. All recovery
+  is Datalog over stripped assembly and declared library identities; no source identities
+  or answers. Shared-string byte loads use the same borrow_indexed_read interface
+  only for exact original bases, one full-width index register, scale 1, displacement
+  0, width 8, no segment and read-only access. UTF-8 character boundaries are irrelevant
+  to byte reads; no mutation, pointer arithmetic, widened reads or missing-index
+  forms are admitted. Grouping origins now retain an explicit non-ABI alternative
+  for non-argument entry registers and for every unsupported register write, including
+  partial writes, memory loads and caller-save clobbers. Full-width MOV copies and
+  the existing constant-adjustment prior propagate this alternative. A CFG join
+  mixing it with an incoming ABI origin cannot support slice or string grouping.
+  Registers restored from preserved exact copies can still support the prior. This
+  change does not recover stack origins, prove source spelling, or strengthen the
+  separate exact-copy/bounds interface. All borrow origins, live-in use, grouping
+  witnesses and exact reads now use a reachable CFG that excludes normal continuations
+  of asm_transfer_diverges; unknown calls retain their caller-save clobbers and
+  continuations. Export borrow_fixed_read(Function,Instruction,Operand,AbiSlot,PointerRegister,ElementIndex,ElementBits)
+  for shared original bases with a nonnegative element-aligned constant displacement
+  and no index register or segment. String reads are bytes. This proves an address
+  decomposition only; consumers must enforce checked indexing and original read
+  order. Negative, misaligned, widened, mutated-base and mutable forms remain unsupported.
+  Pinned f64 FromStr receives hidden 16-byte Result storage in rdi and the string
+  pointer/length in rsi/rdx, as checked by rustc 1.99 LLVM and assembly probes.
+  String evidence uses only those input registers; rdi storage is not a string pointer.
+  The diverging string-slice helpers retain rdi/rsi input pairs. Recover one full64
+  register ADD of an exact shared byte-slice/string pointer and a byte-offset register,
+  in either operand order. borrow_offset_definition(Function,Definition,OriginalPointer,OffsetRegister)
+  identifies its preinstruction scalar offset; borrow_offset_read(Function,Read,Operand,AbiSlot,OriginalPointer,Definition,IndexRegister,Displacement)
+  identifies a read-only unsegmented byte address, with optional empty IndexRegister
+  or a scale-one full64 index. Full64 copies preserve the recipe; entry unknowns,
+  partial/unsupported writes, call clobbers and conflicting joins reject it. Chained
+  adjustment is excluded. Consumers must capture the offset at Definition, use wrapping
+  address-relative arithmetic and checked indexing, preserving dynamic read order.
+  This is address evidence, not bounds or source uniqueness. Fixed-offset aligned
+  read-only element accesses can predict a slice when adjacent incoming ABI length
+  is compared against that index or its successor, and an immediate unsigned/equality
+  branch separates the read path. A gated precursor retains exact full64 MOV origins
+  with explicit unknown alternatives; arithmetic, partial writes, loads and caller-save
+  clobbers invalidate them. Both branch arms reaching the read rejects this evidence.
+  borrow_fixed_group_evidence(Function,Read,Compare,AbiSlot,PointerRegister,LengthRegister,ElementIndex,ElementBits)
+  records the witness. This is a source-type prior, not a bounds, lifetime, alias,
+  or unique source-spelling proof; existing checked reads retain their obligations.
+  No source labels or byte values select a type. The private fixed-offset exact-origin
+  precursor is demand-restricted to the pointer and length sites consumed by be_fixed_pair.
+  Backward demand retains every CFG predecessor, full64 MOV source and unchanged-register
+  dependency. All reaching alternatives, including entry unknowns and clobbers,
+  are preserved at queried sites, so conflict rejection and every exported borrow
+  witness are unchanged. This reduces private analysis work only; it adds no type,
+  bounds or source-spelling inference. Recover a byte-sequence prior when an adjacent
+  exact incoming length is tested against the end byte offset of a read-only fixed16/32/64
+  load and a branch separates the read path. Reuse demanded exact origins and retain
+  all conflict alternatives. This is a source-type prior, not unique source spelling,
+  UTF-8, bounds or lifetime proof. Export borrow_packed_group_evidence(Function,Read,Compare,AbiSlot,Pointer,Length,ByteOffset,Bits).
+  Export borrow_packed_read(Function,Read,Operand,AbiSlot,Pointer,ByteOffset,Bits)
+  for exact original shared byte-slice or string bases, nonnegative fixed offsets,
+  no index/segment and read-only memory. Unaligned ranges are admitted; consumers
+  must check the full little-endian range at the original position. The private
+  byte-offset recipe propagation is also demand-restricted to the base coordinates
+  read by be_offset_memory. Backward demand follows every predecessor and full64
+  copy or unchanged-register dependency. Entry and clobber unknowns and all reaching
+  recipe alternatives remain at queried coordinates, preserving conflict rejection
+  and exported borrow_offset_read/definition rows. Only unqueried private offset
+  states disappear; no address, type, bounds or source inference changes. Private
+  grouping origins are demand-restricted to indexed-memory bases, register comparison
+  operands, written-memory bases, known string-transfer arguments, fixed/packed
+  read shapes and fixed-bound tests. Backward demand retains every CFG predecessor,
+  full-width copy source, existing constant-adjustment dependency and unchanged-register
+  dependency. Every origin alternative at those coordinates remains, including explicit
+  unknowns and conflicts; all exported borrow witnesses keep their existing semantics.
+  New grouping consumers or transfers must extend this demand closure. This is a
+  private cost reduction, not additional type, bounds, lifetime or source-spelling
+  evidence. Exact full64 stack reloads are now accepted only from upstream asm_stack_reload_origin,
+  independently of grouping and source-type choices. Unique proved incoming words
+  seed demanded grouping, fixed-offset exact origins, and selected borrow exact
+  origins; every refused reload retains its previous unknown alternative. Nonborrow
+  incoming words remain unknown in borrow exact analysis. Byte-offset recipes are
+  still killed at every reload: an exact incoming word is not an adjusted-address
+  recipe. Upstream overlap, alias, opaque-write, unknown-call and red-zone invalidations
+  remain mandatory. This adds no bounds, lifetime, ownership or source-spelling
+  proof. Full64 address-width64 LEA of an exact original shared byte pointer and
+  a scalar register, scale1, zero displacement and no segment shares the ADD offset
+  contract in either base/index order. Each definition site denotes its latest dynamic
+  scalar capture. Re-executing that site invalidates every unchanged old alias of
+  the same site to an explicit unknown while its destination receives the fresh
+  recipe. Unknown alternatives survive joins and copies; only a unique current recipe
+  supports a read. This permits cyclic definitions without stale aliases consulting
+  a newer capture. Other sites are preserved. No chained adjustments, pointer reload
+  recipes, scaled/displaced LEA, narrow addresses, raw dereferences or call summaries
+  are added. Consumers capture at each dynamic definition and preserve checked access
+  and effect order. Zero-offset unsegmented address-width64 BYTE MOV stores through
+  exact incoming addresses support a write-only &mut bool source prior when all
+  stored values are proven zero-or-one. All ordinary reachable alias uses are checked,
+  with the copy and clobber rules below; unsupported memory forms, reads, exposed
+  call arguments, external tails and overlap with existing borrowed inputs reject
+  it. A low-byte two-point reaching range includes unknown entry and overwritten
+  alternatives on every predecessor, with only constants0/1, zero idioms, SETcc
+  and AND1 admitted. Pointer spills remain unsupported; this does not establish
+  unique source spelling; byte references, raw pointers and nominal wrappers remain
+  possible. Export borrow_bool_ref(Function,AbiSlot,Register), borrow_bool_write(Function,Instruction,AbiSlot,Register),
+  and borrow_bool_ref_rejection(Function,Register,Instruction,Reason). No nominal
+  source identities are used. Coupled chunk cursors support a byte-slice source
+  prior: adjacent full64 CMP/MOV/unsigned CMOV computes min(remaining,limit), unsegmented
+  scale1 zero-displacement LEA advances a separate cursor by that chunk, and SUB
+  decreases remaining by the same chunk. The flag-consuming sequence has no alternate
+  entrances. A read-only byte at old_cursor+chunk-1 follows through MOV/NOP setup
+  with unchanged cursor/chunk registers. Export borrow_chunk_group_evidence(Function,Read,Compare,Advance,Subtract,AbiSlot,Pointer,Length)
+  only for adjacent incoming ABI origins without conflicting alternatives. Only
+  offset-tolerant grouping origins preserve these paired dynamic updates; exact-copy,
+  fixed-origin and offset-recipe analyses remain unchanged. Demand includes every
+  predecessor, clobber and unknown alternative. Existing grouping conflict and pointer-write
+  selection still apply. This predicts a byte-slice boundary, not UTF-8, unique
+  source spelling, lifetime, aliasing, bounds, ownership, a complete loop, or an
+  owned return. The emitted signature and length references consume the existing
+  borrow_slice interface; safe cursor-relative loop reads and return construction
+  remain separate recovery obligations. The identical ordinary CFG is consumed directly
+  from linker_evidence as asm_ordinary_edge and, where needed, asm_ordinary_reachable.
+  Private edge, divergence and reachability aliases are removed. Edges include disconnected
+  instructions and cycles, so cycle guards and predecessor conflicts keep the same
+  domain; ordinary reachability alone starts at asm_entry. This changes no origin,
+  copy, clobber, source-type or instruction-semantics rule. Extend the write-only
+  Boolean-reference source prior to exact full64 register copies. Candidate discovery
+  uses grouping only as a seed; a separate ordinary-CFG reaching-origin analysis
+  keeps every incoming ABI word and explicit other alternatives. All supported stores
+  must use a unique exact incoming address, and every possible alias use is checked,
+  even at ambiguous joins. Pure full32/full64 overwrites end the alias; partial
+  writes, arithmetic, unsupported reads/addressing, pointer spills, returns of the
+  address, and external tails reject. Calls kill caller-saved origins and reject
+  any candidate carried in a caller-saved register; exact callee-saved copies survive.
+  All stored bytes retain the all-predecessor zero-or-one proof. borrow_bool_write
+  continues to name the original ABI register, never its temporary alias, so existing
+  recovery and rendering use the same source parameter. Only at least one exact
+  store plus absence of every rejection selects a prior. No callee-body, stack-argument,
+  nonaliasing, object-validity, ownership, lifetime, source-uniqueness or return-type
+  inference is added. Implicit subword writes to a live address also reject, even
+  if Capstone has no explicit register operand; they cannot be treated as full-value
+  kills. Packed byte-range witnesses include 16-byte reads while retaining byte-element
+  priors and exact original pointer/length and immutable borrow restrictions. This
+  does not establish UTF-8 or alignment. Closed read-only incoming addresses with
+  exact full64 MOV aliases support a shared fixed-array source prior. Every ordinary
+  reachable address use is checked; ambiguous joins, partial writes, arithmetic,
+  spills, returned pointers, unknown calls, external tails, any explicit memory
+  write and existing pointer/length grouping reject it. All reads must have the
+  same 8/16/32/64 element width, normal 64-bit unsegmented addressing, scale one,
+  nonnegative aligned offsets and no index. Distinct observed indices must fill
+  zero through their maximum. borrow_array(Function,AbiSlot,Pointer,ElementBits,Length),
+  borrow_array_read(Function,Instruction,Operand,AbiSlot,Pointer,Index,Bits), and
+  borrow_array_rejection expose the prior. Reuse MOV-only all-predecessor bba origins
+  without weakening Boolean-reference consumers. Forward selected reads to borrow_fixed_read
+  for original-position safe indexing. Length is the observed structural prefix,
+  not identified allocation extent. Nominal record references, raw pointers and
+  larger arrays remain compatible; source identity, object validity, lifetime and
+  uniqueness are not proved. RET operands reject the source boundary. Functions
+  with a global call/write/tail/return-adjustment rejection do not enable the new
+  alias analysis; existing Boolean-reference analysis is unchanged. Full32/full64
+  XOR/SUB self-zero idioms end an array-address alias without observing it; low-byte
+  or high-byte overwrites still reject. This exception is array-only and does not
+  change Boolean-reference use validation. Every implicit read of a live address
+  alias rejects, including instructions that also expose a supported memory operand;
+  explicit load shape alone cannot license hidden pointer updates such as SCAS.
+  Array-only origin propagation is separate from Boolean-reference origins. Extend
+  fixed-array priors to private MOV stores in a leaf with fixed RSP: no explicit
+  RSP values, stack-address LEA, stack-base mutation, calls or nonprivate writes.
+  The upstream stack coordinates exclude return addresses and caller arguments.
+  Exact full64 reloads use asm_stack_reload_origin with its all-predecessor overlap/unknown
+  guards; refused reloads retain other origins. All possible reads overlapping a
+  private pointer spill must be an exact full64 reload of that same incoming word,
+  including reads before/after unrelated writes; partial, conflicting, reinterpreted
+  or widened reads reject. Dead private spills and scalar local MOV stores are permitted.
+  This is deliberately conservative and supports neither allocated/frame-pointer
+  layouts nor push/pop. Source type ambiguity, original-position checked reads and
+  Boolean-reference recovery are unchanged. No nominal source identity, bounds,
+  aliasing or ownership fact is inferred. Unsupported wide, indexed, segmented,
+  narrow-address or unknown-access RSP memory operands block private-stack admission.
+  A further array-only exception permits SETcc AL to discard an address only when
+  its fallthrough is a finite linear suffix of private byte MOVs and AND AL,1 ending
+  immediately in operand-free RET. No wider RAX read, memory address, copy, call
+  or branch is permitted in that suffix. Residual high pointer bits are unobserved
+  under the existing normalized Boolean result prior; this does not uniquely identify
+  the original return spelling or change Boolean-reference inference. Other partial
+  overwrites remain rejected. Extend the latest adjusted byte-pointer recipe to
+  read-only unsegmented address-width64 packed16/32/64 memory operands, with no
+  index or one full64 scale-one current index. borrow_offset_packed_read(Function,Read,Operand,AbiSlot,OriginalPointer,Definition,IndexRegister,Displacement,Bits)
+  retains the actual read width and byte displacement. Demand includes every wider
+  base use; every old-alias, conflict, clobber and chained-adjustment rejection
+  remains. This adds no source-type or bounds inference: consumers capture at Definition
+  and check the complete little-endian byte range at each dynamic read. Byte-only
+  borrow_offset_read keeps its existing schema and meaning. The AL-discard exception
+  additionally requires every ordinary-reachable normal RET in the function to be
+  immediately preceded by AND AL,1 on every incoming edge. Mixed primitive return
+  paths and jumps bypassing a mask reject the exception, even when the local SETcc
+  suffix is normalized. This is a whole-function source-return prior, not proof
+  that unobserved high return-register bits were cleared. Known read-only byte-call
+  arguments consume existing shared byte-slice/string address evidence. borrow_call_read(Function,Call,PointerArgument,LengthArgument,AbiSlot,OriginalPointer)
+  denotes an exact original address; borrow_call_offset_read adds Definition for
+  the unique current single-ADD/LEA offset recipe. The initial pinned ABI table
+  contains core::slice::memchr::memchr_aligned and core::slice::memchr::memrchr_aligned,
+  pointer rsi and byte-count rdx; conflicting library names and non-CALL transfers
+  reject. Demand extends to the pre-call pointer and preserves every predecessor,
+  unknown, clobber and stale-alias guard. Call-only recipes also export borrow_offset_definition
+  for dynamic scalar capture. LengthArgument is the call-time scalar count, not
+  a proof that it equals the original input length. Consumers must check the full
+  range at the call position, capture the scalar offset at each dynamic Definition,
+  honor the library preconditions, and model return values, register/flag clobbers
+  and effects separately. These rows add no source-type prior, bounds/lifetime proof,
+  raw-pointer conversion or call semantics. Private exact, grouping, fixed-origin,
+  offset-recipe, Boolean-value, Boolean-address and array-address propagation stores
+  instruction-entry states only. Compose each former exit-state transfer directly
+  with its sole ordinary-successor consumer. Every destination-demand condition,
+  original transfer guard, entry unknown, predecessor, cyclic path, reload, clobber
+  and conflict remains unchanged; the independent demand analyses are retained.
+  The removed exit relations had no other consumer and were not exported. This eliminates
+  duplicate private state only, adding no source, type, bounds, alias, call or recovery
+  inference. Named memchr_aligned and memrchr_aligned call or tail-transfer signatures
+  additionally support adjacent incoming pointer/length byte-slice grouping, exported
+  as borrow_slice_call_evidence(Function,Transfer,AbiSlot,Pointer,Length,LibraryName).
+  Pinned core source and O0/O2 probes give u8 in rdi, pointer rsi and count rdx,
+  with Option<usize> returned directly and no hidden argument. Add these implicit
+  reads to borrow_live_read when the same incoming ABI register is still live, allowing
+  pure forwarding boundaries. Seed grouping demand before origin recovery; preserve
+  all original predecessor, unsupported-write, caller-save and unknown alternatives.
+  Reject conflicting library names, ambiguous origins, nonadjacent source slots
+  and existing overlapping or incompatible-width borrow candidates. Existing grouping
+  origins may survive simple pointer/count adjustments, so the call range is not
+  asserted to equal the entire source slice. Retain the compatible &str source alternative
+  downstream; these constraints predict a byte-slice interface and do not uniquely
+  identify source spelling. Readonly address witnesses for memrchr use the unchanged
+  borrow_call_read/borrow_call_offset_read schema, with return payload, direction,
+  clobbers and helper preconditions left to consumers. No target label, source identity
+  or reference signature selects a rule. Shared-array inference also admits a bounded
+  entry SUB RSP allocation and a matching ADD immediately before each balanced RET,
+  using unique normalized asm_stack_pointer/access coordinates. Only these frame
+  adjustments are exempt from stack-base rejection; private spill overlap checks
+  use entry-relative offsets, not raw displacements. Other stack writes, escaping
+  addresses, unsupported private reads, nonprivate writes and unknown calls remain
+  rejected. Exact pinned panic_const arithmetic helpers may terminate an ordinary
+  path: their sole hidden argument is track_caller Location in rdi, and passing
+  a candidate array address there is rejected. Require known divergence and unambiguous
+  library identity. Other diverging calls are not exempt, and all ordinary continuations
+  retain their existing CFG rules. A Boolean-only array-address discard tail may
+  use direct internal JMP to a byte-only suffix and cross the checked deallocation;
+  all predecessors of each normal return and deallocation must still establish AND
+  AL,1. No nominal identity, unique source type, new panic behavior or raw pointer
+  conversion is inferred; existing checked reads and body recovery consume these
+  witnesses. Mixed-width closed read-only array candidates use a shared byte-array
+  source prior when the union of all witnessed 8/16/32/64-bit read ranges fills
+  the byte prefix from zero through its maximum. Enumerate only the bounded bytes
+  of each read, preserving exact original-base and all-predecessor alias proofs
+  and every non-width rejection. Gaps retain an explicit rejection; homogeneous
+  candidates keep their existing element representation. The byte length is the
+  observed prefix, never an inferred allocation or nominal type. Wider reads export
+  borrow_packed_read with original machine width and byte offset; byte reads retain
+  borrow_array_read. Consumers must check complete little-endian ranges at their
+  original dynamic read positions. No source identity, lifetime, initialization,
+  ownership or unique source spelling is inferred. Export borrow_cursor_read(Function,Instruction,Operand,AbiSlot,OriginalPointer,CurrentBase,IndexRegister,Displacement)
+  for read-only unsegmented address-width64 bytes with a uniquely associated shared
+  byte-slice/string base, optional full64 scale-one index, and no existing exact/captured
+  read. Grouping is only source association, never address equality: consumers must
+  subtract the original pointer from the recovered current full64 base, then add
+  index/displacement modulo 2^64, using checked indexing at the original instruction.
+  MOV, constant adjustments, proved stack origins and coupled chunk-cursor transfers
+  retain their existing grouping rules and unknown alternatives. No additional type
+  prior or arithmetic transfer is added. Unaligned fixed16/32/64 read-only memory
+  operands may support the same closed byte-array source prior as mixed-width reads.
+  Preserve their exact nonnegative byte displacements; require address width64,
+  scale1, no index or segment and unique full64 incoming origins. Byte-array mode
+  requires the union of all aligned and unaligned observed byte ranges to fill the
+  prefix from zero. Homogeneous aligned arrays keep their existing element type.
+  All whole-use, write, escape, call, partial-overwrite and conflicting-origin rejections
+  remain. Consumers use borrow_packed_read with original width and byte offset for
+  checked little-endian reads at the original execution position. This adds no nominal
+  identity, allocation extent, pointer validity, lifetime or unique source-signature
+  proof. A closed straight-line sequence of adjacent MOV full32/64 memory loads
+  and same-width in-place ADD/SUB/AND/OR/XOR memory updates, followed by a plain
+  RET, supports structural fixed byte-array references. All addresses are direct
+  unchanged incoming SysV words with no index, segment, prefix, data use or competing
+  borrow grouping. Every observed byte range must fill a dense prefix per pointer;
+  lengths denote observed prefixes, not proved allocation extents. Reject the entire
+  new capability on any bad pointer. Written arrays predict &mut [u8;N], remaining
+  arrays &[u8;N]; mutability, disjointness, ownership and nominal identity remain
+  source priors. Export borrow_array_update(Function,Instruction,AbiSlot,Pointer,ByteOffset,Bits,Operation)
+  and load/store evidence. Preserve each load and update at its machine position,
+  using checked little-endian bytes and wrapping width arithmetic. Existing read-only
+  array gates are unchanged. No source identity or test result selects this pattern.
+  Private branch-arm reachability be_fixed_path is restricted to the independent
+  backward dependency closure of existing be_fixed_pair and be_packed_pair access
+  queries. The backward closure and forward transfer both stop at re-entry to the
+  same branch. Every successor arm and every ordinary predecessor, including cycles
+  and disconnected components, remains at each queried access, so both-arm rejection
+  and all exported fixed/packed borrow evidence are unchanged. No source, bounds,
+  reachability, alias or call semantics are added. Any future consumer of private
+  branch-arm paths must extend this independent query set. Extend the closed scalar-update
+  grammar with contiguous MOVDQU load/load, register-only PADDQ/PADDD/PSUBQ/PSUBD/PAND/POR/PXOR
+  and MOVDQU store bundles. The loads define distinct XMM registers; either operand
+  order is allowed and the store must consume the operation destination. Memory
+  operands remain direct incoming full64 pointers, unsegmented, unindexed, nonnegative
+  and unaligned-safe. Only the mandatory 0x66 operand-size prefix is admitted on
+  packed math; every other existing prefix/use/escape/gap/clobber/competing-prior
+  rejection remains. All read/write byte ranges contribute to the same dense observed-prefix
+  proof. Scalar load/update pairs may span complete vector bundles, which cannot
+  redefine a GPR; retain the scalar load capture. Export borrow_vector_math(Function,Instruction,LaneBits,Operation),
+  borrow_vector_store(Function,Instruction,AbiSlot,Pointer,ByteOffset), and borrow_vector_update_evidence(Function,FirstLoad,SecondLoad,Operation,Store).
+  Existing borrow_packed_read with Bits=128 exposes both captured loads. This proves
+  a closed structural update within the selected reference domain, not nominal types,
+  alignment, arbitrary aliasing, source unit return or ownership. Recognize closed
+  straight-line dense output arithmetic kernels over stable incoming buffer bases.
+  Full32/64 scalar loads and memory arithmetic, carry chains with a defined incoming
+  flag, and legacy128-bit vector loads/lane math feed only computed scalar/vector
+  stores. No calls, jumps, stack effects, incomplete operands, address mutation,
+  output reads, multiple written bases, byte gaps or existing pointer-length grouping
+  qualify. The original first argument is copied unchanged to the return register;
+  every ordinary instruction lies on the accepted contiguous path. All observed
+  input bytes and output bytes form dense ranges. Shared initialized byte-array
+  inputs and a separate mutable byte-array output are structural priors; dense arithmetic
+  output larger than two machine words also exposes borrow_output_array, which is
+  only a source-boundary candidate. No nominal type, input ownership, original alignment
+  attribute or arbitrary machine alias domain is asserted. Pure copies of possibly
+  padded objects cannot establish this computed-output witness. Extend the closed
+  computed-array grammar with instruction-local exact incoming-pointer identities
+  through full64 MOV copies into caller-save GPRs. Any register write kills the
+  previous identity; a load may overwrite its own base after reading it. Resolve
+  each scalar/vector memory base to its original ABI slot at the instruction. Reject
+  explicit live-pointer data uses, address arithmetic, partial copies, unsupported
+  effects, calls and branches through the existing closed-path contract. Return
+  still requires the exact incoming RDI value in RAX, every output byte is computed,
+  dense range and disjoint-output priors remain, and no new nominal type is inferred.
+  Pointer copy chains contribute borrow_array_address_origin(Function,MemoryInstruction,CopyInstruction)
+  to the checked load/store statement provenance. This changes register-location
+  support only; source ownership and alias alternatives remain ambiguous. Before
+  materializing local pointer identities and lineage, require a necessary full-entry
+  fallthrough syntax path containing only the admitted memory/copy/vector forms
+  and a RET. This gate overapproximates semantic admission but rejects branch/call-bearing
+  functions early; all detailed value and alias checks remain mandatory. Private
+  fixed-offset, byte-offset and grouping demand now carries its dependencies directly
+  across ordinary edges, eliminating the exact need-out projections. Each backward
+  transfer reads successor demand and its ordinary edge; each forward transfer retains
+  those same existing guards. Entry demand, all predecessors including disconnected
+  components and cycles, copy/adjustment/reload dependencies, unknown and clobber
+  alternatives, conflict rejection and every exported witness are unchanged. This
+  removes redundant private tables only and adds no source, type, bounds, alias,
+  call or instruction semantics. Recover read-only byte addresses with a current
+  adjusted shared byte pointer in the physical index field and a scalar physical
+  base, only for full64 unsegmented scale-one addressing. Demand every reaching
+  offset-recipe alternative for that index. Different recipe sites may establish
+  the same original pointer association only when all alternatives name known definitions
+  of that pointer; sentinels, missing definitions and conflicting original pointers
+  reject it. Preserve current scalar reaching values instead of choosing a capture.
+  Existing exact/captured reads and ordinary cursor sources take priority; a second
+  known pointer or offset recipe in the scalar position rejects the new form. Reuse
+  borrow_cursor_read with commuted address roles, current-address subtraction, width-wrapping
+  addition and checked byte indexing at the original dynamic instruction. Missing
+  scalar values remain explicit unknowns. No new signature prior, raw pointer access,
+  call preservation, bounds proof or effect reordering is introduced. Extend structural
+  computed-output recovery to one checked success path in a fixed RSP frame. The
+  only branches permitted leave that path for a constant metadata move followed
+  by an identified never-returning arithmetic panic. Reject other successors, cycles,
+  instructions outside the checked paths, unknown calls, address arithmetic and
+  escapes. Require exact incoming pointer copies or independently proved private-stack
+  reloads. Track full32/64 loaded and computed numeric values separately through
+  exact-width register copies and private stack spills/reloads, invalidating every
+  overlapping store; carry users require a defined flag. Every output store consumes
+  a computed value, only incoming RDI may be written, output reads are rejected,
+  all observed input and output bytes form dense prefixes, and RAX returns the original
+  output pointer after a matching frame release. Existing structural array/hidden-output
+  predictions and checked original-position load/store rendering apply, with nominal,
+  ownership and explicit-output-pointer ambiguity retained. Partial-width stack
+  initialization, raw record copies, padding and unknown values do not establish
+  the witness. Recovery is Datalog; no source identity or oracle answer is consulted.
+  Recover a partial checked in-place array prefix only when the existing fixed-frame
+  bgs grammar reaches a private widened reload without a complete initialized numeric
+  value. Traverse only semantically covered prefix instructions; require a computed
+  store through the same original input that was read, one mutable input, dense
+  observed byte ranges, and no competing borrow grouping or complete output recovery.
+  Export prefix reads and stores through structural byte-array references with source-domain
+  initialization and disjointness priors. The original complete-output guards are
+  unchanged. borrow_recovery_stop(Function,Instruction,Reason) forces an explicit
+  unknown at the incomplete reload and excludes all following effects from this
+  recovery; it is not a claim that the machine diverges. borrow_prefix_stop_evidence(Function,Instruction,StackOffset,KnownBits,DemandedBits)
+  records the missing-width witness. Neither zero padding, a widened value, a normal
+  return nor a nominal type is invented. No target identity or source signature
+  selects the prefix. Two or more distinct aligned same-width reads in a closed
+  read-only address use may predict a sparse fixed array. Its length is one plus
+  the greatest observed element index; borrow_sparse_array_evidence(Function,AbiSlot,Pointer,ElementBits,ObservedElements,Length)
+  distinguishes observations from extent. Preserve every existing exact-origin,
+  escape, unknown-call, mutation, overlap and mixed-width rejection. No unobserved
+  element is read, filled or assigned instruction origins. This is an initialized
+  structural input-domain prior, not a nominal type, allocation-extent, alignment
+  or padding-initialization proof; larger arrays and raw/nominal references remain
+  ambiguous. Mixed-width and unaligned byte-array priors still require dense observed
+  bytes. Admit the exactly identified pinned core::slice::index::slice_index_fail
+  as a known divergent call only for the closed readonly-array proof. Its three
+  usize words and hidden Location occupy rdi/rsi/rdx/rcx, as verified in pinned
+  LLVM and assembly. Any candidate address reaching any of those words rejects that
+  candidate. Conflicting library identities reject the exception. Keep it distinct
+  from panic_const shortcuts; no panic payload, original location or complete function
+  semantics are recovered by this permission. Export borrow_memcpy_source(Function,Instruction,Parameter,Pointer)
+  only for exact original shared byte-slice/string pointers in RSI at uniquely identified
+  libc memcpy calls. This does not add source priors, offsets, bounds or lifetime
+  claims; consumers must independently prove the destination fresh and retain ordered
+  bounded effects. Private selected-input exact-origin propagation keeps every non-sentinel
+  origin at every coordinate, while deriving not-borrow-input alternatives only
+  in the backward copy/preservation dependency closure of those possible origins.
+  Demand is independent of conflict rejection and follows every ordinary predecessor,
+  including cycles and disconnected components. Entry unknowns, unsupported and
+  caller-save clobbers, non-input stack reloads and all conflicting alternatives
+  remain wherever they can affect an exact origin. Every exported borrow_exact_origin
+  and downstream witness retains its previous semantics; only irrelevant private
+  sentinel states are removed. This adds no source, type, bounds, lifetime, alias,
+  call or instruction inference. Future private-state consumers or transfer forms
+  must extend demand as needed. Recognize the dynamically relocated C bcmp symbol
+  as two readonly byte-range arguments for existing shared-byte inputs. Reuse exact
+  and captured-offset pointer witnesses without introducing a slice/string prior.
+  Recovery consumers must check complete ranges and distinguish its zero/nonzero
+  promise from an exact integer result. Share the unchanged demanded copy and preserved-register
+  predecessor joins as private keyed edge relations, consumed by both backward non-input
+  demand and forward non-input propagation. This algebraic factorization retains
+  every known and unknown origin, conflict and exported exact-copy witness at every
+  original coordinate. Entry, reload, clobber, ordinary-CFG and source-prior semantics
+  are unchanged; no public output domain is restricted. Materialize be_exact_clobber_successor(Function,Successor,Register)
+  from the existing enabled-function, ordinary-reachable predecessor, register-domain,
+  clobber, no-copy and no-proved-reload guards plus the ordinary edge. Join this
+  static witness to the original successor demand before injecting the existing
+  nonborrow alternative. This is conjunction factoring only: every old be_exact_in,
+  demand edge, conflict and public exact-origin row remains unchanged, including
+  mixed, cyclic and disconnected predecessors. It adds no origin, source, alias,
+  lifetime, bounds or instruction inference. A bounded partial readonly entry-word
+  prior admits one exact full64 MOV at entry before a dependent MOV/MOVZX memory
+  lookup with no proved source region or bounds. It requires exclusive fallthrough,
+  no entry backedges, the old complete-array rejection, no competing slice grouping,
+  and a readonly MOV/nop/ret leaf grammar. It predicts only &[u64; 1] for the observed
+  word; it does not identify a nominal type, prove the rest of an object initialized,
+  or infer a table extent. borrow_entry_prefix_evidence(Function,Load,Cut,AbiSlot,PointerRegister)
+  records that prefix. borrow_recovery_stop marks the dependent access explicitly
+  unknown and prevents rendering the suffix; final coverage must measure the actual
+  retained entry-load statement. Existing complete array recovery stays unchanged.
+  Recover a bounded readonly dense mixed-width entry prefix before the first unsupported
+  continuation. Admit only explicit original ABI-address MOV/MOVZX reads and simple
+  private stack prologue/register operations on a unique adjacent fallthrough corridor
+  with every raw predecessor checked. Require an unchanged input pointer, one read
+  input, dense observed bytes, and at least two widths; forbid competing complete
+  or partial borrow/output priors. This predicts a shared byte-array reference only
+  for the bytes actually observed, not nominal identity, allocation extent, padding
+  or suffix ownership. Export borrow_entry_mixed_read_evidence(Function,Load,Cut,AbiSlot,Pointer,ByteOffset,Width,ObservedLength)
+  and a cut seeding a separately bounded scalar continuation. Existing ordered checked
+  reads and final statement spans must carry the actual instructions through emission;
+  later calls and memory effects stay unresolved. No source names, addresses or
+  answers are embedded. Extend only already-selected mixed entry reads through exact
+  32/64-bit register MOV/arithmetic/comparison, INC/DEC, immediate shifts, full64
+  base-plus-displacement LEA and NOP plus direct conditional/unconditional CFG.
+  Match all raw successors and reject outside flow, nonzero prefixes, original input-pointer
+  or stack-register uses, calls and memory effects. Loops may repeat scalar computations;
+  existing scalar recovery retains its independent flag/dataflow/structure checks.
+  borrow_entry_scalar_evidence(Function,InitialCut,Instruction) exposes this pure
+  continuation; borrow_recovery_stop marks every first unsupported instruction before
+  execution. No new borrow/read/ownership/return prior is inferred and suffix instructions
+  receive no invented origin. Extend only this selected region through exact 32/64-bit
+  MOV stores/loads and CMP operands in fixed, unsegmented, nonindexed current-RSP
+  private slots. Check address width, operand count, decoded byte widths/access
+  modes, coordinate consistency, frame/red-zone extent, zero prefixes and every
+  ordinary successor. Allow RSP only as the proved address, never scalar data or
+  a write; reject any original input-pointer scalar use. No stack address is exported,
+  no call or new external memory is admitted, and all first unsupported instructions
+  stay explicit unexecuted stops. borrow_entry_stack_evidence(Function,InitialCut,Instruction,Operand,Slot,Offset,Width)
+  records admitted reached slots. This is not an initialized-contents, source-type,
+  ownership, allocation or return proof: existing reaching definitions preserve
+  missing/overlapping slot values as unknown and final coverage counts only retained
+  Rust statements. Admit unsigned register DIV of width32/64 within the already
+  selected mixed-read continuation only when the single decoded readonly operand,
+  byte width, address width and both implicit rax/rdx reads and writes agree. Reuse
+  the complete raw-successor, zero-prefix and explicit/implicit original-pointer/RSP
+  exclusions. This permits existing scalar division recovery to handle its double-width
+  dividend, quotient, remainder and traps; it proves no input values, totality or
+  source signature. Signed, byte/word, memory and malformed forms stay at explicit
+  recovery stops. Final statement origins, rather than this admission witness alone,
+  establish coverage. A selected mixed-entry continuation may end in a direct constant-arithmetic
+  panic CALL already uniquely identified by the pinned library and divergence summaries.
+  Require its single full-address-width immediate operand and matching call target,
+  no prefixes, and exactly the decoded adjacent fallthrough with no other inside/outside
+  control successor or conflicting call target. Export the terminal as scalar evidence
+  and remove only this frontier stop; never propagate continuation through the CALL.
+  Existing scalar panic reconstruction retains the message and preparation/call
+  origins, while its recovery-stop guard remains. No returning-call, allocation,
+  memory, stack-address, source-type or ownership capability is added. After a selected
+  mixed-width readonly entry prefix, permit reuse of its original input GPR as an
+  integer only following an exact write-only full64 MOV/MOVABS immediate or zero-extending
+  full32 MOV immediate. Require decoder operand kinds, widths, accesses, no extra
+  reads/writes, no prefixes and audited adjacent flow. Independent possible-state
+  propagation follows every reachable ordinary predecessor and backedge, seeded
+  unknown at entry; only the existing audited scalar/control/private-slot grammar
+  preserves state. Every other instruction or nonliteral write, including partial
+  writes and calls, introduces unknown. A later scalar use requires no unknown alternative;
+  the exact overwrite itself consumes no previous pointer. This changes only scalar
+  continuation admission: RSP, original private-stack gates, heap reads/writes,
+  escaping addresses, allocation/ownership and return construction remain unresolved.
+  Values and final instruction origins still come from scalar_recovery and statement
+  emission, not from these admission facts. Computed-word array scalar, carry-flag
+  and SIMD states transfer directly across bw_next into successor-entry relations.
+  The private bg_scalar_after, bg_flag_after and bg_vector_after tables had no consumer
+  other than that transfer and are eliminated by composing each original load, arithmetic
+  and preservation rule with its unchanged successor edge. Loaded/computed alternatives,
+  widths, clobbers, flag-write and coverage guards, multi-predecessor joins and
+  cyclic paths retain exactly their prior fixed-point meaning. This is intermediate-state
+  factoring only; no accepted access, recovery evidence, source type, arithmetic
+  or safety claim changes. Extend the selected mixed-read scalar continuation through
+  a single decoded 32/64-bit NEG read/write GPR with matching operand byte width,
+  low bit zero and full address width. Retain the existing complete-successor, prefix,
+  original-pointer and RSP exclusions. Scalar recovery already lowers NEG as width-wrapping
+  zero-minus-input and reconstructs supported flags independently; missing values/flags
+  remain unknown. This admits no memory, call, pointer mutation, source-type, ownership
+  or return prior. Only retained final statement origins may establish an emission
+  coverage gain. Use shared asm_ordinary_multi_predecessor for bc_linear and raw
+  asm_multi_predecessor for bmx predecessor rejection. Both consumers already require
+  their relevant fallthrough edge. All successor, entry, address and divergence
+  conditions remain unchanged; raw and ordinary CFGs are not interchanged. Consume
+  shared assembly/linker guard projections instead of duplicate private predicates.
+  Nonzero raw segment IDs, presence of any normalized index, any nonzero legacy
+  prefix byte, and distinct call-library/call-symbol identities keep their exact
+  original domains wherever used here. Other prefix policies, zero-sentinel requirements,
+  wrong-library/address conflicts, reachability guards and semantic checks remain
+  unchanged. Allocator identity acceptance, where used, requires absence of both
+  independent call conflict predicates. This is a syntactic factoring only; it adds
+  no instruction, call, source-type, safety or origin claim. Shared evidence definitions:
+  borrow_abi_register: Project exactly the be_abi register domain; the incoming
+  word position is existential, not reinterpreted. be_shared_byte_input: Common
+  incoming shared-byte domain for offset and packed reads: shared u8 slice or shared
+  str. Neither mutable borrows nor wider slices enter this domain. Consume shared
+  evidence with the same existential and boundary semantics as the previous private
+  definitions: asm_full_register_move, asm_register_written. All additional admission
+  and safety guards remain in their consumers. A write-only low-byte MOV into AL
+  may end a fixed shared-array pointer lifetime under the existing Boolean source-return
+  prior when its entire suffix is the existing byte-only Boolean tail and every
+  normal return is masked on every predecessor. This extends the SETcc destination-discard
+  proof without allowing source operands, implicit reads, wider observations, calls,
+  pointer escapes or unproved returns. Residual high pointer bits are unobserved
+  under that return prior; no ABI identity or source type uniqueness is asserted.
+  Extend the mixed readonly entry corridor through exact 32/64-bit register MOV
+  spills to fixed current-RSP private frame/red-zone slots. Require decoded operand
+  widths and read/write accesses, full address width, matching stack coordinates,
+  no index, segment, prefix, register write or outside control flow, and a non-RSP
+  source. The existing exclusive adjacent predecessor/successor corridor and whole-prefix
+  selected-input scalar-use rejection remain mandatory, so the predicted borrowed
+  address cannot be spilled. This admits only prologue storage before the existing
+  mixed-read/scalar continuation; it adds no reload, alias escape, allocation, suffix
+  call, lifetime or return-type proof. Existing scalar stack recovery and final
+  statement provenance must establish emitted effects and coverage; every unsupported
+  suffix remains an explicit recovery stop. Branching readonly object prefixes are
+  now selected separately when the whole-function readonly proof fails and no earlier
+  borrow/array prior applies. Datalog tracks exact versus other/partially overwritten
+  address states on the complete ordinary CFG for one original ABI pointer, preserving
+  every predecessor alternative. The emitted region follows only audited scalar
+  GPR operations, exact no-index/no-segment MOV/MOVZX loads, address copies, prologue
+  saves and forward direct branches. Any call, memory write, pointer arithmetic,
+  unsupported form or transfer remains a pre-instruction recovery stop; outside
+  entrances contaminate the joined target and its forward closure, and the first
+  affected instruction is an explicit recovery stop. Earlier independent reads remain
+  eligible. Dense extent selection and address-copy lineage use only the actually
+  admitted prefix. Mixed-width reads must densely cover a minimal prefix before
+  predicting a shared initialized byte array. Dense reads and the selected reference
+  domain are a layout prior, not proof of nominal source type, ownership or initialization.
+  Existing read binding, checked indexing, scalar dataflow and statement mapping
+  perform all rendering. Address copy origins are attached only to emitted loads
+  that use those copies. No library or local callee identity is inferred.'
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_full_register_move
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_multi_predecessor
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_edge
+- asm_ordinary_multi_predecessor
+- asm_ordinary_reachable
+- asm_plain_ret
+- asm_read
+- asm_reg_alias
+- asm_register_written
+- asm_stack_access
+- asm_stack_pointer
+- asm_stack_reload_origin
+- asm_tail_library
+- asm_transfer_diverges
+- asm_write
+- capstone_flow
+- capstone_operand
+- capstone_operand_memory_register
+- capstone_operand_register
+- capstone_prefix
+- capstone_register_access
+- capstone_x86
+outputs:
+- be_abi
+- be_arg_width
+- be_call
+- be_caller_saved
+- be_clobber
+- be_ignored
+- be_string_candidate
+- be_zero
+- borrow_abi_register
+- borrow_array
+- borrow_array_address_origin
+- borrow_array_read
+- borrow_array_rejection
+- borrow_array_store
+- borrow_array_update
+- borrow_array_update_evidence
+- borrow_array_update_rejection
+- borrow_bool_ref
+- borrow_bool_ref_rejection
+- borrow_bool_write
+- borrow_call_offset_read
+- borrow_call_read
+- borrow_chunk_group_evidence
+- borrow_cursor_read
+- borrow_entry_mixed_read_evidence
+- borrow_entry_prefix_evidence
+- borrow_entry_scalar_evidence
+- borrow_entry_stack_evidence
+- borrow_exact_origin
+- borrow_fixed_group_evidence
+- borrow_fixed_read
+- borrow_indexed_read
+- borrow_isolated_byte_search
+- borrow_live_read
+- borrow_memcpy_source
+- borrow_mut_array
+- borrow_offset_definition
+- borrow_offset_packed_read
+- borrow_offset_read
+- borrow_output_array
+- borrow_output_rejection
+- borrow_packed_group_evidence
+- borrow_packed_read
+- borrow_prefix_stop_evidence
+- borrow_recovery_stop
+- borrow_slice
+- borrow_slice_call_evidence
+- borrow_sparse_array_evidence
+- borrow_string
+- borrow_string_evidence
+- borrow_vector_math
+- borrow_vector_store
+- borrow_vector_update_evidence
+phase: compute
+role: analysis
+vocabulary:
+- bb_bad
+- bb_candidate
+- bb_has_successor
+- bb_mem_allowed
+- bb_pointer_allowed
+- bb_rejected
+- bb_set
+- bb_store_bool
+- bb_value_bool
+- bb_value_in
+- bb_value_kill
+- bb_value_reg
+- bb_write_form
+- bba_alias
+- bba_conflict
+- bba_copy
+- bba_copy_dest
+- bba_enabled
+- bba_has_store
+- bba_in
+- bba_operand_allowed
+- bba_store
+- bc_group_transfer
+- bc_lea
+- bc_linear
+- bc_min
+- bc_min_compare
+- bc_pair
+- bc_read
+- bc_scan
+- bc_scan_step
+- be_abi
+- be_any_pointer
+- be_bc_call
+- be_bc_conflict
+- be_borrow_candidate
+- be_borrow_conflict
+- be_byte_call
+- be_byte_call_conflict
+- be_byte_needle_library
+- be_byte_read_library
+- be_caller_saved
+- be_const_adjust
+- be_copy
+- be_copy_dest
+- be_cursor_commuted
+- be_cursor_has_recipe
+- be_cursor_memory
+- be_cursor_normal
+- be_cursor_prior
+- be_cursor_recipe
+- be_cursor_recipe_conflict
+- be_cursor_recipe_site
+- be_cursor_recipe_source
+- be_cursor_recipe_unknown
+- be_cursor_source
+- be_enabled
+- be_exact_clobber_successor
+- be_exact_conflict
+- be_exact_in
+- be_exact_other_copy_edge
+- be_exact_other_keep_edge
+- be_exact_other_need
+- be_fixed_both
+- be_fixed_branch
+- be_fixed_branch_kind
+- be_fixed_conflict
+- be_fixed_copy_dest
+- be_fixed_enabled
+- be_fixed_exact
+- be_fixed_in
+- be_fixed_need
+- be_fixed_pair
+- be_fixed_path
+- be_fixed_possible
+- be_fixed_shape
+- be_fixed_test
+- be_fixed_width
+- be_group_adjust
+- be_group_known_write
+- be_group_need_in
+- be_group_reg
+- be_has_index
+- be_index_access
+- be_input
+- be_length_cmp
+- be_live
+- be_mc_call
+- be_mc_conflict
+- be_offset_add
+- be_offset_base
+- be_offset_conflict
+- be_offset_def_reg
+- be_offset_definition
+- be_offset_enabled
+- be_offset_in
+- be_offset_lea_form
+- be_offset_memory
+- be_offset_need_in
+- be_offset_packed_memory
+- be_offset_packed_shape
+- be_origin_ambiguous
+- be_origin_in
+- be_packed_pair
+- be_packed_possible
+- be_packed_shape
+- be_packed_width
+- be_pointer_register
+- be_pointer_write
+- be_reg
+- be_segment
+- be_shared_byte_input
+- be_slice_candidate
+- be_stack_reload_dest
+- be_step_adjust
+- be_str_library
+- be_string_head_candidate
+- be_string_transfer
+- bg_array
+- bg_bad
+- bg_byte
+- bg_carry_op
+- bg_closed
+- bg_count
+- bg_covered
+- bg_enabled
+- bg_flag_before
+- bg_flag_write
+- bg_lane
+- bg_last
+- bg_math
+- bg_math_shape
+- bg_path
+- bg_pointer
+- bg_range
+- bg_rejected
+- bg_return
+- bg_return_after
+- bg_return_before
+- bg_return_copy
+- bg_scalar_before
+- bg_scalar_load
+- bg_scalar_op
+- bg_scalar_store
+- bg_vector_before
+- bg_vector_clobber
+- bg_vector_copy
+- bg_vector_load
+- bg_vector_math
+- bg_vector_math_memory
+- bg_vector_math_register
+- bg_vector_memory
+- bg_vector_store
+- bgs_cond
+- bgs_const_move
+- bmc_binary
+- bmc_branch
+- bmc_shift
+- bmc_unary
+- bmc_width
+- bmk_in
+- bmk_keep
+- bmk_literal
+- bmk_literal_bad
+- bmk_literal_form
+- bmk_move
+- bmk_reset
+- bmk_scalar_operand
+- bms_bad_register
+- bms_form
+- bms_safe
+- bms_slot
+- bmx_saved
+- bmx_spill_conflict
+- borrow_sparse_array_evidence
+- br_bad
+- br_boolean_tail
+- br_byte_array
+- br_byte_count
+- br_byte_lane
+- br_byte_last
+- br_byte_mode
+- br_byte_read
+- br_const_panic_call
+- br_const_panic_conflict
+- br_const_panic_library
+- br_frame_adjust
+- br_frame_alloc
+- br_frame_release
+- br_masked_tail
+- br_mixed
+- br_observed_byte
+- br_packed_form
+- br_release_unmasked
+- br_slice_panic_arg
+- br_slice_panic_call
+- br_stack_layout_bad
+- br_stack_return
+- br_unaligned_form
+- br_unaligned_read
+- brp_bad
+- brp_cut
+- brp_load_op
+- brp_plain
+- brp_seed
+- brp_selected
+- bw_op
+- bw_width
+- bwv_opcode
+- bwv_xmm

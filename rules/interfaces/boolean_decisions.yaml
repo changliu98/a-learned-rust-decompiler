@@ -1,0 +1,827 @@
+control: fixpoint
+guideline: Recover a Boolean condition or its negation from a two-arm literal decision.
+  Preserve predicate evaluation and temporary destruction at their original boundary,
+  the scope of constant arms, and their full statement lineage.
+implementation:
+  inputs:
+    closure_origins: rust_emit_origin
+    constructed_origins: rust_emit_origin
+    descriptor_origins: rust_emit_origin
+    function_plan_emit: function_plan_emit
+    function_plan_origin: function_plan_origin
+    local_fn_origins: rust_emit_origin
+    named_origins: rust_emit_origin
+    ordinary_items: rust_emit_item
+    ordinary_origins: rust_emit_origin
+    ordinary_rust: rust_source
+    ordinary_spans: rust_emit_span
+    output_view_origins: rust_emit_origin
+    pattern_origins: rust_emit_origin
+    readable_origins: rust_emit_origin
+    slice_origins: rust_emit_origin
+    view_origins: rust_emit_origin
+    word_origins: rust_emit_origin
+  language: python
+  outputs:
+    predicate_items: rust_emit_item
+    predicate_notes: optimization_note
+    predicate_origins: rust_emit_origin
+    predicate_rust: rust_source
+    predicate_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Turn literal-valued Boolean branches back into their predicate.\"\
+    \"\"\nimport bisect\nimport re\nfrom collections import Counter, defaultdict\n\
+    \n\nIDENT = rb'[A-Za-z_][A-Za-z_0-9]*'\nSCALAR = rb'(?:bool|char|[ui](?:8|16|32|64|128|size)|f(?:32|64))'\n\
+    NUMBER = re.compile(rb'(?:0[xX][0-9A-Fa-f_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*)(?:[ui](?:8|16|32|64|128|size))?')\n\
+    ARM = re.compile(rb'\\{\\s*(true|false)\\s*\\}')\nCOMPARE = {b'==',b'!=',b'>',b'>=',b'<',b'<='}\n\
+    LAZY = {b'&&',b'||'}\nMATH = {b'+',b'-',b'*',b'/',b'%',b'>>',b'<<',b'&',b'|',b'^'}\n\
+    PANIC = re.compile(rb'::(?:core|std)::panic!\\s*\\(\\s*\"[^\"\\\\]*\"\\s*\\\
+    )\\s*;?')\n\n\ndef bounds(node):\n    return node['start'],node['end']\n\n\n\
+    def scalar(ty):\n    spelling=re.sub(rb'\\s+',b'',ty)\n    if spelling.startswith(b'::core::primitive::'):\n\
+    \        spelling=spelling[len(b'::core::primitive::'):]\n    return spelling\
+    \ if re.fullmatch(SCALAR,spelling) else None\n\n\ndef copy_payload(ty):\n  \
+    \  # Scalar tuples and their standard Option wrappers carry no destructor.\n\
+    \    for _ in range(16):\n        if scalar(ty) or re.fullmatch(rb'\\('+SCALAR+rb'(?:,'+SCALAR+rb')+,?\\\
+    )|\\('+SCALAR+rb',\\)',ty):\n            return True\n        m=re.fullmatch(rb'::(?:std|core)::option::Option<(.+)>',ty)\n\
+    \        if not m:\n            return False\n        ty=m[1]\n    return False\n\
+    \n\nclass Predicates:\n    def __init__(self,raw,nodes,allow_assertions=False):\n\
+    \        self.raw=raw\n        self.by={n['handle']:n for n in nodes}\n    \
+    \    self.item_cache={}\n        self.scopes=defaultdict(list)\n        self.conflicts=Counter(re.findall(rb'\\\
+    b(?:const|static(?:\\s+mut)?|fn|struct|enum|union|mod)\\s+('+IDENT+rb')\\b',raw))\n\
+    \        self.kids=defaultdict(list)\n        self.blocked=[]\n        self.types={}\n\
+    \        self.word_types={}\n        self.copy_types={}\n        self.calls={}\n\
+    \        known=defaultdict(dict)\n        bound=defaultdict(set)\n        simple_names=True\n\
+    \        self.opaque_names=[]\n        for n in nodes:\n            self.kids[n['parent']].append(n)\n\
+    \            if n['kind']=='Let' and n['category']=='Expr':\n              \
+    \  self.blocked.append(n['start'])\n            if n['kind']=='Macro' and not\
+    \ PANIC.fullmatch(self.part(n)):\n                self.blocked.append(n['start'])\n\
+    \                checked_assertion = allow_assertions and re.match(rb'::(?:core|std)::assert(?:_eq|_ne)?!',\
+    \ self.part(n))\n                if not checked_assertion and not re.match(rb'::(?:core|std)::(?:arch::asm|ptr::addr_of_mut|ptr::addr_of)!',self.part(n)):\n\
+    \                    # A block macro may introduce local items as well as bindings.\n\
+    \                    # Withhold names throughout that lexical block, including\
+    \ its\n                    # descendants. A module-scope macro has no such local\
+    \ bound.\n                    scope=n\n                    while scope and scope['category']!='Block':\n\
+    \                        scope=self.by.get(scope['parent'])\n              \
+    \      if scope is None:\n                        simple_names=False\n     \
+    \               else:\n                        self.opaque_names.append(bounds(scope))\n\
+    \            if n['category']=='Item' and (n['kind']=='Use' or re.search(rb'\\\
+    b(?:type|struct|enum|union|mod)\\s+'+SCALAR+rb'\\b',self.part(n))):\n      \
+    \          simple_names=False\n            if n['category']=='Pat':\n      \
+    \          pat=self.part(n)\n                typed=re.fullmatch(rb'(?:mut\\\
+    s+)?('+IDENT+rb')\\s*:\\s*(.+)',pat,re.S)\n                if typed:\n     \
+    \               known[typed[1]][n['start']+typed.start(1)]=typed[2]\n      \
+    \              parent=self.by.get(n['parent'],{})\n                    if (parent.get('category'),parent.get('kind'))==('Stmt','Local'):\n\
+    \                        self.declare_local(typed[1],parent)\n             \
+    \       elif (parent.get('category'),parent.get('kind'))==('Expr','Closure'):\n\
+    \                        self.scopes[typed[1]].append((n['end'],parent['end'],self.item(parent)))\n\
+    \                for token in re.finditer(IDENT,pat):\n                    bound[token[0]].add(n['start']+token.start())\n\
+    \        self.binding_sites = bound\n        self.blocked.sort()\n        merged=[]\n\
+    \        for lo,hi in sorted(set(self.opaque_names)):\n            if merged\
+    \ and lo<=merged[-1][1]:\n                merged[-1]=(merged[-1][0],max(merged[-1][1],hi))\n\
+    \            else:\n                merged.append((lo,hi))\n        self.opaque_names=merged\n\
+    \        self.opaque_starts=[lo for lo,_ in merged]\n        self.primitive_names\
+    \ = simple_names and not re.search(\n            rb'\\b(?:fn|impl|struct|enum|trait|type|union)\\\
+    s*[A-Za-z_0-9]*\\s*<[^;(){}]*\\b'+SCALAR+rb'\\b',raw)\n        if simple_names:\n\
+    \            for name,sites in known.items():\n                if set(sites)!=bound[name]:\n\
+    \                    continue\n                ts={re.sub(rb'\\s+',b'',t) for\
+    \ t in sites.values()}\n                if len(ts)!=1:\n                   \
+    \ continue\n                ty=ts.pop()\n                if copy_payload(ty):\n\
+    \                    self.copy_types[name] = ty\n                inner = WORD_OPTION.fullmatch(ty)\n\
+    \                unsigned = scalar(inner[1] if inner else ty)\n            \
+    \    if unsigned and UNSIGNED.fullmatch(unsigned):\n                    self.word_types[name]\
+    \ = unsigned, bool(inner)\n                if scalar(ty):\n                \
+    \    self.types[name]=scalar(ty)\n                elif copy_payload(ty):\n \
+    \                   self.types[name]=b'aggregate'\n            for n in nodes:\n\
+    \                if (n['category'],n['kind'])!=('Stmt','Local'):\n         \
+    \           continue\n                values=self.children(n,'Expr')\n     \
+    \           if len(values)!=1:\n                    continue\n             \
+    \   value=values[0]\n                closure=value\n                intro=raw[n['start']:value['start']]\n\
+    \                ordinary=re.fullmatch(rb'let\\s+('+IDENT+rb')\\s*=\\s*',intro)\n\
+    \                erased=re.fullmatch(rb'let\\s+('+IDENT+rb')\\s*:\\s*&\\s*dyn\\\
+    s+((?:::(?:core|std)::ops::)?Fn\\s*\\(.+\\)\\s*->\\s*[^=]+?)\\s*=\\s*',intro,re.S)\n\
+    \                if ordinary and value['kind']=='Closure':\n               \
+    \     name=ordinary[1]\n                elif erased and value['kind']=='Reference':\n\
+    \                    args=self.children(value,'Expr')\n                    if\
+    \ len(args)!=1 or args[0]['kind']!='Closure' or raw[value['start']:args[0]['start']].strip()!=b'&':\n\
+    \                        continue\n                    closure=args[0]\n   \
+    \                 name=erased[1]\n                else:\n                  \
+    \  continue\n                ts=self.children(closure,'Type')\n            \
+    \    self.declare_local(name,n)\n                if len(bound[name])!=1 or len(ts)!=1:\n\
+    \                    continue\n                returns=scalar(self.part(ts[0]))\n\
+    \                if not returns:\n                    continue\n           \
+    \     if erased:\n                    # Confirm the complete Fn argument and\
+    \ return signature.\n                    formal=[]\n                    for\
+    \ pat in self.children(closure,'Pat'):\n                        args=self.children(pat,'Type')\n\
+    \                        if len(args)!=1:\n                            break\n\
+    \                        formal.append(re.sub(rb'\\s+',b'',self.part(args[0])))\n\
+    \                    else:\n                        ty=re.sub(rb'\\s+',b'',erased[2])\n\
+    \                        signature=b'Fn('+b','.join(formal)+b')->'+re.sub(rb'\\\
+    s+',b'',self.part(ts[0]))\n                        if ty in (signature,b'::core::ops::'+signature,b'::std::ops::'+signature):\n\
+    \                            self.calls[name]=returns\n                    continue\n\
+    \                self.calls[name]=returns\n\n    def item(self,n):\n       \
+    \ trail=[]\n        while n and n['category']!='Item' and n['handle'] not in\
+    \ self.item_cache:\n            trail.append(n['handle'])\n            n=self.by.get(n['parent'])\n\
+    \        result=self.item_cache.get(n['handle'],n['handle']) if n else None\n\
+    \        for h in trail:\n            self.item_cache[h]=result\n        return\
+    \ result\n\n    def declare_local(self,name,stmt):\n        block=self.by.get(stmt['parent'])\n\
+    \        if block and block['category']=='Block':\n            self.scopes[name].append((stmt['end'],block['end'],self.item(stmt)))\n\
+    \n    def visible(self,name,node):\n        i=bisect.bisect_right(self.opaque_starts,node['start'])-1\n\
+    \        if i>=0 and node['start']<self.opaque_names[i][1]:\n            return\
+    \ False\n        return (name not in self.conflicts and\n                any(a<=node['start']<node['end']<=b\
+    \ and self.item(node)==item\n                    for a,b,item in self.scopes.get(name,())))\n\
+    \n    def part(self,n):\n        return self.raw[n['start']:n['end']]\n\n  \
+    \  def children(self,n,cat):\n        return [v for v in self.kids[n['handle']]\
+    \ if v['category']==cat]\n\n    def bare(self,n):\n        while n['kind'] in\
+    \ ('Paren','Group'):\n            es=self.children(n,'Expr')\n            if\
+    \ len(es)!=1:\n                break\n            n=es[0]\n        return n\n\
+    \n    def binary(self,n):\n        if n['kind']=='Binary':\n            es=self.children(n,'Expr')\n\
+    \            if len(es)==2:\n                return es[0],self.raw[es[0]['end']:es[1]['start']].strip(),es[1]\n\
+    \        return None\n\n    def temporary_free(self,n,depth=0):\n        # Return\
+    \ the shape only when evaluation leaves no owned temporaries.\n        # Rust\
+    \ gives each operand of && and || a separate temporary scope.\n        if depth>80:\n\
+    \            return None\n        n=self.bare(n)\n        kind=n['kind']\n \
+    \       src=self.part(n)\n        if src.lstrip().startswith(b'#'):\n      \
+    \      return None\n        if kind=='Lit':\n            if src in (b'true',b'false'):\n\
+    \                return b'bool'\n            return b'number' if NUMBER.fullmatch(src)\
+    \ else None\n        if kind=='Path':\n            return self.types.get(src)\
+    \ if self.visible(src,n) else None\n        es=self.children(n,'Expr')\n   \
+    \     if kind=='Call' and es and es[0]['kind']=='Path' and self.part(es[0])\
+    \ in self.calls and self.visible(self.part(es[0]),es[0]):\n            if all(self.temporary_free(arg,depth+1)\
+    \ for arg in es[1:]):\n                return self.calls[self.part(es[0])]\n\
+    \        if kind=='Cast' and len(es)==1:\n            ts=self.children(n,'Type')\n\
+    \            if len(ts)==1 and self.temporary_free(es[0],depth+1):\n       \
+    \         return scalar(self.part(ts[0]))\n        if kind=='Unary' and len(es)==1\
+    \ and self.raw[n['start']:es[0]['start']].strip() in (b'-',b'!'):\n        \
+    \    inner=self.temporary_free(es[0],depth+1)\n            return inner if inner!=b'aggregate'\
+    \ else None\n        pair=self.binary(n)\n        if pair:\n            a,op,b=pair\n\
+    \            if op in LAZY:\n                return b'bool'\n            if\
+    \ op in COMPARE|MATH:\n                x,y=self.temporary_free(a,depth+1),self.temporary_free(b,depth+1)\n\
+    \                if x and y and b'aggregate' not in (x,y):\n               \
+    \     if op in COMPARE:\n                        return b'bool'\n          \
+    \          return b'bool' if x==y==b'bool' else b'number'\n        return None\n\
+    \n    def is_bool(self,n):\n        n=self.bare(n)\n        if self.part(n).lstrip().startswith(b'#'):\n\
+    \            return False\n        pair=self.binary(n)\n        return bool(pair\
+    \ and pair[1] in COMPARE|LAZY or self.temporary_free(n)==b'bool')\n\n    def\
+    \ normalized(self,cond):\n        expr=self.bare(cond)\n        invert=False\n\
+    \        count=0\n        while True:\n            pair=self.binary(expr)\n\
+    \            if not pair or pair[1] not in (b'==',b'!='):\n                break\n\
+    \            a,op,b=pair\n            a,b=self.bare(a),self.bare(b)\n      \
+    \      if a['kind']=='Lit' and self.part(a) in (b'true',b'false'):\n       \
+    \         b,a=a,b\n            if b['kind']!='Lit' or self.part(b) not in (b'true',b'false')\
+    \ or not self.is_bool(a):\n                break\n            invert^=(op==b'!=')^(self.part(b)==b'false')\n\
+    \            expr=a\n            count+=1\n        return expr,invert,count\n\
+    \n    def guard(self,n):\n        if n['category']!='Expr' or n['kind'] not\
+    \ in ('If','While'):\n            return None\n        es=self.children(n,'Expr')\n\
+    \        if not es:\n            return None\n        cond=es[0]\n        expr,invert,count=self.normalized(cond)\n\
+    \        if not count:\n            return None\n        a,b=bounds(cond)\n\
+    \        c,d=bounds(expr)\n        discarded=self.raw[a:c]+self.raw[d:b]\n \
+    \       if any(token in discarded for token in (b'//',b'/*',b'#')):\n      \
+    \      return None\n        # Keep the if or while guard in place. Only primitive\
+    \ bool equality is\n        # removed, so the remaining operand retains the\
+    \ original drop boundary.\n        if expr['kind']=='Lit' and self.part(expr)\
+    \ in (b'true',b'false'):\n            return [(a,b,b'true' if (self.part(expr)==b'true')^invert\
+    \ else b'false')]\n        if c==a or b==d:\n            # Rewrite a plain name\
+    \ or literal directly if neither contains a\n            # statement span. A\
+    \ compound operand needs both of its boundaries.\n            if expr['kind']\
+    \ not in ('Path','Lit'):\n                return None\n            return [(a,b,(b'!'\
+    \ if invert else b'')+self.part(expr))]\n        return [(a,c,b'!(' if invert\
+    \ else b'('),(d,b,b')')]\n\n    def plan(self,n):\n        if (n['category'],n['kind'])!=('Expr','If'):\n\
+    \            return None\n        children=self.kids[n['handle']]\n        if\
+    \ [(c['category'],c['kind']=='Block') for c in children[1:]]!=[('Block',True),('Expr',True)]:\n\
+    \            return None\n        cond,then,otherwise=children\n        if cond['category']!='Expr'\
+    \ or self.raw[n['start']:cond['start']].strip()!=b'if':\n            return\
+    \ None\n        t,e=ARM.fullmatch(self.part(then)),ARM.fullmatch(self.part(otherwise))\n\
+    \        if (not t or not e or t[1]==e[1] or self.raw[then['end']:otherwise['start']].strip()!=b'else'\n\
+    \                or self.raw[cond['end']:then['start']].strip()):\n        \
+    \    return None\n        i=bisect.bisect_left(self.blocked,cond['start'])\n\
+    \        if i<len(self.blocked) and self.blocked[i]<cond['end']:\n         \
+    \   return None\n        expr,flip,_=self.normalized(cond)\n        invert=(t[1]==b'false')^flip\n\
+    \        cut=self.raw[n['start']:expr['start']]+self.raw[expr['end']:n['end']]\n\
+    \        if any(token in cut for token in (b'//',b'/*',b'#')):\n           \
+    \ return None\n        direct=self.temporary_free(expr)==b'bool'\n        arms=[(block['start']+m.start(1),block['start']+m.end(1))\
+    \ for block,m in ((then,t),(otherwise,e))]\n        return n,expr,arms,invert,direct\n\
+    \n\nINTEGER = re.compile(rb'[iu](?:8|16|32|64|128|size)')\nUNSIGNED = re.compile(rb'u(?:8|16|32|64|128|size)')\n\
+    WORD_LITERAL = re.compile(rb'(0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|[0-9][0-9_]*)(u(?:8|16|32|64|128|size))?')\n\
+    WORD_OPTION = re.compile(rb'::(?:std|core)::option::Option<((?:::core::primitive::)?u(?:8|16|32|64|128|size))>')\n\
+    \n\ndef word_width(ty):\n    # The learning interface targets x86-64.\n    return\
+    \ 64 if ty in (b'usize', b'isize') else int(ty[1:])\n\n\nclass WordTests(Predicates):\n\
+    \    \"\"\"Implications between two observations of one unmodified unsigned\
+    \ word.\"\"\"\n\n    def tuple_children(self, node, category):\n        \"\"\
+    \"Keep the element order only for a literal tuple type or pattern.\"\"\"\n \
+    \       children = sorted(self.children(node, category), key=lambda n: n['start'])\n\
+    \        if not children or self.raw[node['start']:children[0]['start']].strip()\
+    \ != b'(':\n            return ()\n        for first, second in zip(children,\
+    \ children[1:]):\n            if self.raw[first['end']:second['start']].strip()\
+    \ != b',':\n                return ()\n        suffix = re.sub(rb'\\s+', b'',\
+    \ self.raw[children[-1]['end']:node['end']])\n        if suffix != b',)' and\
+    \ (len(children) == 1 or suffix != b')'):\n            return ()\n        return\
+    \ children\n\n    def learn_return_bindings(self, nodes):\n        \"\"\"Propagate\
+    \ primitives from a local fn's explicit return type into let patterns.\"\"\"\
+    \n        if not self.primitive_names:\n            return\n        helpers\
+    \ = {}\n        for node in nodes:\n            if (node['category'], node['kind'])\
+    \ != ('Item', 'Fn'):\n                continue\n            stmt = self.by.get(node['parent'])\n\
+    \            block = self.by.get(stmt['parent']) if stmt and stmt['kind'] ==\
+    \ 'Item' else None\n            types = self.children(node, 'Type')\n      \
+    \      if not block or block['category'] != 'Block' or not types:\n        \
+    \        continue\n            result = types[-1]\n            signature = self.raw[node['start']:result['start']]\n\
+    \            name = re.match(rb'fn\\s+(' + IDENT + rb')\\s*\\(', signature)\n\
+    \            body = self.children(node, 'Block')\n            if (not name or\
+    \ not re.search(rb'\\)\\s*->\\s*$', signature)\n                    or len(body)\
+    \ != 1 or self.raw[result['end']:body[0]['start']].strip()):\n             \
+    \   continue\n            name = name[1]\n            if self.conflicts[name]\
+    \ == 1 and not self.binding_sites.get(name):\n                helpers[name]\
+    \ = (block, self.item(block), result)\n        if not helpers:\n           \
+    \ return\n\n        def return_type(value):\n            call = self.bare(value)\n\
+    \            projections = []\n            while call['kind'] == 'Field':\n\
+    \                inputs = self.children(call, 'Expr')\n                index\
+    \ = call.get('member', '')\n                if len(inputs) != 1 or not re.fullmatch(r'[0-9]{1,4}',\
+    \ index):\n                    return None\n                projections.append(int(index))\n\
+    \                call = self.bare(inputs[0])\n            if call['kind'] !=\
+    \ 'Call':\n                return None\n            args = self.children(call,\
+    \ 'Expr')\n            if not args or args[0]['kind'] != 'Path':\n         \
+    \       return None\n            scope = helpers.get(self.part(args[0]))\n \
+    \           if not scope:\n                return None\n            block, owner,\
+    \ ty = scope\n            if self.item(call) != owner or not (block['start']\
+    \ < call['start'] < block['end']):\n                return None\n          \
+    \  i = bisect.bisect_right(self.opaque_starts, call['start']) - 1\n        \
+    \    if i >= 0 and call['start'] < self.opaque_names[i][1]:\n              \
+    \  return None\n            for index in reversed(projections):\n          \
+    \      fields = self.tuple_children(ty, 'Type')\n                if index >=\
+    \ len(fields):\n                    return None\n                ty = fields[index]\n\
+    \            return ty\n\n        def bind(pat, ty, stmt):\n            token\
+    \ = re.fullmatch(rb'(?:mut\\s+)?(' + IDENT + rb')', self.part(pat))\n      \
+    \      if token:\n                name = token[1]\n                primitive\
+    \ = scalar(self.part(ty))\n                if (name != b'_' and primitive and\
+    \ INTEGER.fullmatch(primitive)\n                        and self.binding_sites.get(name)\
+    \ == {pat['start'] + token.start(1)}):\n                    self.declare_local(name,\
+    \ stmt)\n                    self.copy_types[name] = primitive\n           \
+    \     return\n            parts = self.tuple_children(pat, 'Pat')\n        \
+    \    fields = self.tuple_children(ty, 'Type')\n            if len(parts) ==\
+    \ len(fields) and all(self.part(p).strip() != b'..' for p in parts):\n     \
+    \           for part, field in zip(parts, fields):\n                    bind(part,\
+    \ field, stmt)\n\n        for stmt in nodes:\n            if (stmt['category'],\
+    \ stmt['kind']) != ('Stmt', 'Local'):\n                continue\n          \
+    \  pats, exprs = self.children(stmt, 'Pat'), self.children(stmt, 'Expr')\n \
+    \           if len(pats) == len(exprs) == 1:\n                ty = return_type(exprs[0])\n\
+    \                if ty:\n                    bind(pats[0], ty, stmt)\n\n   \
+    \ def literal(self, node, expected=None):\n        node = self.bare(node)\n\
+    \        if node['kind'] != 'Lit':\n            return None\n        match =\
+    \ WORD_LITERAL.fullmatch(self.part(node))\n        if not match or expected\
+    \ and match[2] not in (None, expected):\n            return None\n        digits\
+    \ = match[1].replace(b'_', b'')\n        value = int(digits, 0 if digits.startswith((b'0x',\
+    \ b'0o', b'0b')) else 10)\n        ty = expected or match[2]\n        if ty\
+    \ and value >= 1 << word_width(ty):\n            return None\n        return\
+    \ value\n\n    def word(self, node, depth=0):\n        if depth > 16:\n    \
+    \        return None\n        node = self.bare(node)\n        kind = node['kind']\n\
+    \        args = self.children(node, 'Expr')\n        if kind == 'Cast' and len(args)\
+    \ == 1:\n            dest = self.children(node, 'Type')\n            ty = scalar(self.part(dest[0]))\
+    \ if len(dest) == 1 else None\n            prior = self.word(args[0], depth\
+    \ + 1)\n            if ty and UNSIGNED.fullmatch(ty) and prior:\n          \
+    \      name, shift, mask, _ = prior\n                return name, shift, mask\
+    \ & ((1 << word_width(ty)) - 1), ty\n        if kind == 'Binary':\n        \
+    \    pair = self.binary(node)\n            if pair and pair[1] in (b'&', b'>>'):\n\
+    \                left, op, right = pair\n                prior = self.word(left,\
+    \ depth + 1)\n                if not prior and op == b'&':\n               \
+    \     left, right = right, left\n                    prior = self.word(left,\
+    \ depth + 1)\n                if prior:\n                    name, shift, mask,\
+    \ ty = prior\n                    value = self.literal(right, ty if op == b'&'\
+    \ else None)\n                    if value is not None:\n                  \
+    \      if op == b'&':\n                            return name, shift, mask\
+    \ & value, ty\n                        if value < word_width(ty):\n        \
+    \                    return name, shift + value, mask >> value, ty\n       \
+    \ if kind == 'Path':\n            name = self.part(node)\n            ty = self.word_types.get(name)\n\
+    \            if ty and not ty[1] and self.visible(name, node):\n           \
+    \     return (name, b''), 0, (1 << word_width(ty[0])) - 1, ty[0]\n        if\
+    \ kind == 'MethodCall' and len(args) in (1, 2) and args[0]['kind'] == 'Path':\n\
+    \            name = self.part(args[0])\n            ty = self.word_types.get(name)\n\
+    \            if not ty or not ty[1] or not self.visible(name, args[0]):\n  \
+    \              return None\n            # The standard Option<T> receiver is\
+    \ Copy. Neither read can mutate it.\n            # Keep the same failure message\
+    \ even when the right predicate survives.\n            tail = self.raw[args[0]['end']:node['end']]\n\
+    \            if len(args) == 1 and re.fullmatch(rb'\\s*\\.\\s*unwrap\\s*\\(\\\
+    s*\\)', tail):\n                key = b'unwrap'\n            elif (len(args)\
+    \ == 2 and args[1]['kind'] == 'Lit'\n                  and re.fullmatch(rb'\"\
+    [^\"\\\\\\r\\n]*\"', self.part(args[1]))\n                  and re.fullmatch(rb'\\\
+    s*\\.\\s*expect\\s*\\(\\s*', self.raw[args[0]['end']:args[1]['start']])\n  \
+    \                and re.fullmatch(rb'\\s*\\)', self.raw[args[1]['end']:node['end']])):\n\
+    \                key = self.part(args[1])\n            else:\n             \
+    \   return None\n            return (name, key), 0, (1 << word_width(ty[0]))\
+    \ - 1, ty[0]\n        return None\n\n    def observation_cast(self, node):\n\
+    \        \"\"\"A Copy Option word has the same value and type after expect or\
+    \ unwrap.\"\"\"\n        if (node['category'], node['kind']) != ('Expr', 'Cast'):\n\
+    \            return None\n        args, types = self.children(node, 'Expr'),\
+    \ self.children(node, 'Type')\n        if len(args) != 1 or len(types) != 1:\n\
+    \            return None\n        value, target = args[0], types[0]\n      \
+    \  call = self.bare(value)\n        if call['kind'] != 'MethodCall' or call.get('method')\
+    \ not in ('expect', 'unwrap'):\n            return None\n        known = self.word(call)\n\
+    \        if (not known or not known[0][1] or known[3] != scalar(self.part(target))\n\
+    \                or self.raw[value['end']:target['start']].strip() != b'as'\
+    \ or target['end'] != node['end']):\n            return None\n        # Keep\
+    \ the rvalue and its panic exactly where they were. Only the as T\n        #\
+    \ suffix has no observation, including when the rvalue is borrowed.\n      \
+    \  return [(value['end'], node['end'], b'')]\n\n    def copy_value_type(self,\
+    \ node, depth=0):\n        \"\"\"Read a primitive or a Copy aggregate from a\
+    \ closed, explicitly typed expression.\"\"\"\n        if depth>12:\n       \
+    \     return None\n        node=self.bare(node)\n        if self.part(node).lstrip().startswith(b'#'):\n\
+    \            return None\n        kind=node['kind']\n        args=self.children(node,'Expr')\n\
+    \        if kind=='Path':\n            name=self.part(node)\n            return\
+    \ self.copy_types.get(name) if self.visible(name,node) else None\n        if\
+    \ kind=='Lit':\n            token=WORD_LITERAL.fullmatch(self.part(node))\n\
+    \            return token[2] if token else None\n        if kind=='Cast':\n\
+    \            types=self.children(node,'Type')\n            return scalar(self.part(types[0]))\
+    \ if len(types)==1 else None\n        if kind=='Call' and args and args[0]['kind']=='Path':\n\
+    \            name=self.part(args[0])\n            return self.calls.get(name)\
+    \ if self.visible(name,args[0]) else None\n        if kind=='MethodCall' and\
+    \ len(args) in (1,2):\n            ty=self.copy_value_type(args[0],depth+1)\n\
+    \            wrapped=re.fullmatch(rb'::(?:std|core)::option::Option<(.+)>',ty\
+    \ or b'')\n            if not wrapped:\n                return None\n      \
+    \      method=node.get('method')\n            if method=='unwrap' and len(args)==1\
+    \ and re.fullmatch(\n                    rb'\\s*\\.\\s*unwrap\\s*\\(\\s*\\)',self.raw[args[0]['end']:node['end']]):\n\
+    \                return wrapped[1]\n            if (method=='expect' and len(args)==2\
+    \ and args[1]['kind']=='Lit'\n                    and re.fullmatch(rb'\"[^\"\
+    \\\\\\r\\n]*\"',self.part(args[1]))\n                    and re.fullmatch(rb'\\\
+    s*\\.\\s*expect\\s*\\(\\s*',self.raw[args[0]['end']:args[1]['start']])\n   \
+    \                 and re.fullmatch(rb'\\s*\\)',self.raw[args[1]['end']:node['end']])):\n\
+    \                return wrapped[1]\n        if kind=='Field' and len(args)==1:\n\
+    \            ty=self.copy_value_type(args[0],depth+1)\n            if not ty\
+    \ or not ty.startswith(b'(') or not ty.endswith(b')'):\n                return\
+    \ None\n            index=re.fullmatch(rb'\\s*\\.\\s*([0-9]{1,4})',self.raw[args[0]['end']:node['end']])\n\
+    \            fields=ty[1:-1].rstrip(b',').split(b',')\n            if index\
+    \ and all(scalar(field) for field in fields) and int(index[1])<len(fields):\n\
+    \                return fields[int(index[1])]\n        return None\n\n    def\
+    \ value_context(self,node):\n        # A place may be read directly where Rust\
+    \ requires a scalar value.\n        # Retain casts in borrow, autoref, assignment-place\
+    \ and ref-pattern contexts.\n        current=node\n        while current['parent']\
+    \ in self.by:\n            parent=self.by[current['parent']]\n            group,kind=parent['category'],parent['kind']\n\
+    \            if group=='Expr' and kind in ('Paren','Group'):\n             \
+    \   current=parent\n                continue\n            if group=='Expr' and\
+    \ kind in ('Tuple','Array','Return','Cast'):\n                return True\n\
+    \            if group=='Stmt' and kind=='Local':\n                return bool(re.fullmatch(rb'let\\\
+    s+(?:mut\\s+)?'+IDENT+rb'(?:\\s*:\\s*[^=;]+)?\\s*=\\s*',\n                 \
+    \                        self.raw[parent['start']:current['start']]))\n    \
+    \        if group=='Expr' and kind=='Binary':\n                pair=self.binary(parent)\n\
+    \                if pair and pair[1] in (b'&',b'|',b'^',b'+',b'-',b'*',b'/',b'%',b'<<',b'>>'):\n\
+    \                    other=pair[2] if pair[0]['handle']==current['handle'] else\
+    \ pair[0]\n                    return bool(self.copy_value_type(other) or self.literal(other)\
+    \ is not None)\n            break\n        return False\n\n    def integer_value_context(self,\
+    \ node):\n        if self.value_context(node):\n            return True\n  \
+    \      current = node\n        parent = self.by.get(current['parent'])\n   \
+    \     while parent and (parent['category'], parent['kind']) in (('Expr', 'Group'),\
+    \ ('Expr', 'Paren')):\n            current = parent\n            parent = self.by.get(current['parent'])\n\
+    \        # Comparisons borrow operands. A plain integer literal on the other\n\
+    \        # side cannot mutate the retained place or observe its address.\n \
+    \       pair = self.binary(parent) if parent and parent['category'] == 'Expr'\
+    \ else None\n        if not pair or pair[1] not in COMPARE:\n            return\
+    \ False\n        other = self.bare(pair[2] if pair[0]['handle'] == current['handle']\
+    \ else pair[0])\n        if other['kind'] == 'Unary':\n            expr = self.children(other,\
+    \ 'Expr')\n            if len(expr) != 1 or self.raw[other['start']:expr[0]['start']].strip()\
+    \ != b'-':\n                return False\n            other = self.bare(expr[0])\n\
+    \        return other['kind'] == 'Lit' and bool(NUMBER.fullmatch(self.part(other)))\n\
+    \n    def integer_cast(self,node):\n        if (node['category'],node['kind'])!=('Expr','Cast')\
+    \ or not self.primitive_names:\n            return None\n        i=bisect.bisect_right(self.opaque_starts,node['start'])-1\n\
+    \        if i>=0 and node['start']<self.opaque_names[i][1]:\n            return\
+    \ None\n        expr=self.children(node,'Expr')\n        types=self.children(node,'Type')\n\
+    \        if len(expr)!=1 or len(types)!=1:\n            return None\n      \
+    \  value,target=expr[0],types[0]\n        dest=scalar(self.part(target))\n \
+    \       if (not dest or not INTEGER.fullmatch(dest) or self.raw[value['end']:target['start']].strip()!=b'as'\n\
+    \                or target['end']!=node['end']):\n            return None\n\
+    \        inside=self.bare(value)\n        if inside['kind'] == 'Cast' and self.integer_value_context(node):\n\
+    \            args, types = self.children(inside, 'Expr'), self.children(inside,\
+    \ 'Type')\n            if len(args) == len(types) == 1:\n                original,\
+    \ through = args[0], scalar(self.part(types[0]))\n                if (through\
+    \ and INTEGER.fullmatch(through) and word_width(through) >= word_width(dest)\n\
+    \                        and self.copy_value_type(original) == dest\n      \
+    \                  and self.raw[original['end']:types[0]['start']].strip() ==\
+    \ b'as'\n                        and types[0]['end'] == inside['end']):\n  \
+    \                  # Sign changes and extensions preserve the low bits. A\n\
+    \                    # bare name also needs none of the casts' grouping.\n \
+    \                   leaf = self.bare(original)\n                    if leaf['kind']\
+    \ == 'Path' and re.fullmatch(IDENT, self.part(leaf)):\n                    \
+    \    outer = node\n                        parent = self.by.get(node['parent'])\n\
+    \                        while parent and (parent['category'], parent['kind'])\
+    \ in (('Expr', 'Paren'), ('Expr', 'Group')):\n                            outer\
+    \ = parent\n                            parent = self.by.get(parent['parent'])\n\
+    \                        a, b = bounds(outer)\n                        c, d\
+    \ = bounds(leaf)\n                        if not any(t in self.raw[a:c] + self.raw[d:b]\
+    \ for t in (b'//', b'/*', b'#')):\n                            left = b' ' if\
+    \ a and self.raw[a-1:a].isalnum() else b''\n                            right\
+    \ = b' ' if self.raw[b:b+1].isalnum() else b''\n                           \
+    \ edges = [(a, c, left), (d, b, right)]\n                            return\
+    \ [e for e in edges if e[0] < e[1]]\n                    return [(original['end'],\
+    \ inside['end'], b''), (value['end'], node['end'], b'')]\n        # (word as\
+    \ narrow & mask) as wide == word & mask_wide when the\n        # named mask\
+    \ has no bit outside narrow and word already has type wide.\n        pair=self.binary(inside)\n\
+    \        if pair and pair[1]==b'&' and UNSIGNED.fullmatch(dest):\n         \
+    \   for small,mask in ((pair[0],pair[2]),(pair[2],pair[0])):\n             \
+    \   narrow=self.bare(small)\n                literal=self.bare(mask)\n     \
+    \           if narrow['kind']!='Cast' or literal['kind']!='Lit':\n         \
+    \           continue\n                widths=self.children(narrow,'Type')\n\
+    \                operands=self.children(narrow,'Expr')\n                aux=scalar(self.part(widths[0]))\
+    \ if len(widths)==1 else None\n                if not aux or not UNSIGNED.fullmatch(aux)\
+    \ or len(operands)!=1 or word_width(aux)>word_width(dest):\n               \
+    \     continue\n                subject=operands[0]\n                if self.copy_value_type(subject)!=dest\
+    \ or self.literal(literal,aux) is None:\n                    continue\n    \
+    \            prefix=self.raw[node['start']:subject['start']]\n             \
+    \   suffix=self.raw[subject['end']:node['end']]\n                if (not prefix\
+    \ or any(t in prefix+suffix for t in (b'//',b'/*',b'#'))\n                 \
+    \       or not re.fullmatch(rb'[\\s()A-Za-z0-9_:&]*',prefix+suffix)):\n    \
+    \                continue\n                mask_token=WORD_LITERAL.fullmatch(self.part(literal))[1]+dest\n\
+    \                return [(node['start'],subject['start'],b'('),(subject['end'],node['end'],b'\
+    \ & '+mask_token+b')')]\n        if self.copy_value_type(value)==dest:\n   \
+    \         if inside['kind'] in ('Call','Cast','MethodCall') or self.integer_value_context(node):\n\
+    \                return [(value['end'],node['end'],b'')]\n        return None\n\
+    \n    def comparison(self, node):\n        pair = self.binary(self.bare(node))\n\
+    \        if not pair or pair[1] not in COMPARE:\n            return None\n \
+    \       left, op, right = pair\n        word = self.word(left)\n        if not\
+    \ word:\n            word = self.word(right)\n            if not word:\n   \
+    \             return None\n            right = left\n            op = {b'>':\
+    \ b'<', b'<': b'>', b'>=': b'<=', b'<=': b'>='}.get(op, op)\n        value =\
+    \ self.literal(right, word[3])\n        return (word, op, value) if value is\
+    \ not None else None\n\n    @staticmethod\n    def implied(first, other, want):\n\
+    \        word, op, value = first\n        test, cmp, literal = other\n     \
+    \   if word[0] != test[0]:\n            return False\n        negate = {b'==':\
+    \ b'!=', b'!=': b'==', b'<': b'>=', b'<=': b'>',\n                  b'>': b'<=',\
+    \ b'>=': b'<'}\n        # For OR the second observation is redundant if false\
+    \ in every state\n        # where the retained observation is false.\n     \
+    \   if not want:\n            op, cmp = negate[op], negate[cmp]\n        def\
+    \ holds(lo, hi):\n            if cmp == b'==': return lo == hi == literal\n\
+    \            if cmp == b'!=': return literal < lo or hi < literal\n        \
+    \    if cmp == b'<': return hi < literal\n            if cmp == b'<=': return\
+    \ hi <= literal\n            if cmp == b'>': return lo > literal\n         \
+    \   return lo >= literal\n        if op == b'==' and not value & ~word[2]:\n\
+    \            # Project all fixed bits and every still-free bit onto the other\n\
+    \            # view. Their extrema bound that view for every input word.\n \
+    \           fixed = (word[2] << word[1]) >> test[1]\n            known = ((value\
+    \ << word[1]) >> test[1]) & test[2]\n            free = test[2] & ~fixed\n \
+    \           if cmp == b'!=' and (literal ^ known) & ~free:\n               \
+    \ return True\n            return holds(known, known | free)\n        if word[1:3]\
+    \ != test[1:3]:\n            return False\n        top = word[2]\n        intervals\
+    \ = {b'==': [(value, value)], b'!=': [(0, value-1), (value+1, top)],\n     \
+    \                b'<': [(0, value-1)], b'<=': [(0, value)],\n              \
+    \       b'>': [(value+1, top)], b'>=': [(value, top)]}[op]\n        intervals\
+    \ = [(max(0, a), min(top, b)) for a, b in intervals if max(0, a) <= min(top,\
+    \ b)]\n        return bool(intervals) and all(holds(a, b) for a, b in intervals)\n\
+    \n    def lazy_identity(self, node):\n        \"\"\"Keep the evaluated Boolean\
+    \ operand and its temporary drop boundary.\"\"\"\n        if node['category']\
+    \ != 'Expr':\n            return None\n        pair = self.binary(node)\n  \
+    \      if not pair or pair[1] not in LAZY:\n            return None\n      \
+    \  left, op, right = pair\n        neutral = b'true' if op == b'&&' else b'false'\n\
+    \        if self.part(self.bare(left)) == neutral:\n            keep = right\n\
+    \        elif self.part(self.bare(right)) == neutral:\n            keep = left\n\
+    \        else:\n            return None\n        # A guard or an enclosing short-circuit\
+    \ operand already ends its\n        # temporaries immediately after this expression.\
+    \ Other contexts need\n        # a proof that the retained expression carries\
+    \ no owned temporary.\n        outer = node\n        parent = self.by.get(outer['parent'])\n\
+    \        while parent and parent['category']=='Expr' and parent['kind'] in ('Paren','Group'):\n\
+    \            outer, parent = parent, self.by.get(parent['parent'])\n       \
+    \ end_scope = False\n        if parent and parent['category']=='Expr':\n   \
+    \         operands = self.children(parent,'Expr')\n            if parent['kind']\
+    \ in ('If','While') and operands and operands[0]==outer:\n                end_scope\
+    \ = True\n            binary = self.binary(parent)\n            if binary and\
+    \ binary[1] in LAZY and outer in (binary[0],binary[2]):\n                end_scope\
+    \ = True\n        if not end_scope and self.temporary_free(keep) != b'bool':\n\
+    \            return None\n        a,b = bounds(node)\n        i = bisect.bisect_left(self.blocked,a)\n\
+    \        if i<len(self.blocked) and self.blocked[i]<b or any(x in self.part(node)\
+    \ for x in (b'/*',b'//',b'#')):\n            return None\n        return a,b,b'('+self.part(keep)+b')'\n\
+    \n    def reduction(self, node):\n        if node['category'] != 'Expr':\n \
+    \           return None\n        pair = self.binary(node)\n        if not pair\
+    \ or pair[1] not in LAZY:\n            return None\n        left, op, right\
+    \ = pair\n        a, b = self.comparison(left), self.comparison(right)\n   \
+    \     if not a or not b:\n            return None\n        keep = (left if self.implied(a,\
+    \ b, op == b'&&') else\n                right if self.implied(b, a, op == b'&&')\
+    \ else None)\n        if not keep:\n            return None\n        before\
+    \ = self.part(node)\n        if any(x in before for x in (b'/*', b'//', b'#',\
+    \ b'\\n', b'\\r')):\n            return None\n        # Each admitted expression\
+    \ is a path, integer operation or Option\n        # observation; none owns a\
+    \ statement. convert checks that again against\n        # every input statement\
+    \ and reparses the exact surviving source spans.\n        return [(node['start'],\
+    \ node['end'], b'(' + self.part(self.bare(keep)) + b')')]\n\n\ndef convert(raw,rows,items,plans,guards,syntax):\n\
+    \    arm_ids={(a,b):key for _,key,a,b in rows}\n    name=b'predicate'\n    while\
+    \ re.search(rb'\\b'+name+rb'\\b',raw):\n        name+=b'_value'\n    edits=[edit\
+    \ for guard in guards for edit in guard]\n    disabled=set()\n    writes=[]\n\
+    \    for n,expr,arms,invert,direct in plans:\n        if any(k not in arm_ids\
+    \ for k in arms):\n            continue\n        a,b=bounds(n)\n        c,d=bounds(expr)\n\
+    \        if direct and invert and expr['kind']=='Lit' and raw[c:d] in (b'true',b'false'):\n\
+    \            edits.append((c,d,b'false' if raw[c:d]==b'true' else b'true'))\n\
+    \            invert=False\n        if direct:\n            prefix=b'{ !(' if\
+    \ invert else b'{ '\n            suffix=b') }' if invert else b' }'\n      \
+    \  else:\n            prefix=b'{ let '+name+b': ::core::primitive::bool = '\n\
+    \            suffix=b'; '+(b'!' if invert else b'')+name+b' }'\n        edits.extend(((a,c,prefix),(d,b,suffix)))\n\
+    \        disabled.update(arms)\n        writes.append((a,c,d,b,arms,direct))\n\
+    \    if not edits:\n        return None\n    edits.sort()\n    parts,ends,shifts=[],[],[0]\n\
+    \    last=0\n    for a,b,repl in edits:\n        if not last<=a<b:\n       \
+    \     return None\n        parts.extend((raw[last:a],repl))\n        last=b\n\
+    \        ends.append(b)\n        shifts.append(shifts[-1]+len(repl)-(b-a))\n\
+    \    parts.append(raw[last:])\n    source=b''.join(parts).decode()\n    def\
+    \ project(p):\n        i=bisect.bisect_right(ends,p)\n        if i<len(edits)\
+    \ and edits[i][0]<p<edits[i][1]:\n            raise ValueError('statement boundary\
+    \ removed with conditional syntax')\n        return p+shifts[i]\n    try:\n\
+    \        moved=[(f,k,project(a),project(b)) for f,k,a,b in rows if (a,b) not\
+    \ in disabled]\n        placed=[(f,k,s,project(a),project(b)) for f,k,s,a,b\
+    \ in items]\n    except ValueError:\n        return None\n    lineage=[(f,k,k)\
+    \ for f,k,_,_ in moved]\n    f=rows[0][0]\n    for a,c,d,b,arms,direct in writes:\n\
+    \        yes,no=(arm_ids[k] for k in arms)\n        start,end=project(a),project(b)\n\
+    \        tail=start+2 if direct else project(d)+2\n        moved.append((f,yes,tail,end-2))\n\
+    \        lineage.extend(((f,yes,yes),(f,yes,no)))\n        if not direct:\n\
+    \            # The local ends the original if-guard's temporary scope before\n\
+    \            # the Boolean value is used by the surrounding expression.\n  \
+    \          moved.append((f,no,start+2,project(d)+1))\n            parents=[(hi-lo,str(key),key)\
+    \ for _,key,lo,hi in rows if lo<=a and b<=hi]\n            if not parents:\n\
+    \                return None\n            lineage.append((f,no,min(parents)[2]))\n\
+    \    parsed=syntax({'operation':'parse','source':source})\n    if (parsed.get('parse_error')\
+    \ or len(moved)!=len(parsed.get('statements',()))\n            or {(a,b) for\
+    \ _,_,a,b in moved}!={bounds(n) for n in parsed['statements']}\n           \
+    \ or {(a,b) for _,_,_,a,b in placed}!={bounds(n) for n in parsed['items']}):\n\
+    \        return None\n    return source,moved,placed,lineage,len(writes),len(guards)\n\
+    \n\nLINEAGE_STEPS = (\n    'readable_origins', 'constructed_origins', 'view_origins',\
+    \ 'slice_origins',\n    'output_view_origins', 'pattern_origins', 'descriptor_origins',\
+    \ 'named_origins',\n    'word_origins', 'local_fn_origins', 'closure_origins',\
+    \ 'ordinary_origins',\n)\n\n\ndef preceding_instruction_sets(snapshot, f, current):\n\
+    \    \"\"\"Compose exact statement lineage, representing the finite target with\
+    \ bits.\"\"\"\n    numbers = {}\n    by_plan = defaultdict(int)\n    for owner,\
+    \ plan, insn in snapshot['function_plan_origin']:\n        if owner == f:\n\
+    \            # Two plan nodes can name the same instruction while only one\n\
+    \            # is reachable. Preserve the contributing plan as well as the ID.\n\
+    \            number = numbers.setdefault((plan,insn),len(numbers))\n       \
+    \     by_plan[plan] |= 1 << number\n    emitted = defaultdict(int)\n    for\
+    \ owner,plan,node in snapshot['function_plan_emit']:\n        if owner == f:\n\
+    \            emitted[node] |= by_plan[plan]\n    ancestry = emitted\n    for\
+    \ links in [snapshot[name] for name in LINEAGE_STEPS]+[current]:\n        next_stage\
+    \ = defaultdict(int)\n        for owner,node,source in links:\n            if\
+    \ owner == f:\n                next_stage[node] |= ancestry.get(source,0)\n\
+    \        ancestry = next_stage\n    return ancestry\n\n\ndef fold_constant_branches(source,\
+    \ rows, items, lineage, snapshot, syntax):\n    \"\"\"A literal cannot run the\
+    \ other arm. Keep scopes and cover every live origin.\"\"\"\n    if not re.search(r'\\\
+    bif\\s*\\(*\\s*(?:true|false)\\b',source) or re.search(r'\\b(?:line|column|file)\\\
+    s*!',source):\n        return None\n    ast = syntax({'operation':'ast','source':source})\n\
+    \    if ast.get('parse_error'):\n        return None\n    raw = source.encode()\n\
+    \    nodes = ast['nodes']\n    by = {n['handle']:n for n in nodes}\n    children\
+    \ = defaultdict(list)\n    for n in nodes:\n        children[n['parent']].append(n)\n\
+    \    def unit(block):\n        if block['category'] != 'Block':\n          \
+    \  return False\n        stmts = [n for n in children[block['handle']] if n['category']=='Stmt']\n\
+    \        return (not stmts or raw[stmts[-1]['start']:stmts[-1]['end']].rstrip().endswith(b';'))\n\
+    \    def scalar_context(node):\n        # Follow only the complete initializer\
+    \ or closure result. A discarded\n        # divergent arm cannot be allowed\
+    \ to determine an inferred type.\n        while node['parent'] in by:\n    \
+    \        parent = by[node['parent']]\n            pair = parent['category'],parent['kind']\n\
+    \            if pair == ('Stmt','Local'):\n                prefix = raw[parent['start']:node['start']]\n\
+    \                return bool(re.fullmatch(rb'let\\s+(?:mut\\s+)?'+IDENT+rb'\\\
+    s*:\\s*(?:::core::primitive::)?'\n                                         +SCALAR+rb'\\\
+    s*=\\s*',prefix))\n            if pair == ('Expr','Closure'):\n            \
+    \    prefix = raw[parent['start']:node['start']]\n                return bool(re.search(rb'->\\\
+    s*(?:::core::primitive::)?'+SCALAR+rb'\\s*$',prefix))\n            if pair ==\
+    \ ('Stmt','Expr'):\n                if raw[node['end']:parent['end']].strip():\n\
+    \                    break\n            elif parent['category'] == 'Block':\n\
+    \                statements=[c for c in children[parent['handle']] if c['category']=='Stmt']\n\
+    \                if not statements or statements[-1]['handle']!=node['handle']:\n\
+    \                    break\n            elif pair not in (('Expr','Block'),('Expr','Paren'),('Expr','Group')):\n\
+    \                break\n            node = parent\n        return False\n\n\
+    \    def closed_scalar(node):\n        # The discarded expression cannot change\
+    \ closure captures, borrow lifetimes\n        # or destruction. Keep the live\
+    \ braces and forward their original span.\n        while True:\n           \
+    \ value = raw[node['start']:node['end']].strip()\n            if value.startswith(b'#'):\n\
+    \                return None\n            if node['kind']=='Macro':\n      \
+    \          return b'!' if re.fullmatch(rb'::(?:core|std)::panic!\\s*\\(\\s*\"\
+    [^\"\\\\{}]*\"\\s*\\)',value) else None\n            if (node['category'],node['kind'])==('Expr','Lit'):\n\
+    \                if value in (b'true',b'false'):\n                    return\
+    \ b'bool'\n                token=re.fullmatch(rb'(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*)([iu](?:8|16|32|64|128|size))',value)\n\
+    \                return token[1] if token else None\n            if not (node['category']=='Block'\
+    \ or (node['category'],node['kind']) in\n                    (('Expr','Block'),('Expr','Paren'),('Expr','Group'),('Stmt','Expr'))):\n\
+    \                return None\n            parts=children[node['handle']]\n \
+    \           if len(parts)!=1 or node['category']=='Stmt' and value.endswith(b';'):\n\
+    \                return None\n            node=parts[0]\n\n    def scalar_identity(block):\n\
+    \        # Each proved constant arm is a chain of grouping nodes ending in a\n\
+    \        # literal or a qualified divergent expression. Pair its statements\n\
+    \        # only when the syntax and the exact terminal token agree.\n      \
+    \  shape=[];spans=[]\n        current=block\n        while True:\n         \
+    \   shape.append((current['category'],current['kind']))\n            if current['category']=='Stmt':\n\
+    \                spans.append(bounds(current))\n            if current['kind']\
+    \ in ('Lit','Macro'):\n                return (tuple(shape),raw[current['start']:current['end']]),spans\n\
+    \            parts=children[current['handle']]\n            if len(parts)!=1:\n\
+    \                return None,[]\n            current=parts[0]\n\n    candidates\
+    \ = []\n    twins = {}\n    observed = {(lo,hi):sid for _,sid,lo,hi in rows}\n\
+    \    for n in nodes:\n        if (n['category'],n['kind']) != ('Expr','If'):\n\
+    \            continue\n        cs = children[n['handle']]\n        if len(cs)\
+    \ not in (2,3) or cs[0]['category']!='Expr' or cs[1]['category']!='Block':\n\
+    \            continue\n        cond = raw[cs[0]['start']:cs[0]['end']]\n   \
+    \     token = re.fullmatch(rb'\\s*\\(*\\s*(true|false)\\s*\\)*\\s*',cond)\n\
+    \        if not token or raw[n['start']:cs[0]['start']].strip() != b'if':\n\
+    \            continue\n        other = None\n        if len(cs)==3:\n      \
+    \      inner = children[cs[2]['handle']]\n            if (cs[2]['category'],cs[2]['kind'])\
+    \ != ('Expr','Block') or len(inner)!=1 or inner[0]['category']!='Block':\n \
+    \               continue\n            other=inner[0]\n        unit_statement=(by.get(n['parent'],{}).get('category')=='Stmt'\
+    \ and unit(cs[1]) and\n                        (other is None or unit(other)))\n\
+    \        if not unit_statement:\n            if other is None:\n           \
+    \     continue\n            left,right=closed_scalar(cs[1]),closed_scalar(other)\n\
+    \            if not left or not right:\n                continue\n         \
+    \   if b'!' in (left,right):\n                if not scalar_context(n):\n  \
+    \                  continue\n            elif left!=right:\n               \
+    \ continue\n        live = cs[1] if token[1]==b'true' else other\n        if\
+    \ live is None:\n            continue\n        a,b = bounds(n)\n        c,d\
+    \ = bounds(live)\n        if not a<c<d<=b or any(a<=start and stop<=b for _,_,_,start,stop\
+    \ in items):\n            continue\n        discarded = raw[a:c] + raw[d:b]\n\
+    \        if any(v in discarded for v in (b'//',b'/*',b'#')):\n            continue\n\
+    \        if not unit_statement:\n            discarded_arm=other if live is\
+    \ cs[1] else cs[1]\n            live_shape,live_rows=scalar_identity(live)\n\
+    \            gone_shape,gone_rows=scalar_identity(discarded_arm)\n         \
+    \   if (live_shape is not None and live_shape==gone_shape and\n            \
+    \        all(span in observed for span in live_rows+gone_rows)):\n         \
+    \       twins[a,b]={observed[dead]:observed[kept] for dead,kept in zip(gone_rows,live_rows)}\n\
+    \        candidates.append((a,b,c,d))\n    if not candidates:\n        return\
+    \ None\n    f=rows[0][0]\n    ancestors=preceding_instruction_sets(snapshot,f,lineage)\n\
+    \    removed=set()\n    selected=[]\n    redirects={}\n    for a,b,c,d in sorted(candidates,key=lambda\
+    \ v:(v[0],-v[1])):\n        if any(a<y and x<b for x,y,_,_ in selected):\n \
+    \           continue\n        dead = {k for _,k,lo,hi in rows if a <= lo < hi\
+    \ <= b and not (c <= lo and hi <= d)\n                and (lo,hi)!=(a,b)}\n\
+    \        absent = removed | dead\n        lost = kept = 0\n        for _,node,_,_\
+    \ in rows:\n            if node in absent and node not in redirects and node\
+    \ not in twins.get((a,b),{}):\n                lost |= ancestors.get(node,0)\n\
+    \            else:\n                kept |= ancestors.get(node,0)\n        if\
+    \ lost & ~kept:\n            continue\n        removed = absent\n        redirects.update(twins.get((a,b),{}))\n\
+    \        selected.append((a,b,c,d))\n    if not selected:\n        return None\n\
+    \    cuts = sorted((i,j) for a,b,c,d in selected for i,j in ((a,c),(d,b)) if\
+    \ i<j)\n    def relocate(p):\n        size = 0\n        for start,end in cuts:\n\
+    \            if p<start:\n                break\n            size += min(p,end)-start\n\
+    \        return p-size\n    pieces=[];at=0\n    for start,end in cuts:\n   \
+    \     pieces.append(raw[at:start]);at=end\n    candidate=(b''.join(pieces)+raw[at:]).decode()\n\
+    \    moved=[(f,k,relocate(a),relocate(b)) for _,k,a,b in rows if k not in removed]\n\
+    \    placed=[(f,k,scope,relocate(a),relocate(b)) for _,k,scope,a,b in items]\n\
+    \    parsed=syntax({'operation':'parse','source':candidate})\n    if (parsed.get('parse_error')\
+    \ or len(moved)!=len(parsed.get('statements',())) or\n            {(a,b) for\
+    \ _,_,a,b in moved}!={bounds(n) for n in parsed['statements']} or\n        \
+    \    {(a,b) for _,_,_,a,b in placed}!={bounds(n) for n in parsed['items']}):\n\
+    \        return None\n    retained=[(owner,redirects.get(node,node),ancestor)\
+    \ for owner,node,ancestor in lineage\n              if node not in removed or\
+    \ node in redirects]\n    return candidate,moved,placed,retained,len(selected)\n\
+    \n\ndef merge_dispatch_arms(source, rows, items, lineage, syntax):\n    \"\"\
+    \"Share identical guardless arms of a generated integer dispatch.\"\"\"\n  \
+    \  if ('__flow_state_' not in source or\n            re.search(r'\\b(?:line|column|file)\\\
+    s*!',source)):\n        return None\n    raw = source.encode()\n    # Avoid\
+    \ an AST query when the spelling contains no duplicated arm body.\n    bodies\
+    \ = re.findall(rb'(?m)^[ \\t]*(?:\\d+|_)[ \\t]*=>[ \\t]*(\\{[^\\n]*\\}),[ \\\
+    t]*$',raw)\n    if len(bodies) == len(set(bodies)):\n        return None\n \
+    \   parsed = syntax({'operation':'ast','source':source})\n    if parsed.get('parse_error'):\n\
+    \        return None\n    children = defaultdict(list)\n    for node in parsed['nodes']:\n\
+    \        children[node['parent']].append(node)\n    spans = {(lo,hi):sid for\
+    \ _,sid,lo,hi in rows}\n    intervals, edits, redirects = [], [], {}\n    matches\
+    \ = [n for n in parsed['nodes'] if (n['category'],n['kind']) == ('Expr','Match')]\n\
+    \    for match in sorted(matches,key=lambda n:n['end']-n['start']):\n      \
+    \  lo,hi = bounds(match)\n        nested = [(x, y) for x, y in intervals if\
+    \ lo < y and x < hi]\n        parts = children[match['handle']]\n        if\
+    \ len(parts) < 5 or len(parts) % 2 != 1:\n            continue\n        selector\
+    \ = parts[0]\n        start,end = bounds(selector)\n        if (raw[lo:start].strip()\
+    \ != b'match' or (selector['category'],selector['kind']) != ('Expr','Path')\n\
+    \                or not re.fullmatch(rb'__flow_state_\\w+',raw[start:end])\n\
+    \                or raw[end:parts[1]['start']].strip() != b'{'):\n         \
+    \   continue\n        arms = []\n        for index in range(1,len(parts),2):\n\
+    \            pat,body = parts[index:index+2]\n            a,b = bounds(pat)\n\
+    \            c,d = bounds(body)\n            key = raw[a:b]\n            tail\
+    \ = raw[d:parts[index+2]['start']] if index+2 < len(parts) else raw[d:hi]\n\
+    \            delimiter = rb'\\s*,\\s*' if index+2 < len(parts) else rb'\\s*,?\\\
+    s*\\}'\n            if (pat['category'] != 'Pat' or not re.fullmatch(rb'0|[1-9]\\\
+    d*|_',key) or\n                    (body['category'],body['kind']) != ('Expr','Block')\
+    \ or\n                    raw[b:c].strip() != b'=>' or not re.fullmatch(delimiter,tail)):\n\
+    \                break\n            arms.append((key,a,b,c,d))\n        if (len(arms)\
+    \ != (len(parts)-1)//2 or arms[-1][0] != b'_' or\n                len({arm[0]\
+    \ for arm in arms}) != len(arms)):\n            continue\n        groups = defaultdict(list)\n\
+    \        for arm in arms:\n            groups[raw[arm[3]:arm[4]]].append(arm)\n\
+    \        changes, links = [], {}\n        for body,group in groups.items():\n\
+    \            if (len(group) < 2 or re.search(rb'\\b(?:static|const|fn|impl|struct|enum|macro_rules)\\\
+    b',body)\n                    or b'#[' in body):\n                continue\n\
+    \            # All kept and discarded bodies in this group must be exactly\n\
+    \            # the parsed bytes on which their statement correspondences rest.\n\
+    \            # A nested rewrite in a different arm cannot affect those bytes.\n\
+    \            if nested and (b'unresolved' in body or b'unsafe' in body or\n\
+    \                           any(a < y and x < d for _, a, _, _, d in group for\
+    \ x, y in nested)):\n                continue\n            # The default arm\
+    \ already handles each deleted literal. Otherwise\n            # the earliest\
+    \ arm receives the disjoint literals as an or-pattern.\n            keep = group[-1]\
+    \ if group[-1][0] == b'_' else group[0]\n            proposed, twins = [], {}\n\
+    \            if keep[0] != b'_':\n                proposed.append((keep[1],keep[2],b'\
+    \ | '.join(x[0] for x in group)))\n            for arm in group:\n         \
+    \       if arm == keep:\n                    continue\n                _,a,_,c,d\
+    \ = arm\n                left = raw.rfind(b'\\n',0,a)+1\n                right\
+    \ = raw.find(b'\\n',d)\n                if (right < 0 or raw[left:a].strip()\
+    \ or\n                        not re.fullmatch(rb'[ \\t]*,[ \\t\\r]*',raw[d:right])):\n\
+    \                    break\n                local = {}\n                for\
+    \ (x,y),sid in spans.items():\n                    if y <= left or right+1 <=\
+    \ x or (x <= left and right+1 <= y):\n                        continue\n   \
+    \                 if not c <= x < y <= d:\n                        break\n \
+    \                   target = spans.get((keep[3]+x-c,keep[3]+y-c))\n        \
+    \            if target is None:\n                        break\n           \
+    \         local[sid] = target\n                else:\n                    twins.update(local)\n\
+    \                    proposed.append((left,right+1,b''))\n                 \
+    \   continue\n                break\n            else:\n                changes.extend(proposed)\n\
+    \                links.update(twins)\n        if changes:\n            edits.extend(changes)\n\
+    \            redirects.update(links)\n            intervals.append((lo,hi))\n\
+    \    if not edits:\n        return None\n    edits.sort()\n    pieces, pos =\
+    \ [], 0\n    for a,b,text in edits:\n        if a < pos:\n            return\
+    \ None\n        pieces.extend((raw[pos:a],text))\n        pos = b\n    candidate\
+    \ = (b''.join(pieces)+raw[pos:]).decode()\n    def relocate(offset):\n     \
+    \   return offset + sum(len(text)-(b-a) for a,b,text in edits if b <= offset)\n\
+    \    moved = [(f,k,relocate(a),relocate(b)) for f,k,a,b in rows if k not in\
+    \ redirects]\n    placed = [(f,k,scope,relocate(a),relocate(b)) for f,k,scope,a,b\
+    \ in items]\n    checked = syntax({'operation':'parse','source':candidate})\n\
+    \    if (checked.get('parse_error') or len(moved) != len(checked.get('statements',()))\
+    \ or\n            {(a,b) for _,_,a,b in moved} != {bounds(n) for n in checked['statements']}\
+    \ or\n            {(a,b) for _,_,_,a,b in placed} != {bounds(n) for n in checked['items']}):\n\
+    \        return None\n    inherited = list(dict.fromkeys((f,redirects.get(node,node),old)\
+    \ for f,node,old in lineage))\n    return candidate,moved,placed,inherited,sum(not\
+    \ text for _,_,text in edits)\n\n\ndef optimize(snapshot,rust_syntax):\n   \
+    \ out={k:[] for k in ('predicate_rust','predicate_spans','predicate_items','predicate_origins','predicate_notes')}\n\
+    \    for f,symbol,source in snapshot['ordinary_rust']:\n        rows=[r for\
+    \ r in snapshot['ordinary_spans'] if r[0]==f]\n        items=[r for r in snapshot['ordinary_items']\
+    \ if r[0]==f]\n        lineage=[(f,k,k) for _,k,_,_ in rows]\n        if rows\
+    \ and re.search(r'\\{\\s*(?:true|false)\\s*\\}\\s*else|(?:==|!=)\\s*\\(*\\s*(?:true|false)\\\
+    b|\\b(?:true|false)\\s*\\)*\\s*(?:==|!=)',source):\n            parsed=rust_syntax({'operation':'ast','source':source})\n\
+    \            if not parsed.get('parse_error'):\n                ns=parsed.get('nodes',())\n\
+    \                raw=source.encode()\n                predicates=Predicates(raw,ns)\n\
+    \                plans=[p for n in ns if (p:=predicates.plan(n))]\n        \
+    \        selected={p[0]['handle'] for p in plans}\n                guards=[g\
+    \ for n in ns if n['handle'] not in selected and (g:=predicates.guard(n))]\n\
+    \                res=convert(raw,rows,items,plans,guards,rust_syntax)\n    \
+    \            if res:\n                    source,rows,items,lineage,count,guard_count=res\n\
+    \                    out['predicate_notes'].append((f,'control flow',str(count)+'\
+    \ literal Boolean decisions recovered as predicates. '+str(guard_count)+' guards\
+    \ use their primitive Boolean operand.'))\n        has_logic = '&&' in source\
+    \ or '||' in source\n        has_option_read = bool(re.search(r'\\.\\s*(?:expect|unwrap)\\\
+    s*\\(', source) and ' as ' in source)\n        has_word_cast=bool(re.search(r'\\\
+    bas\\s+(?:::core::primitive::)?[ui](?:8|16|32|64|128|size)\\b',source))\n  \
+    \      if rows and (has_logic or has_option_read or has_word_cast) and not re.search(r'\\\
+    b(?:line|column|file)\\s*!', source):\n            parsed = rust_syntax({'operation':\
+    \ 'ast', 'source': source})\n            if not parsed.get('parse_error'):\n\
+    \                raw = source.encode()\n                words = WordTests(raw,\
+    \ parsed['nodes'], allow_assertions=True)\n                if has_word_cast:\n\
+    \                    words.learn_return_bindings(parsed['nodes'])\n        \
+    \        comparisons = [edit for node in parsed['nodes'] if (edit := words.reduction(node))]\
+    \ if has_logic else []\n                occupied = [(a, b) for group in comparisons\
+    \ for a, b, _ in group]\n                casts = []\n                if has_option_read\
+    \ or has_word_cast:\n                    for node in parsed['nodes']:\n    \
+    \                    edit=words.integer_cast(node) or words.observation_cast(node)\n\
+    \                        if edit and all(not any(a<hi and lo<b for lo,hi in\
+    \ occupied) for a,b,_ in edit):\n                            casts.append(edit)\n\
+    \                            occupied.extend((a,b) for a,b,_ in edit)\n    \
+    \            if comparisons or casts:\n                    reduced = convert(raw,\
+    \ rows, items, [], comparisons + casts, rust_syntax)\n                    if\
+    \ reduced is None and comparisons and casts:\n                        casts\
+    \ = []\n                        reduced = convert(raw, rows, items, [], comparisons,\
+    \ rust_syntax)\n                    if reduced:\n                        source,\
+    \ rows, items, _, _, _ = reduced\n                        if comparisons:\n\
+    \                            out['predicate_notes'].append((f, 'control flow',\
+    \ str(len(comparisons)) +\n                                ' redundant comparisons\
+    \ removed from short-circuit tests of the same unsigned word.'))\n         \
+    \               if casts:\n                            out['predicate_notes'].append((f,\
+    \ 'types', str(len(casts)) +\n                                ' typed integer\
+    \ casts or masked extensions simplified.'))\n        if rows and re.search(r'\\\
+    b(?:true|false)\\s*\\)*\\s*(?:&&|\\|\\|)|(?:&&|\\|\\|)\\s*\\(*\\s*(?:true|false)\\\
+    b',source) and not re.search(r'\\b(?:line|column|file)\\s*!',source):\n    \
+    \        ast = rust_syntax({'operation':'ast','source':source})\n          \
+    \  if not ast.get('parse_error'):\n                raw=source.encode()\n   \
+    \             predicates=WordTests(raw,ast['nodes'],allow_assertions=True)\n\
+    \                candidates=sorted((edit for n in ast['nodes'] if (edit:=predicates.lazy_identity(n))),\n\
+    \                                  key=lambda e:(e[1]-e[0],e[0]))\n        \
+    \        edits=[]\n                for a,b,repl in candidates:\n           \
+    \         if (not any(a < y and x < b for x,y,_ in edits) and\n            \
+    \                not any(a <= x < y <= b and (a,b)!=(x,y) for _,_,x,y in rows)):\n\
+    \                        edits.append((a,b,repl))\n                if edits:\n\
+    \                    lifted=convert(raw,rows,items,[],[edits],rust_syntax)\n\
+    \                    if lifted:\n                        source,rows,items,_,_,_=lifted\n\
+    \                        out['predicate_notes'].append((f,'control flow',str(len(edits))+\n\
+    \                            ' neutral Boolean operands removed at proved temporary\
+    \ boundaries.'))\n        if rows:\n            unit = fold_constant_branches(source,rows,items,lineage,snapshot,rust_syntax)\n\
+    \            if unit:\n                source,rows,items,lineage,count = unit\n\
+    \                out['predicate_notes'].append((f,'control flow',str(count)+'\
+    \ literal branches reduced to their live block with full instruction lineage.'))\n\
+    \        if rows:\n            shared = merge_dispatch_arms(source,rows,items,lineage,rust_syntax)\n\
+    \            if shared:\n                source,rows,items,lineage,count = shared\n\
+    \                out['predicate_notes'].append((f,'control flow',str(count)+\n\
+    \                    ' identical integer dispatch arms shared with their statement\
+    \ ancestry.'))\n        out['predicate_rust'].append((f,symbol,source))\n  \
+    \      out['predicate_spans'].extend(rows)\n        out['predicate_items'].extend(items)\n\
+    \        out['predicate_origins'].extend(lineage)\n    return out\n"
+inputs:
+- closure_origins
+- constructed_origins
+- descriptor_origins
+- function_plan_emit
+- function_plan_origin
+- local_fn_origins
+- named_origins
+- ordinary_items
+- ordinary_origins
+- ordinary_rust
+- ordinary_spans
+- output_view_origins
+- pattern_origins
+- readable_origins
+- slice_origins
+- view_origins
+- word_origins
+outputs:
+- predicate_items
+- predicate_notes
+- predicate_origins
+- predicate_rust
+- predicate_spans
+pass: reconstruction
+vocabulary: []

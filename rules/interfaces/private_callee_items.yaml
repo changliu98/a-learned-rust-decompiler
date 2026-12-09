@@ -1,0 +1,138 @@
+control: fixpoint
+guideline: Restore module scope for closed private callees with distinct binary
+  entries and recover the verified borrowed caller interface.
+implementation:
+  inputs:
+    base_fc_value: relation
+    declared_param: relation
+    declared_signature: relation
+    predicate_items: rust_emit_item
+    predicate_rust: rust_source
+    predicate_spans: rust_emit_span
+  language: python
+  outputs:
+    private_module_items: rust_emit_item
+    private_module_notes: optimization_note
+    private_module_origins: rust_emit_origin
+    private_module_rust: rust_source
+    private_module_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Place independent machine callees beside the recovered caller,\
+    \ preserving statement ancestry.\"\"\"\nimport re\nfrom bisect import bisect_left,bisect_right\n\
+    from collections import defaultdict\n\n\ndef bounds(node):\n    return node['start'],node['end']\n\
+    \n\nclass SourcePieces:\n    def __init__(self,raw):\n        self.raw=raw\n\
+    \        self.parts=[]\n        self.position=0\n        self.starts=[]\n  \
+    \      self.ranges=[]\n\n    def add(self,b,lo=None,hi=None):\n        if not\
+    \ b:return\n        self.starts.append(self.position)\n        self.ranges.append((lo,hi,len(b)))\n\
+    \        self.parts.append(b)\n        self.position+=len(b)\n\n    def copy(self,lo,hi,edits=()):\n\
+    \        for start,end,text in edits:\n            if not lo<=start<end<=hi:raise\
+    \ ValueError()\n            self.add(self.raw[lo:start],lo,start)\n        \
+    \    self.add(text,start,end)\n            lo=end\n        self.add(self.raw[lo:hi],lo,hi)\n\
+    \n    def previous(self,point,end):\n        index=(bisect_left if end else\
+    \ bisect_right)(self.starts,point)-1\n        if index<0:raise ValueError()\n\
+    \        lo,hi,size=self.ranges[index]\n        delta=point-self.starts[index]\n\
+    \        if lo is None:raise ValueError()\n        if delta==0:return lo\n \
+    \       if delta==size:return hi\n        if hi-lo!=size:raise ValueError()\n\
+    \        return lo+delta\n\n\n\ndef indentation(raw,lo,hi,tokens):\n    # This\
+    \ packet consists of ordinary statement lines. Preserve the layout\n    # of\
+    \ multiline literals and parenthesized expressions if either occurs.\n    positions=[t['start']\
+    \ for t in tokens]\n    if any(b'\\n' in raw[t['start']:t['end']] for t in tokens):return\
+    \ []\n    depth=1;parens=0;edits=[];pos=lo\n    for line in raw[lo:hi].splitlines(keepends=True):\n\
+    \        stop=pos+len(line)\n        current=tokens[bisect_left(positions,pos):bisect_left(positions,stop)]\n\
+    \        if current:\n            leading=raw[pos:current[0]['start']]\n   \
+    \         closes=0\n            for t in current:\n                if t['kind']=='Close'\
+    \ and t['text']=='}':closes+=1\n                else:break\n            desired=b'\
+    \    '*max(0,depth-closes)\n            if parens==0 and leading and leading.strip(b'\
+    \ ')==b'' and leading!=desired:\n                edits.append((pos,current[0]['start'],desired))\n\
+    \            for t in current:\n                if t['kind'] in ('Open','Close'):\n\
+    \                    change=1 if t['kind']=='Open' else -1\n               \
+    \     if t['text'] in '{}':depth+=change\n                    elif t['text']\
+    \ in '()[]':parens+=change\n        pos=stop\n    return edits if depth==1 and\
+    \ parens==0 else []\n\n\ndef separate(f,symbol,source,items,rows,names,decl,param,syntax):\n\
+    \    if len(items)!=1 or items[0][2]!='target' or not names or not rows:return\n\
+    \    raw=source.encode()\n    ast=syntax(dict(operation='ast',source=source))\n\
+    \    if ast.get('parse_error'):return\n    nodes=ast['nodes']\n    children=defaultdict(list)\n\
+    \    for n in nodes:children[n['parent']].append(n)\n    targets=[n for n in\
+    \ nodes if n['category']=='Item' and n['kind']=='Fn' and bounds(n)==tuple(items[0][3:])]\n\
+    \    if len(targets)!=1:return\n    target=targets[0]\n    blocks=[n for n in\
+    \ children[target['handle']] if n['category']=='Block']\n    if len(blocks)!=1:return\n\
+    \    statements=[n for n in children[blocks[0]['handle']] if n['category']=='Stmt']\n\
+    \    main=[n for n in statements if n['kind']!='Item']\n    helpers={}\n   \
+    \ for n in statements:\n        if n['kind']!='Item':continue\n        nested=[c\
+    \ for c in children[n['handle']] if c['category']=='Item' and c['kind']=='Fn'\
+    \ and bounds(c)==bounds(n)]\n        name=re.match(rb'fn\\s+(\\w+)\\s*\\(',raw[n['start']:n['end']])\n\
+    \        if len(nested)!=1 or not name or name[1].decode() not in names:return\n\
+    \        helpers[name[1].decode()]=bounds(n)\n    if set(helpers)!=names or\
+    \ len(main)!=1:return\n    lo,hi=bounds(main[0])\n    if raw[lo:lo+1]!=b'{'\
+    \ or raw[hi-1:hi]!=b'}':return\n    main_block=[c for c in children[main[0]['handle']]\
+    \ if (c['category'],c['kind'])==('Expr','Block') and bounds(c)==(lo,hi)]\n \
+    \   if len(main_block)!=1:return\n    header=raw[target['start']:blocks[0]['start']].strip()\n\
+    \    shape=re.fullmatch(rb'(?:pub\\s+)?(?:unsafe\\s+)?fn\\s+'+re.escape(symbol.encode())+rb'\\\
+    (([^()]*)\\)\\s*->\\s*(\\S+)',header)\n    if not shape or not decl:return\n\
+    \    # Only replace the safety qualifier and signature when both public interfaces\n\
+    \    # agree on the borrowed types, the std::io::Error payload and the File\
+    \ success type.\n    sig=re.fullmatch(r'((?:pub(?:\\(crate\\))?\\s+)?fn\\s+)\\\
+    w+(\\([^()]*\\)\\s*->\\s*(\\S+))',decl)\n    if not sig or shape[2]!=b'::std::io::Result<::std::fs::File>'\
+    \ or re.sub(r'^(?:std::io::|io::)','',sig[3]) not in (\n            'Result<std::fs::File>','Result<File>'):return\n\
+    \    oldparams=[]\n    for arg in shape[1].split(b','):\n        p=re.fullmatch(rb'\\\
+    s*(\\w+)\\s*:\\s*(&(?:std::ffi::|::std::ffi::)?OsStr)\\s*',arg)\n        if\
+    \ not p:return\n        oldparams.append(p[1].decode())\n    if len(param)!=len(oldparams)\
+    \ or any(not re.fullmatch(re.escape(k)+r'\\s*:\\s*&(std::ffi::|::std::ffi::)?OsStr',t)\
+    \ for k,t in param):return\n    if len(set(x for x,_ in param))!=len(param):return\n\
+    \    lexical=syntax(dict(operation='tokens',source=source))\n    if lexical.get('parse_error'):return\n\
+    \    tokens=[t for t in lexical['tokens'] if lo<=t['start']<hi]\n    if any(t['kind']=='Ident'\
+    \ and t['text'] in ('unsafe','extern','asm','unreachable_unchecked') for t in\
+    \ tokens):return\n    renames={old:new for old,(new,_) in zip(oldparams,param)\
+    \ if new!=old}\n    if any(t['kind']=='Ident' and t['text'] in renames.values()\
+    \ for t in tokens):return\n    changes=[(t['start'],t['end'],renames[t['text']].encode())\
+    \ for t in tokens if t['kind']=='Ident' and t['text'] in renames]\n    paint=SourcePieces(raw)\n\
+    \    paint.add((sig[1]+symbol+sig[2]+' {').encode())\n    changes+=indentation(raw,lo+1,hi-1,[t\
+    \ for t in tokens if lo<t['start']<hi-1])\n    paint.copy(lo+1,hi-1,sorted(changes))\n\
+    \    paint.add(b'}')\n    for name,(a,b) in sorted(helpers.items(),key=lambda\
+    \ x:x[1]):\n        paint.add(b'\\n\\n')\n        paint.copy(a,b)\n    paint.add(b'\\\
+    n')\n    new=b''.join(paint.parts).decode()\n    parsed=syntax(dict(operation='parse',source=new))\n\
+    \    if parsed.get('parse_error'):return\n    oldspan={(a,b):k for _,k,a,b in\
+    \ rows}\n    newrows=[];back=[]\n    mapped=set()\n    for n in parsed['statements']:\n\
+    \        a,b=bounds(n)\n        old=paint.previous(a,False),paint.previous(b,True)\n\
+    \        if old not in oldspan:return\n        k=oldspan[old]\n        newrows.append((f,k,a,b));back.append((f,k,k));mapped.add(old)\n\
+    \    for span in sorted(set(oldspan)-mapped):\n        # The braces of the lexical\
+    \ wrapper and nested-item statement wrappers\n        # disappear. Their execution/provenance\
+    \ belongs to the same lexical body.\n        if span!=(lo,hi) and span not in\
+    \ helpers.values():return\n        contained=[u for u in mapped if span[0]<u[0]\
+    \ and u[1]<span[1]]\n        if not contained:return\n        follow=min(contained,key=lambda\
+    \ q:(q[0],-q[1]))\n        back.append((f,oldspan[follow],oldspan[span]))\n\
+    \    places=[]\n    for item in parsed['items']:\n        n=item.get('name')\n\
+    \        if n==symbol: k,scope=items[0][1:3]\n        elif n in helpers:k,scope='callee:'+n,'module'\n\
+    \        else:return\n        places.append((f,k,scope,*bounds(item)))\n   \
+    \ if len(places)!=len(helpers)+1:return\n    return new,newrows,places,back\n\
+    \n\ndef optimize(snapshot,rust_syntax):\n    out={k:[] for k in ('private_module_rust','private_module_spans','private_module_items','private_module_origins','private_module_notes')}\n\
+    \    declared=dict(snapshot['declared_signature'])\n    functions=defaultdict(set)\n\
+    \    for f,n,k,v in snapshot['base_fc_value']:\n        if k=='module_callable'\
+    \ and isinstance(v,str) and re.fullmatch(r'func_[0-9a-f]+',v):\n           \
+    \ functions[f].add(v)\n    for f,symbol,source in snapshot['predicate_rust']:\n\
+    \        rows=[r for r in snapshot['predicate_spans'] if r[0]==f]\n        items=[r\
+    \ for r in snapshot['predicate_items'] if r[0]==f]\n        param=[(n,t) for\
+    \ _,_,n,_,t in sorted((r for r in snapshot['declared_param'] if r[0]==f),key=lambda\
+    \ r:r[1])]\n        new=None\n        if functions[f]:\n            try:new=separate(f,symbol,source,items,rows,functions[f],declared.get(f),param,rust_syntax)\n\
+    \            except ValueError:new=None\n        if new:\n            source,rows,items,links=new\n\
+    \            out['private_module_notes'].append((f,'private callees','Placed\
+    \ verified private function definitions at module scope and recovered the declared\
+    \ safe interface.'))\n        else:\n            links=[(f,k,k) for _,k,_,_\
+    \ in rows]\n        out['private_module_rust'].append((f,symbol,source))\n \
+    \       out['private_module_spans'].extend(rows)\n        out['private_module_items'].extend(items)\n\
+    \        out['private_module_origins'].extend(links)\n    return out\n"
+inputs:
+- base_fc_value
+- declared_param
+- declared_signature
+- predicate_items
+- predicate_rust
+- predicate_spans
+outputs:
+- private_module_items
+- private_module_notes
+- private_module_origins
+- private_module_rust
+- private_module_spans
+pass: reconstruction
+vocabulary: []

@@ -1,0 +1,265 @@
+control: imperative
+group: source type hypotheses
+guideline: Describe complete explicit and transparent Option-niche enum layouts
+  of primitive and thin shared-reference leaves. Declared data supplies constructors
+  and field placement, never active tags, behavior, initialization, ownership transfers
+  or instruction origins. Consumers must prove every branch, active field, input
+  reference identity and Drop behavior. Consume rust_safety_ownership for intrinsic
+  Copy/no-Drop and reborrow capabilities; these do not discharge body aliasing,
+  initialization, lifetime or Drop obligations.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_type_length:
+    - name: type
+      type: scalar
+    - name: length
+      type: int
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    rust_ownership_type:
+    - name: type
+      type: scalar
+    - name: property
+      type: str
+    rust_reborrow_capability:
+    - name: type
+      type: scalar
+    - name: mode
+      type: str
+  language: python
+  outputs:
+    dec_layout:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Complete scalar/reference enum layouts; no body or initialization\
+    \ claims.\"\"\"\nimport re\n\nIDENT = r'[A-Za-z_][A-Za-z_0-9]*'\nSIZES = {'u8':\
+    \ 1, 'i8': 1, 'u16': 2, 'i16': 2, 'u32': 4, 'i32': 4,\n         'u64': 8, 'i64':\
+    \ 8, 'usize': 8, 'isize': 8, 'bool': 1}\nKEYWORDS = set('as async await break\
+    \ const continue crate dyn else enum extern false fn for if impl in let loop\
+    \ match mod move mut pub ref return self Self static struct super trait true\
+    \ type unsafe use where while yield gen'.split())\n\n\ndef transform(snapshot,\
+    \ binary=None):\n    # Ownership traits and reborrow capabilities are inferred\
+    \ by the shared Datalog stage.\n    ownership = {}\n    for node, property in\
+    \ snapshot.get(\"rust_ownership_type\", ()):\n        ownership.setdefault(node,\
+    \ set()).add(property)\n    reborrows = set(snapshot.get(\"rust_reborrow_capability\"\
+    , ()))\n    out = {'dec_layout': []}\n    types = {r[0]: tuple(r[1:]) for r\
+    \ in snapshot.get('declared_type', ())}\n    def group(name):\n        result\
+    \ = {}\n        for key, *row in snapshot.get(name, ()):\n            result.setdefault(key,\
+    \ []).append(tuple(row))\n        return result\n    args, fields, variants,\
+    \ tags, values, params, results, lengths = [group(n) for n in\n        ('declared_type_arg',\
+    \ 'declared_field', 'declared_variant', 'declared_tag',\n         'declared_discriminant',\
+    \ 'declared_param', 'declared_result', 'declared_type_length')]\n    def ident(s):\n\
+    \        if re.fullmatch(IDENT, s) is None or s in ('self', 'Self', 'super',\
+    \ 'crate'):\n            raise ValueError('unsupported identifier')\n      \
+    \  return ('r#' if s in KEYWORDS else '') + s\n    def width(t):\n        k,n,s,a\
+    \ = types[t]\n        if k == 'primitive' and SIZES.get(n) == s:\n         \
+    \   return s\n        if k == '&' and s == 8 and a == 8:\n            return\
+    \ 8\n        if k == 'enum' and 0 < s <= 4096 and a > 0:\n            return\
+    \ a\n        raise ValueError('unsupported field alignment')\n    for function,\
+    \ result_rows in results.items():\n        try:\n            pars = sorted(params.get(function,\
+    \ ()))\n            if len(result_rows) != 1 or [r[0] for r in pars] != list(range(len(pars))):\n\
+    \                continue\n            # Concrete declarations only. The expressions\
+    \ are supplied spellings,\n            # never a source body; local nominal\
+    \ names must occur in this signature.\n            type_texts = []\n       \
+    \     for index, name, node, text in pars:\n                ident(name)\n  \
+    \              m = re.fullmatch(r'(?:mut\\s+)?' + re.escape(name) + r'\\s*:\\\
+    s*(.+)', text.strip())\n                if not m or any(c in m[1] for c in '\\\
+    n\\t'):\n                    raise ValueError('unsupported parameter spelling')\n\
+    \                type_texts.append(m[1])\n            result_node, result_text\
+    \ = result_rows[0]\n            if any(c in result_text for c in '\\n\\t'):\n\
+    \                continue\n            if any(re.search(r\"'(?!static\\b)[A-Za-z_]\"\
+    , t) for t in type_texts + [result_text]):\n                continue\n     \
+    \       words = set(re.findall(IDENT, ' '.join(type_texts + [result_text])))\n\
+    \            document = []\n            visiting, done = set(), set()\n    \
+    \        def visit(node):\n                if node in visiting or len(visiting)\
+    \ >= 16:\n                    raise ValueError('recursive construction')\n \
+    \               if node in done:\n                    return\n             \
+    \   visiting.add(node)\n                kind, name, size, align = types[node]\n\
+    \                if (kind == 'primitive' and SIZES.get(name) == size\n     \
+    \                   and {'copy', 'no_drop'} <= ownership.get(node, set())):\n\
+    \                    document.append(('type', node, 'bool' if name == 'bool'\
+    \ else 'integer', name, size, size))\n                elif (kind == '&' and\
+    \ size == 8 and align == 8\n                        and {'copy', 'no_drop',\
+    \ 'shared_borrow'} <= ownership.get(node, set())\n                        and\
+    \ (node, 'shared') in reborrows):\n                    aa = sorted(args.get(node,\
+    \ ()))\n                    if len(aa) != 1 or aa[0][0] != 0:\n            \
+    \            raise ValueError('ambiguous shared reference')\n              \
+    \      child = aa[0][1]\n                    ck, cn, cs, ca = types[child]\n\
+    \                    ar = sorted(args.get(child, ()))\n                    le\
+    \ = lengths.get(child, ())\n                    # Thin shared array references\
+    \ retain their input identity.\n                    # This describes layout\
+    \ only and establishes no lifetime.\n                    if (ck != '[;]' or\
+    \ len(ar) != 1 or ar[0][0] != 0 or len(le) != 1\n                          \
+    \  or types[ar[0][1]][:3] != ('primitive', 'u8', 1)\n                      \
+    \      or not 0 < le[0][0] == cs <= 1048576):\n                        raise\
+    \ ValueError('unsupported shared referent')\n                    document.append(('type',\
+    \ node, 'reference', name, 8, 8))\n                elif kind == 'enum':\n  \
+    \                  if not 0 < size <= 4096 or align not in (1,2,4,8):\n    \
+    \                    raise ValueError('incomplete enum layout')\n          \
+    \          vr = sorted(variants.get(node, ()))\n                    tv = tags.get(node,\
+    \ ())\n                    dv = dict(values.get(node, ()))\n               \
+    \     if (not vr or len(vr) > 64 or [v[0] for v in vr] != list(range(len(vr)))\n\
+    \                            or len({v[1] for v in vr}) != len(vr) or len(tv)\
+    \ != 1\n                            or len(dv) != len(values.get(node, ()))\
+    \ or any(i not in range(len(vr)) for i in dv)):\n                        raise\
+    \ ValueError('incomplete enum variants')\n                    off, tw = tv[0]\n\
+    \                    if tw not in (1,2,4,8) or off < 0 or off + tw > size or\
+    \ off % tw or align < tw:\n                        raise ValueError('invalid\
+    \ tag storage')\n                    aa = sorted(args.get(node, ()))\n     \
+    \               option = (len(aa) == 1 and aa[0][0] == 0 and\n             \
+    \                 name == 'core::option::Option<' + types[aa[0][1]][1] + '>')\n\
+    \                    if option:\n                        if [v[:2] for v in\
+    \ vr] != [(0, 'None'), (1, 'Some')]:\n                            raise ValueError('incomplete\
+    \ Option')\n                        ctor = '::core::option::Option'\n      \
+    \              else:\n                        short = name.split('::')[-1]\n\
+    \                        if aa or re.fullmatch(IDENT + r'(?:::' + IDENT + r')+',\
+    \ name) is None or short not in words:\n                            raise ValueError('unavailable\
+    \ concrete enum spelling')\n                        ctor = ident(short)\n  \
+    \                  if len(dv) != len(vr):\n                        if not option\
+    \ or set(dv) != {0}:\n                            raise ValueError('unsupported\
+    \ niche')\n                        child = aa[0][1]\n                      \
+    \  if types[child][2:] != (size, align):\n                            raise\
+    \ ValueError('nontransparent Option niche')\n                        visit(child)\n\
+    \                        ck = types[child][0]\n                        if ck\
+    \ == '&':\n                            if (off, tw, dv[0]) != (0, 8, 0):\n \
+    \                               raise ValueError('unproved reference niche')\n\
+    \                        elif ck == 'enum':\n                            if\
+    \ tags.get(child) != [(off,tw)]:\n                                raise ValueError('unproved\
+    \ nested tag niche')\n                        else:\n                      \
+    \      raise ValueError('unproved niche payload')\n                    if len(set(dv.values()))\
+    \ != len(dv) or any(not 0 <= x < 1 << (tw * 8) for x in dv.values()):\n    \
+    \                    raise ValueError('invalid discriminants')\n           \
+    \         document.append(('type', node, 'enum', ctor, size, align))\n     \
+    \               document.append(('tag', node, off, tw))\n                  \
+    \  for index, variant, payload in vr:\n                        ff = sorted(fields.get(payload,\
+    \ ())) if payload else []\n                        if payload and types[payload]\
+    \ != ('variant', name + '::' + variant, size, align):\n                    \
+    \        raise ValueError('incomplete variant layout')\n                   \
+    \     if [r[0] for r in ff] != list(range(len(ff))):\n                     \
+    \       raise ValueError('incomplete fields')\n                        tupled\
+    \ = bool(ff) and all(f[1] == '__' + str(i) for i,f in enumerate(ff))\n     \
+    \                   if ff and not tupled:\n                            for field\
+    \ in ff: ident(field[1])\n                        if option and (ff != [] if\
+    \ index == 0 else len(ff) != 1 or ff[0][:3] != (0,'__0',aa[0][1])):\n      \
+    \                      raise ValueError('incomplete Option payload')\n     \
+    \                   occupied = []\n                        for fi, fn, child,\
+    \ offset, fs, access in ff:\n                            visit(child)\n    \
+    \                        al = width(child)\n                            if fs\
+    \ != types[child][2] or offset < 0 or offset + fs > size or offset % al or align\
+    \ < al:\n                                raise ValueError('invalid field placement')\n\
+    \                            occupied.append((offset, offset + fs))\n      \
+    \                      if index in dv and offset < off + tw and off < offset\
+    \ + fs:\n                                raise ValueError('tag overlaps active\
+    \ field')\n                            document.append(('field', node, index,\
+    \ fi, fn if tupled else ident(fn), child, offset, fs))\n                   \
+    \     occupied.sort()\n                        if any(a[1] > b[0] for a,b in\
+    \ zip(occupied,occupied[1:])):\n                            raise ValueError('overlapping\
+    \ active fields')\n                        if index not in dv and (len(ff) !=\
+    \ 1 or ff[0][3] != 0 or ff[0][4] != size):\n                            raise\
+    \ ValueError('unproved niche embedding')\n                        document.append(('variant',\
+    \ node, index, ctor + '::' + ident(variant),\n                             \
+    \            str(dv[index]) if index in dv else 'niche', 'tuple' if tupled else\
+    \ 'record' if ff else 'unit'))\n                else:\n                    raise\
+    \ ValueError('unsupported owned value')\n                visiting.remove(node)\n\
+    \                done.add(node)\n            for _,_,node,_ in pars: visit(node)\n\
+    \            visit(result_node)\n            if types[result_node][0] != 'enum'\
+    \ or not any(types[r[2]][0] == 'enum' for r in pars):\n                continue\n\
+    \            lines = ['declared-enum-construction-v2', '\\t'.join(('result',\
+    \ str(result_node), result_text))]\n            lines += ['\\t'.join(('parameter',\
+    \ str(i), str(node), ident(name), type_texts[i])) for i,name,node,_ in pars]\n\
+    \            lines += ['\\t'.join(str(x) for x in row) for row in document]\n\
+    \            out['dec_layout'].append((function, '\\n'.join(lines)))\n     \
+    \   except (ValueError, KeyError, TypeError, IndexError, RecursionError):\n\
+    \            continue\n    return out\n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_type_length
+- declared_variant
+- rust_ownership_type
+- rust_reborrow_capability
+outputs:
+- dec_layout
+phase: compute
+role: analysis
+vocabulary: []

@@ -1,0 +1,408 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: 'Recover a library-supported return-storage candidate from stripped assembly
+  and pinned library knowledge. type_return_storage(Function,AbiSlot,Register,Type)
+  is currently the String candidate supported by alloc::fmt::format::format_inner
+  writing the exact original rdi and every ordinary return returning the same pointer
+  in rax. type_return_storage_origin(Function,Instruction,Register) means exact
+  entry-rdi identity; full64 MOV copies or unique exact entry-rdi reloads certified
+  by stack_origin, explicit other origins at entry and unsupported/partial writes,
+  caller-save clobbers and path conflicts invalidate it. type_return_storage_call(Function,Instruction,Type)
+  witnesses a supported initializing call. type_return_storage_return(Function,Instruction,Type)
+  witnesses an initialized normal return with unique same-pointer evidence. A restricted
+  post-call grammar of full64 register MOV, positive ADD rsp, POP, NOP and control
+  transfers preserves initialization; every other instruction resets it to unknown,
+  and unknown paths survive joins. Every ordinary terminal must be RET or a pinned
+  divergent transfer; other terminals and outside edges reject the whole-function
+  candidate. source_types consumes an unconflicted supported proof to select the
+  hidden slot and owning return prior; scalar_render preserves the physical boundary
+  as FunctionPlan properties. Owning expression recovery remains unresolved and
+  emitted plans report that conversion explicitly. Unproved stack reloads, tail-call
+  forwarding, arbitrary post-initialization effects, owning-result expression recovery
+  and source-argument adaptation remain unresolved. The boundary is a source-type
+  prior; a layout-compatible wrapper or an explicit String output pointer may have
+  the same bytes. Do not treat it as unique source identity, object validity, ownership/lifetime
+  proof or behavioral correctness. No source labels, target addresses, or reference
+  answers are read. Recovery is Datalog. Also recover return_region_store(Function,Instruction,Operand,ByteOffset,WidthBits)
+  for unsegmented 64-bit direct MOV stores through exact entry-rdi copies, with
+  no index and nonnegative byte offset. Reuse type_return_storage_origin and its
+  conservative conflicting/unknown paths; only the activation seed expands. return_region_return(Function,Instruction)
+  witnesses an ordinary RET returning exact entry-rdi in rax after at least one
+  witnessed store on every ordinary incoming path. return_region_candidate(Function,AbiSlot,Register)
+  requires every ordinary RET to have that witness, at least one RET, and no unmodeled
+  terminal or outside edge; pinned divergent continuations are excluded. These are
+  physical output-alias candidates, not hidden-slot decisions, source types, full
+  layouts, object validity, initialization, allocation size, ownership, lifetimes
+  or safety proofs. Explicit output-pointer APIs may have the same evidence. Unproved
+  stack reload origins, arithmetic-adjusted bases, indexed/segmented/negative-offset
+  stores and unsupported widths remain unresolved. All exact origins, initialization
+  states, return checks and exit checks now share the same reachable ordinary CFG
+  as physical return-region evidence. Only pinned asm_transfer_diverges cuts decoded
+  continuations. Unknown or returning calls retain their caller-save clobbers and
+  continuations; reachable unknown alternatives, conflicting paths, loops and outside
+  exits remain. No unreachable instruction may seed an origin or initialization
+  state into a reachable join. This removes false post-divergence alternatives without
+  adding stack, alias, object-validity or ownership evidence. Also recognize unmasked
+  legacy SSE whole-128-bit MOVAPS/MOVUPS/MOVAPD/MOVUPD/MOVDQA/MOVDQU stores through
+  the same exact entry-rdi base. Decoded legacy mnemonic and memory-destination/register-source
+  shape establish store direction; Capstone 5 incorrectly reports some MOVUPS store
+  destinations as read-only, so destination access bits are not a gate. Raw operand
+  size/kind, two operands, ordinary 64-bit addressing, no segment or index, and
+  nonnegative displacement establish a sixteen-byte write witness. This is physical
+  output-region evidence only, not vector element type, aggregate/source type, full
+  initialization, allocation bounds, alignment validity or runtime safety. VEX/EVEX,
+  masked, partial, scalar, indexed, segmented and negative-offset forms remain unsupported.
+  String object preservation and origin/control-flow requirements stay intact. Consume
+  asm_stack_reload_origin only for the unique original rdi word at an ordinary reachable
+  instruction. Such a reload replaces the unsupported-write origin, while absent,
+  ambiguous and other-input reloads retain their old unknown alternative. Register
+  copies and CFG joins propagate this exact origin unchanged. The upstream proof
+  retains all overlapping/aliased store, opaque instruction, unknown-call, stack-location
+  and red-zone clobbers. This does not extend the String post-initialization preserving
+  grammar; exact pointer reload evidence alone proves no constructed value, hidden
+  source slot, nominal type, allocation validity, ownership or safety. Consume the
+  shared asm_ordinary_edge, asm_ordinary_reachable and asm_ordinary_diverges relations
+  directly from linker_evidence. The private identical edge, reachability and divergence
+  relations are removed. Explicit rs_enabled guards preserve the previous activation
+  domain, including functions with no relevant call or store. Disconnected edges,
+  cycles, outside exits, unknown alternatives, all exported exact origin rows, region
+  witnesses and owning-return evidence retain their prior meaning. This is an execution
+  simplification only; it adds no recovery or type evidence. Private instruction-exit
+  origin, initialization and store-history tables are eliminated by composing each
+  transfer directly with every asm_ordinary_edge successor. All entry states, exact-copy/reload
+  and clobber alternatives, all-predecessor conflicts, ordinary reachability and
+  rs_enabled activation guards are retained. The removed rs_origin_out, rs_state_out
+  and rr_written_out tables had no consumer beyond their respective successor-entry
+  projections. Every exported origin, call, return and region witness is unchanged,
+  including loops and terminal instructions; no new recovery or type inference is
+  added. Private other-origin alternatives are computed only in the backward copy/preservation
+  dependency closure of every possible entry-rdi coordinate. Positive entry-rdi
+  origins remain exhaustive at arbitrary instruction/register coordinates, including
+  copies and exact reload seeds. Demand follows every original ordinary predecessor
+  independently of conflict selection; all entry other-origins, unsupported/partial
+  writes, caller-save clobbers, and mixed or cyclic paths remain available wherever
+  they can reject a positive origin. Thus the complete exported type_return_storage_origin
+  relation, all call/return/storage/region witnesses and downstream output retain
+  their prior semantics. This reduces private negative alternatives only, not the
+  domain of the exported exact-origin relation. A future consumer of private other-origin
+  rows must seed its own independent demand. No source-type, ownership, call or
+  instruction semantics are added. Private owning-initialization analysis is enabled
+  only when type_return_storage_call independently witnesses at least one supported
+  initializer. Without such a call every old initialization state was unknown and
+  no owning return could be produced. Gate preserving-instruction rows, unknown
+  initialization seeds and private owning bad-return checks by that witness; with
+  any initializer retain the complete original state propagation, all unknown alternatives,
+  resets, joins and cyclic paths. Exact origins, all physical return-region analysis,
+  supported call witnesses, exit checks and every exported relation retain their
+  meaning. This is a cost-only gate, not new source-type, ownership, safety or output
+  evidence. A future non-unknown state seed or independent private-state consumer
+  must extend this gate. Also derive return_region_constructor(Function,0,rdi,ByteLength)
+  for a dense observed output prefix larger than sixteen bytes and at most 4096,
+  fully written before every normal return on every ordinary path. This reuses the
+  conservative exact entry-rdi analysis. May-uninitialized byte states traverse
+  every original ordinary predecessor and backedge. Reject any possible entry-rdi
+  address read except an exact full64 register copy, direct admitted store base
+  or return alias; reject address payloads, spills, arithmetic, indexing, incoming
+  conflicts and ABI call arguments. Restrict calls to independently certified private-stack
+  memcpy and pinned divergence, and reject non-ABI traps. Existing String and closed
+  arithmetic-array candidates take precedence and do not enter this new analysis.
+  The constructor describes a nonescaping fully initialized physical prefix, not
+  allocation extent, unique source type, nominal field layout, pointer relocation,
+  ownership, alignment validity or correctness. Consumers may predict a structural
+  byte-array value with explicit ambiguity and must retain all unresolved source
+  values. Admit exact full64 entry-rdi spills only with an independent all-use private-stack
+  proof. Every overlapping read requires exact original-rdi reload evidence; other
+  reads require disjoint fixed coordinates or all-path bounded indexed extents inside
+  the allocated frame. Unsigned compare guards transfer only across exclusive adjacent
+  compare/branch edges; an adjacent full64 spill or reload may share that guard.
+  Predecessors/backedges, partial writes, aliases and unproved calls retain unknown
+  bound alternatives. Bounds above 4096 abstract to unknown. Memcpy sources must
+  be certified disjoint stack intervals or adjacent immutable ELF-data literals.
+  Track frame addresses through copies, partial writes, LEA/add and memcpy returns.
+  Payload stores, return registers, indices and unproved ABI arguments reject. A
+  finite scalar opcode grammar rejects implicit/unknown effects and prefixes. Exports
+  return_region_private_spill and diagnostic return_region_spill_rejection. This
+  supports the existing physical constructor, not nominal type, relocation, lifetime,
+  alignment or allocation-size claims. Compose the private bounded-value exit relation
+  rpb_out directly with its sole CFG consumer into rpb_in. Preserve all seven transfer
+  alternatives, source-state existence, ordinary reachability guards, full-copy
+  and write precedence, the bounded-shift abstraction and explicit unknowns, every
+  predecessor edge, and the same output-location-specific edge-refinement veto.
+  Entry seeds, frame-liveness invalidation, branch-refinement rows, indexed-address
+  bounds and exported spill-isolation results are unchanged. This removes only redundant
+  retained exit-state rows and adds no recovery, noescape, source-type or memory-effect
+  inference. A future exit-state consumer must reconstruct the transfer or declare
+  a new interface. Shared register clobbers are consumed directly from borrow_evidence.be_clobber:
+  every decoded register write plus the pinned SysV caller-saved registers at CALL.
+  Remove the redundant private rs_clobber table; existing instruction/function,
+  enabled, copy, demand and CFG consumer guards remain. This is relational deduplication,
+  not new recovery, type, alias or effect evidence. Compress private may-uninitialized
+  byte dataflow by partitioning at every observed direct-store start and end. Track
+  only in-domain boundary representatives: bytes between consecutive boundaries
+  have identical membership in every write, so an existential uninitialized-byte
+  witness at a return is preserved exactly, including partial or overlapping stores,
+  holes, all ordinary incoming paths and cycles. Keep full byte enumeration and
+  counts for dense output extent. No exported initialization, rejection, storage,
+  signature or Rust behavior decision changes; this is relational state compression,
+  not new source-layout or memory-safety evidence. Factor demanded other-origin
+  transfers through rs_origin_other_edge(Function,Predecessor,Successor,DestinationRegister),
+  formed from exactly the existing ordinary edges, enabled functions and successor
+  demand. Copy, preservation and clobber alternatives then join at that concrete
+  edge. All original reachability, instruction, exact-reload, copy and clobber guards
+  remain at their original consumers; every predecessor and cyclic path remains.
+  All existing private facts and exported origin, storage, constructor and rejection
+  relations retain their exact meanings. This reduces intermediate joins only and
+  adds no source, ownership, instruction or control-flow inference. Export return_region_sparse_constructor(Function,0,rdi,ExtentBytes)
+  only under the same exact returned-output alias, noescape, isolated-effect, bounded-store
+  and ordinary-exit proof as the dense constructor. Ignore exactly its two initialization
+  rejections (byte gaps and an unwritten byte on some return path); every other
+  current or future rejection remains fatal. Require a partial witness and extent
+  greater than sixteen bytes, bounded by the existing 4096-byte store proof. Extent
+  is highest witnessed byte plus one, not byte count or an allocation-size claim.
+  This is a conservative structural representation for partial result storage, not
+  evidence that the source wrote MaybeUninit, an array, or any specific enum. Consumers
+  must preserve unwritten bytes as uninitialized, must not read or assume_init them,
+  and must retain source-type ambiguity. Existing dense constructor and its stronger
+  initialization guarantees are unchanged. Consume shared assembly/linker guard
+  projections instead of duplicate private predicates. Nonzero raw segment IDs,
+  presence of any normalized index, any nonzero legacy prefix byte, and distinct
+  call-library/call-symbol identities keep their exact original domains wherever
+  used here. Other prefix policies, zero-sentinel requirements, wrong-library/address
+  conflicts, reachability guards and semantic checks remain unchanged. Allocator
+  identity acceptance, where used, requires absence of both independent call conflict
+  predicates. This is a syntactic factoring only; it adds no instruction, call,
+  source-type, safety or origin claim. Consume shared evidence with the same existential
+  and boundary semantics as the previous private definitions: asm_ordinary_diverges,
+  asm_scalar_vector_prefix_conflict. All additional admission and safety guards
+  remain in their consumers. Read the original evidence relations directly in place
+  of private whole-row identity aliases. Only predicates with one unconditional,
+  same-arity, same-column-order identity producer and no exported or imperative
+  use are eliminated; every positive and negative Datalog consumer is redirected
+  to that producer. All inputs, exports, guards, recovery decisions and FunctionPlan
+  semantics are unchanged. Restrict private stack-index bound states to backward
+  demand from every full64 indexed memory use with an RSP base in an enabled function.
+  This assembly-only seed is a superset of the sole rps_index_extent consumer and
+  never depends on recovered values or a successful constructor. rpb_need(Function,Instruction,LocationKind,Location)
+  follows exactly the unchanged-location, copy-source and shift-source dependencies
+  of rpb_in over all ordinary CFG predecessor edges with the same location-specific
+  refinement veto. Entry unknowns, out-of-frame stack unknowns, unsupported writes,
+  clobbers, every reaching numeric/unknown alternative, loop paths, and edge refinement
+  values retain their semantics at every queried coordinate. rpb_live is computed
+  only for demanded stack coordinates; all remaining consumers are audited private
+  Datalog rules. Existing exports and rps_index_extent are unchanged. New consumers
+  of private bound states must seed their query coordinates before using this slice.
+  This is computation pruning only, with no new instruction, source-type, storage-safety
+  or behavior claim. Also isolate return construction from exact unconflicted pinned
+  __rustc::__rust_alloc and __rust_alloc_zeroed calls and the zero-argument __rust_no_alloc_shim_is_unstable_v2
+  marker. These calls do not read or mutate the live output object, but allocator
+  globals and allocation failure remain effectful. Only unused registers beyond
+  their fixed ABI arity are exempted from output-address argument escape checks;
+  actually consumed registers and all unknown calls retain the old checks. return_region_fresh_copy(Function,CopyInstruction,AllocationInstruction,InputPointer,InputLength)
+  requires exact memcpy identity, one shared byte source, and its complete input
+  length as copy count. Every may-reaching destination must be an exact fresh allocation
+  token whose allocated size equals that input length; different independently valid
+  allocation sites may join. The exported relation includes one row for each admitted
+  allocation alternative. Full64 MOV/constant/zero/test/branch/NOP token propagation
+  remains memory-free. All entries, unrelated/partial writes, unknown calls and
+  memory accesses retain explicit unknown alternatives; all calls invalidate older
+  allocation tokens, including callee-saved aliases. Any unknown, nonallocator or
+  unproved size alternative rejects the entire copy. Allocation-size equality is
+  proved either by exact incoming-word origin, or a positive exact literal size
+  together with entry-word equality on every entry-to-allocation path. Demand-driven
+  literal analysis preserves every predecessor, copy source, entry unknown and barrier,
+  normalizes 32-bit zero extension, and rejects conflicting sizes, zero and signed-negative
+  64-bit values. Equality requires an adjacent prefix-free full64 CMP of an exact
+  input-word alias followed exclusively by JE or JNE. Removing the appropriate equality
+  edges from the ordinary CFG must leave no path from entry to the allocation, including
+  bypasses and backedges. The equality is about an immutable input value, so subsequent
+  register writes do not invalidate it; the comparison must independently prove
+  exact origin at its site. The literal domain is limited to actual reaching allocation
+  alternatives of source-qualified copies. No deallocation, reallocation, adjusted
+  pointer, arbitrary copy, size inequality or unknown helper is admitted. return_region_isolated_call(Function,Instruction,Reason)
+  exposes these narrow effect witnesses. It is not a general pure-call, valid-allocation,
+  nonnull, ownership, nominal Result/enum, complete initialization, or ABI correctness
+  proof. Existing recovery must still emit allocation/null/copy effects and return-buffer
+  stores; sparse storage remains MaybeUninit and nominal/owning types remain unresolved.
+  All prior escape, prefix, output-read, payload, stack-spill, exit and layout guards
+  still apply. The bound copy proof deliberately strengthens the later scalar-recovery
+  freshness proof with exact input-length equality; it does not consume recovery
+  or create a dependency cycle. Entire computation remains Datalog over stripped
+  evidence and pinned library contracts. Also export return_region_partial_constructor(Function,0,rdi,Extent)
+  only when an original return remains reachable on the ordinary CFG with every
+  call lacking rc_safe_call evidence cut before execution, at least one such frontier
+  is reached, and the full observed output extent exceeds sixteen bytes. Keep all
+  rc_bad vetoes except byte gaps, path-dependent initialization and the isolated-effect
+  rejection at exactly those cut calls. Do not add rc_safe_call or weaken dense/sparse
+  constructor evidence. Export return_region_recovery_stop(Function,Instruction,Reason)
+  for every cut of an admitted partial candidate; consumers MUST stop before executing
+  it even if independently recognized. The extent remains the bounded maximum witnessed
+  output byte plus one. Only safe MaybeUninit byte storage is represented; no source
+  enum, nominal type, ownership or full-function behavior is inferred. At least
+  one cut-free return is required; a function that only returns after a cut stays
+  unsupported.'
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_entry
+- asm_flow_outside
+- asm_inst
+- asm_mem_reg
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_diverges
+- asm_ordinary_edge
+- asm_ordinary_reachable
+- asm_reachable
+- asm_read
+- asm_return
+- asm_scalar_vector_prefix_conflict
+- asm_stack_access
+- asm_stack_copy_range
+- asm_stack_copy_source
+- asm_stack_pointer
+- asm_stack_reload_origin
+- asm_write
+- be_abi
+- be_caller_saved
+- be_clobber
+- borrow_exact_origin
+- borrow_isolated_byte_search
+- borrow_memcpy_source
+- borrow_output_array
+- borrow_slice
+- borrow_string
+- bounded_suffix_copy
+- capstone_entry
+- capstone_operand
+- capstone_operand_memory_register
+- capstone_prefix
+- capstone_x86
+- data_span
+- owned_byte_field_deallocation
+outputs:
+- return_region_candidate
+- return_region_constructor
+- return_region_constructor_rejection
+- return_region_fresh_copy
+- return_region_isolated_call
+- return_region_partial_constructor
+- return_region_private_spill
+- return_region_recovery_stop
+- return_region_return
+- return_region_sparse_constructor
+- return_region_spill_rejection
+- return_region_store
+- type_return_storage
+- type_return_storage_call
+- type_return_storage_origin
+- type_return_storage_return
+phase: compute
+role: analysis
+vocabulary:
+- rc_allowed
+- rc_bad
+- rc_byte
+- rc_copy
+- rc_count
+- rc_has_store
+- rc_lane
+- rc_last
+- rc_partition
+- rc_prior
+- rc_rejected
+- rc_safe_call
+- rc_seed
+- rc_store
+- rc_store_byte
+- rc_uninit
+- rpb_bound
+- rpb_branch
+- rpb_call_keeps
+- rpb_compare
+- rpb_copy
+- rpb_copy_dest
+- rpb_guard
+- rpb_guard_bad
+- rpb_guard_form
+- rpb_hazard
+- rpb_immediate
+- rpb_immediate_dest
+- rpb_in
+- rpb_live
+- rpb_located
+- rpb_location
+- rpb_memwrite
+- rpb_need
+- rpb_refine
+- rpb_refined
+- rpb_reflect
+- rpb_reflect_bad
+- rpb_shift
+- rpb_shift_dest
+- rpb_slot
+- rpb_unknown
+- rpb_write
+- rpc_bad
+- rpc_cut
+- rpc_has_cut
+- rpc_prefix
+- rpc_tolerated
+- rps_address
+- rps_address_allowed
+- rps_address_arg
+- rps_call_safe
+- rps_enabled
+- rps_explicit_allowed
+- rps_failed
+- rps_fullwrite
+- rps_index_extent
+- rps_literal_bad
+- rps_literal_form
+- rps_literal_op
+- rps_literal_source
+- rps_memory_safe
+- rps_opcode
+- rps_prefix_bad
+- rps_reach
+- rps_read
+- rps_reject
+- rps_scale
+- rps_slot
+- rps_source_safe
+- rps_spill
+- rr_bad_exit
+- rr_bad_return
+- rr_has_store
+- rr_store_shape
+- rr_store_source
+- rr_store_width
+- rr_successor
+- rr_unwritten_path
+- rr_vector_store_op
+- rr_written_in
+- rrf_allocator_name
+- rrf_branch
+- rrf_equal_branch
+- rrf_move
+- rrf_test
+- rs_bad_return
+- rs_copy
+- rs_copy_dest
+- rs_enabled
+- rs_entry_reload
+- rs_has_init
+- rs_library
+- rs_origin_in
+- rs_origin_other_need
+- rs_owning_enabled
+- rs_preserves
+- rs_preserving_op
+- rs_register
+- rs_state_conflict
+- rs_state_in
+- rspc_bad
+- rspc_partial

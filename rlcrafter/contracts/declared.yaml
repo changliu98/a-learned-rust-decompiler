@@ -1,0 +1,83 @@
+# The declared interface's contract (DESIGN 20.203). Trusted code publishes
+# these relations for a function input whose interface was prepared; no stage
+# owns, states or derives one: every declared_* relation is reserved. The
+# revision hashes the relations with their columns and the reserved family,
+# never the prose. The columns are checked against
+# rlcrafter/reader/declared.py COLUMNS whenever the contracts are verified.
+version: 1
+
+summary: >-
+  The declared interface of the one function in hand: its source signature and
+  the definitions of the types that signature names, with the layout its own
+  build gives them. Preparation reads them from the function's source record
+  and its unstripped twin's debug information. No function body, callee name,
+  symbol or test is part of it. Every declared_* relation is reserved.
+
+prose: |-
+  A function input may carry its declared interface as input facts beside the
+  reader's (Chang, 2026-11-16: rules receive the signature and the type
+  definitions, never bodies). Function is the address of the function's first
+  instruction, as in capstone_entry and signature_param. The relations have no
+  rows for an input whose interface was not prepared.
+
+  declared_signature(Function, Text) is the signature as the source writes it:
+  visibility, name, generics, parameters and return type.
+  declared_impl(Function, Kind, Header) exists when an impl block directly
+  encloses the definition: Kind is inherent or trait, Header the impl header as
+  written (impl AlignedBuf, impl Write for FilterWriter).
+  declared_param(Function, Index, Name, Type, Text) is the parameter at 0-based
+  Index: Name its binding name, Text the parameter as written (&mut self,
+  buf: &[u8]), Type its type node. declared_result(Function, Type, Text) is
+  the return type; a function with no declared_result row returns ().
+
+  A type node is an integer unique within the input.
+  declared_type(Type, Kind, Name, Size, Align) states one node. Kind is one of
+  primitive, &, &mut, *const, *mut, pointer (any other thin pointer, such as a
+  Box), fn, [;] (array), &[] and &mut [] (slice references), &str, &mut str,
+  &dyn, &mut dyn, () (tuple), struct, enum, union, variant (the fields of one
+  enum variant) and other. Name is the type as the compiler spells it in this
+  build, nominal types by their path from the crate root (uu_dd::AlignedBuf,
+  alloc::vec::Vec<u8, alloc::alloc::Global>). Size and Align are bytes; -1 is
+  a value the debug information does not state.
+  declared_type_arg(Type, Index, Argument) lists a node's arguments from index
+  0: the referent of a reference or pointer, the element of an array or slice,
+  and the generic type arguments of a nominal type.
+  declared_type_length(Type, Length) is an array's length.
+
+  A nominal type is defined when the signature names it, when the function's
+  own crate defines it, or when it is the type of a field of such a crate
+  type; any other nominal type is a node with its arguments only.
+  declared_field(Type, Index, Name, Field, Offset, Size, Access) lists the
+  fields of a defined struct, union, tuple or variant in declaration order:
+  Field is the field's type node, Offset and Size its bytes within the type as
+  this build lays it out (the compiler reorders fields, and a variant's offsets
+  are within its enum). A tuple's fields are named __0, __1. Access is what
+  the debug information records: public, protected (a restricted visibility),
+  private, or empty.
+  declared_variant(Type, Index, Name, Payload) lists a defined enum's variants
+  in declaration order; Payload is the variant node that holds its fields, or
+  0 for an enumeration without fields. declared_tag(Type, Offset, Size) is
+  where the layout stores the discriminant, when it stores one, and
+  declared_discriminant(Type, Index, Value) the stored value of a variant. A
+  variant with no declared_discriminant row is the one the layout encodes in
+  values the others leave unused.
+
+  The rows state declarations and layout; what the body does remains for the
+  rules. They are evidence: compute and resolve stages read them, and an emit
+  stage reads what resolve produced (contracts/resolve.yaml). An evaluation
+  input has them only when its data set was prepared the same way.
+
+relations:
+  declared_signature: function text
+  declared_impl: function kind header
+  declared_param: function index name type text
+  declared_result: function type text
+  declared_type: type kind name size align
+  declared_type_arg: type index argument
+  declared_type_length: type length
+  declared_field: type index name field offset size access
+  declared_variant: type index name payload
+  declared_discriminant: type index value
+  declared_tag: type offset size
+
+reserved_prefixes: declared_

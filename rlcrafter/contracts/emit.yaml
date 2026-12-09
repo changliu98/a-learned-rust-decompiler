@@ -1,0 +1,109 @@
+# The emission contract (DESIGN.md 10.2, 20.132): the four relations the Rust
+# text is written in, the template syntax, the formats, and every refusal of
+# the trusted text assembler (rlcrafter/emit/assemble.py).  An emit-phase
+# stage owns each relation (contracts/resolve.yaml).
+# What emission publishes is reserved.  The revision hashes the documented
+# relations with their columns, the published ones and the template version,
+# never the prose; both tables are checked against the assembler
+# (assemble.COLUMNS, assemble.PUBLISHED) whenever a substep set is built.
+version: 1
+
+summary: >-
+  The trusted text assembler: for the target with a rust_emit_unit row it walks
+  the rust_emit_node, rust_emit_edge and rust_emit_text rows from the unit's
+  root, substitutes templates, and hands the Rust text to the oracle and the
+  readability instrument. It refuses by name,
+  with the row, only what it cannot assemble, checks nothing else, and
+  publishes emit_count and emit_count_at, which no rule may derive.
+
+prose: |-
+  rust_emit_* is the final Rust text channel; FunctionPlan, statement spans and
+  scoped Rust item placements are validated after text assembly (see
+  function_plan.yaml and rust_items.yaml). There is one text level, rust.
+
+  The agent writes its Rust as rows; trusted code only assembles them. Every
+  row is unconditional: a node that could be spelled two ways is resolved
+  before emission, by the learner's own resolve stages (contracts/resolve.yaml),
+  and two templates for one node are refused. Four relations carry the text,
+  each owned by one emit-phase stage.
+
+  rust_emit_unit(Function, Root, Symbol): the function's text is the assembly
+  of node Root; Symbol is a node whose assembled text is the identifier the
+  harness binds (the item the tests call, such as func_401260). At most one
+  unit per function. The output holds rows for a target exactly when it has a
+  rust_emit_unit row for it; none is reported as no rows, never as a refusal.
+  rust_emit_node(Function, Node, Template): a node spelled from Template, a
+  string with placeholders.
+  rust_emit_edge(Function, Node, Slot, Ordinal, Child): Child fills Slot of
+  Node; the children of one slot are spelled in ascending Ordinal, an integer.
+  rust_emit_text(Function, Node, Value, Format): a leaf. Value is a string or an
+  integer from any fact or constant, spelled under Format: text (as is; an
+  integer in decimal), decimal (an integer in decimal) or hex (a non-negative
+  integer as lowercase hex digits, no prefix).
+  Node ids are ids a rule derives (uuid(...), an integer or text), scoped by
+  Function.
+
+  The FunctionPlan boundary additionally requires rust_emit_span:
+  one learner-authored ID and exact UTF-8 byte span per Rust statement in the
+  complete selected text. Template IDs alone, including a whole-function root,
+  are not statement coverage. See function_plan.yaml for validation and the
+  reconstruction steps' statement lineage. This adds no renderer or IR stages.
+
+  Template syntax. ${slot} spells the slot's children concatenated;
+  ${slot:sep} spells them joined by sep, which runs to the first } and may
+  contain \} for a brace; $$ is one $. In a template and in a separator the
+  two-character sequences \n, \t and \\ become newline, tab and one
+  backslash; any other backslash sequence is kept as written, so Rust's own
+  \x41, \u{..} and \" survive. A placeholder for a slot with no edge spells
+  nothing, so an optional part is a slot with no edge. Identifiers, addresses
+  and numbers are leaves composed by templates: func_${address} with the
+  address child in hex spells func_401260. A node may be the child of several
+  edges and is spelled at each; a node reached from neither the root nor the
+  symbol is counted as unreachable, not refused.
+
+  The assembler walks from the root, substitutes, and produces the text, its
+  line count and the counts nodes, leaves, lines and unreachable. Every line of the
+  text is attributed to the rust_emit_node and rust_emit_text rows that spelled
+  a visible character of it, which is what trace_fact(line=) follows back to
+  the rules.
+
+  It refuses by name, with the row, and nothing else: a node that is both a
+  template and a leaf, or neither, when reached; an edge whose slot has no
+  placeholder in its node's template (a leaf has none); two templates, two
+  texts or two formats for one node; two children of one slot at one
+  ordinal; a cycle, naming the path; a hex of a negative value; a symbol
+  whose text is not an identifier ([A-Za-z_][A-Za-z0-9_]*); two units for one
+  function; a control character other than newline and tab (or
+  a lone surrogate, which no UTF-8 text holds). Text size has no acceptance
+  ceiling; execution remains subject to time and memory policy. Two
+  more follow from the rows' own types: a row it cannot read (a relation of
+  the wrong arity; a template, slot or format that is not text; a format
+  other than the three; an ordinal that is not an integer; a value that is
+  neither a string nor an integer; a decimal or hex of text; a ${ never
+  closed or naming no slot); and a unit with nothing to judge (no unit row
+  names the function, or its text is empty). The first four
+  refusals of a kind are listed in full and the
+  rest counted. There is no grammar, no spelling table, no name scheme and no
+  completeness rule: what the text says is the compiler's, the linker's and
+  the tests' to judge.
+
+  After assembly, emission publishes emit_count(Function, Metric, Value), one
+  row per count, the metric named rust.<count> (rust.nodes, rust.lines, ...;
+  rust.refusals when the assembly refused), and reserves
+  emit_count_at(Function, Line, Metric, Value)
+  for counts located at a line of the text, of which none are published
+  today. They describe text that exists only after the fixed point and the
+  assembler have run, so no rule may state, derive or own one.
+
+relations:
+  rust_emit_unit: function root symbol
+  rust_emit_node: function node template
+  rust_emit_edge: function node slot ordinal child
+  rust_emit_text: function node value format
+
+published:
+  emit_count: function metric value
+  emit_count_at: function line metric value
+
+versions:
+  template: 1

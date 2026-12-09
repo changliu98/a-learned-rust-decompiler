@@ -1,0 +1,1401 @@
+control: imperative
+group: candidate selection
+guideline: 'Commit exactly one selected statement form and scalar value per syntax
+  node, and one child per type/name/operand binding. Types and names are syntax
+  graphs: fixed ones belong to the selected form, explicit ones use resolved_type/resolved_name.
+  Reject conflicting choices or incomplete/cyclic selected syntax before emission;
+  never choose by row ordering or invent a fallback. Retain all plan origins, unknowns,
+  properties and cycles, including plan nodes that earn no emission coverage. This
+  boundary does not establish source-type identity, compilation or behavior. The
+  complete private binary-GCD form has exactly lhs/rhs expression slots and one
+  primitive type slot. Resolve the explicit frame name and constant start/end slots
+  of certified vector_stack_zero forms; retain ordered initialization effects and
+  complete ancestry. Admit the indexed-memory generic output form with explicit
+  body, parameters, result and symbol slots; ordinary uniqueness and binding checks
+  remain unchanged. Recover only ordered contiguous incoming MOVUPS byte carriers
+  stored once to a matching fresh private range; preserve uninitialized bytes and
+  pointer provenance through untyped MaybeUninit copy, keep opaque full-word spills,
+  and stop before the next unresolved call. No original type, ownership or callee
+  behavior is inferred. Recover consecutive full-width incoming reads as an untyped
+  byte packet before the first unresolved call; require one bounded provenance base
+  and preserve exact read footprint, initialization state and private spills without
+  inferring scalar, pointer-value, source-type or callee semantics. The admitted
+  form-slot map is consolidated from the current learned Rust templates; legacy
+  per-form assignments must not override their declaration slots. Inline one-use
+  zero-parameter generated scalar helpers only inside another closed primitive helper
+  expression. Require exact selected-DAG multiplicity, root-owned declaration, no
+  mutable cell reads or nested calls in the donor, no arbitrary inline syntax or
+  escaping control, and prove the exact bool/u64 expression result before removing
+  its return coercion. No added temporary or fallback type is allowed. Keep every
+  original FunctionPlan node, origin and unknown; relocation is syntax only. Also
+  inline a one-use primitive helper with explicit Copy snapshot parameters when
+  each argument is the identical read_/loop_ binding already declared with the identical
+  type in its receiving helper. Require one lexical receiver, earlier root-owned
+  donor/callees, no captured snapshot outside the donor parameter list, exact result
+  type, and no arbitrary inline syntax. Argument reads have no effects or drops;
+  the original value subtree and all plan identities remain unchanged. Snapshot
+  binding identity uses the exact emitted numeric identifier suffix, and ambiguous
+  generated helper spellings are refused before inferring any call result type.
+  Share structurally identical pure root-owned helper expressions with corresponding
+  ordered Copy parameters and identical return types, including only proved transparent
+  wrapper differences. Keep the earlier unique lexical binding; refuse opaque call
+  contexts and identifier escapes. Calls retain their original arguments and plan
+  identities. Map each removed selected syntax node to its structurally corresponding
+  retained node and append those template associations, preserving every original
+  plan node, property, origin, unknown and association. Proved one-use helper calls
+  with no result cast retain the existing structured parenthesized-identity form
+  rather than opaque inline syntax. The exact former expression, type, lexical scope
+  and instruction links remain; subsequent sharing may inspect that grammar under
+  its unchanged safety guards. Sharing also understands an exact bool-to-u64 inline
+  cast only when the same resolve invocation has just proved and created it by one-use
+  helper inlining; its complete original body, edge arity and spelling must still
+  agree with that proof. Every other inline candidate keeps the existing opacity
+  and lexical-shadowing guards. Repeat the same pure helper-sharing proof until
+  root declarations stop shrinking: canonical child names can expose equal parent
+  bodies in later rounds. Original one-use inlining runs only once. Compose explicit
+  structural correspondences across rounds, retaining only surviving equivalent
+  syntax targets for added plan-template bindings. Every original FunctionPlan record,
+  unknown and template association stays; calls retain original arguments and evaluation
+  order. Explicit generated formal names may differ only in their declarations and
+  learned read-name edges. Match the sorted parameter/type sequences by argument
+  position, lexical namespace, parameter form and exact Copy type; their edge indices
+  are ordering keys, not semantic parameter identities. Keep exact literal values,
+  captures, callee names and other syntax. Every call retains all actual arguments
+  and their original order. Helper-local alpha fingerprints establish explicit structural
+  correspondences for renamed binding leaves. Existing purity, opaque-context, escaping-name
+  and earlier-root-binding guards remain unchanged. All original FunctionPlan records,
+  unknown effects and instruction identities remain preserved. For explicit positional
+  helper call forms, compare argument edges by their sorted rank as well; their
+  stored indices are only ordering keys. Keep callee identity, argument arity, actual
+  argument expressions and execution order exact. Corresponding positional call
+  arguments receive explicit old-to-retained syntax bindings; no actual argument
+  edge is changed. Admit the exact full-width private vector load/store forms with
+  the same frame, range, name and stored-value slots as their existing partial-width
+  counterparts. Selection independently proves an unambiguous sixteen-byte range;
+  all ordinary uniqueness, slot, cycle and instruction-binding checks remain unchanged.
+  Admit fixed eight-byte private vector copies only when selection proves an unambiguous
+  eight-byte range. Exact existing slots, locals, upper-byte zero initialization,
+  evaluation order and instruction bindings are retained. Use exact unsigned immediate
+  values and physical-width range proofs when lowering the selected scalar graph.
+  A producer with a fixed Rust result type needs no identity cast. Narrowing and
+  signed conversions remain explicit. Preserve both operand evaluations, all mutable
+  captures, short-circuit behavior and original instruction bindings. Select ordinary
+  unsigned shifts with a proven Rust count domain. Narrow operands before shifting
+  and preserve x86 count masking when the value can exceed that domain.'
+implementation:
+  inputs:
+    machine_borrowed_extent:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: index
+      type: int
+    - name: maximum
+      type: int
+    machine_exact_arithmetic:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: operation
+      type: str
+    - name: width
+      type: int
+    machine_shift_below:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: bits
+      type: int
+    machine_word_literal:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: digits
+      type: str
+    selection_edge:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    selection_function_plan:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    selection_function_plan_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    selection_function_plan_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    selection_function_plan_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    selection_function_plan_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    selection_function_plan_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    selection_inline:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: spelling
+      type: str
+    selection_plan_template:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: template
+      type: scalar
+    selection_statement:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: form
+      type: str
+    selection_unit:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    - name: symbol
+      type: scalar
+    selection_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: value
+      type: scalar
+    - name: format
+      type: str
+  language: python
+  outputs:
+    candidate_plan:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    candidate_plan_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    candidate_plan_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    candidate_plan_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    candidate_plan_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    candidate_plan_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    resolved_edge:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    resolved_inline:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: spelling
+      type: str
+    resolved_name:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    resolved_plan_template:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: template
+      type: scalar
+    resolved_statement:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: form
+      type: str
+    resolved_type:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    resolved_unit:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    - name: symbol
+      type: scalar
+    resolved_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: value
+      type: scalar
+    - name: format
+      type: str
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Commit the selected syntax graph before Rust emission.\n\nThe upstream\
+    \ learned selection rules keep their recovery decisions. Static\nstatement forms\
+    \ refer to emitter-owned spelling; imperative recoverers may\npropose an inline\
+    \ form. A conflict is unresolved, never an ordering preference.\nTypes and names\
+    \ are chosen syntax subgraphs, not claims of recovered source\nidentity. Fixed\
+    \ types/names in a form belong to that form; explicit bindings\nare carried\
+    \ separately. Existing plan unknowns remain visible.\n\"\"\"\nimport json\n\n\
+    # Filled by the migration from the existing learned spelling vocabulary. This\n\
+    # describes slots only; Rust templates live exclusively in rust_render.\nFORM_SLOTS\
+    \ = {'form_0001': ['lhs', 'rhs', 'type'], 'form_0002': ['lhs', 'rhs', 'type'],\
+    \ 'form_0003': ['lhs', 'rhs', 'type'], 'form_0004': ['lhs', 'rhs', 'type'],\
+    \ 'form_0005': ['lhs', 'rhs', 'type'], 'form_0006': ['lhs', 'rhs', 'type'],\
+    \ 'form_0007': ['lhs', 'rhs', 'type'], 'form_0008': ['lhs', 'rhs', 'type'],\
+    \ 'form_0009': ['lhs', 'rhs', 'type'], 'form_0010': ['lhs', 'rhs', 'type'],\
+    \ 'form_0011': ['lhs', 'rhs', 'type'], 'form_0012': ['lhs', 'rhs', 'type'],\
+    \ 'form_0013': ['lhs', 'rhs', 'type'], 'form_0014': ['lhs', 'rhs', 'type'],\
+    \ 'form_0015': ['bits', 'lhs', 'rhs', 'type'], 'form_0016': ['lhs', 'rhs', 'type'],\
+    \ 'form_0017': ['end', 'source', 'start', 'type', 'value'], 'form_0018': ['end',\
+    \ 'source', 'start', 'type', 'value'], 'form_0019': ['end', 'source', 'start',\
+    \ 'type', 'value'], 'form_0020': ['end', 'source', 'start', 'type', 'value'],\
+    \ 'form_0021': ['end', 'source', 'start', 'type', 'value'], 'form_0022': ['field',\
+    \ 'source', 'type', 'value'], 'form_0023': ['field', 'source', 'type', 'value'],\
+    \ 'form_0024': ['field', 'source', 'type', 'value'], 'form_0025': ['field',\
+    \ 'source', 'type', 'value'], 'form_0026': ['field', 'source', 'type', 'value'],\
+    \ 'form_0027': ['lhs', 'rhs', 'type'], 'form_0028': ['lhs', 'rhs', 'type'],\
+    \ 'form_0029': ['lhs', 'rhs', 'type'], 'form_0030': ['lhs', 'rhs', 'type'],\
+    \ 'form_0031': ['lhs', 'rhs', 'type'], 'form_0032': ['lhs', 'rhs', 'type'],\
+    \ 'form_0033': ['lhs', 'rhs', 'type'], 'form_0034': ['lhs', 'rhs', 'type'],\
+    \ 'form_0035': ['lhs', 'rhs', 'type'], 'form_0036': [], 'form_0037': [], 'form_0038':\
+    \ ['index'], 'form_0039': ['arg'], 'form_0040': ['condition', 'else', 'then'],\
+    \ 'form_0041': ['effect', 'next'], 'form_0042': ['body', 'declarations'], 'form_0043':\
+    \ ['lhs', 'rhs'], 'form_0044': ['lhs', 'rhs'], 'form_0045': ['lhs', 'rhs'],\
+    \ 'form_0046': ['count', 'divisor', 'divisor_type', 'initial'], 'form_0047':\
+    \ ['needle', 'predicate', 'quantifier', 'source'], 'form_0048': ['byte_source',\
+    \ 'needle', 'predicate', 'quantifier'], 'form_0049': ['bytes', 'count', 'source'],\
+    \ 'form_0050': ['byte_source', 'bytes', 'count'], 'form_0051': ['count', 'source',\
+    \ 'text'], 'form_0052': ['continuation', 'prefix'], 'form_0053': ['terminal'],\
+    \ 'form_0054': ['lhs', 'rhs'], 'form_0055': ['lhs', 'rhs'], 'form_0056': ['address'],\
+    \ 'form_0057': ['type', 'value'], 'form_0058': ['value'], 'form_0059': ['value'],\
+    \ 'form_0060': ['index'], 'form_0061': ['index'], 'form_0062': ['index'], 'form_0063':\
+    \ ['lhs', 'rhs', 'type'], 'form_0064': ['lhs', 'rhs', 'type'], 'form_0065':\
+    \ ['lhs', 'rhs', 'type'], 'form_0066': ['lhs', 'rhs', 'type'], 'form_0067':\
+    \ ['value'], 'form_0068': ['value'], 'form_0069': [], 'form_0070': ['name'],\
+    \ 'form_0071': ['name', 'value'], 'form_0072': ['name'], 'form_0073': ['arg',\
+    \ 'type'], 'form_0074': [], 'form_0079': ['arg', 'type'], 'form_0080': ['name'],\
+    \ 'form_0081': ['name'], 'form_0082': ['value'], 'form_0083': ['bytes', 'index',\
+    \ 'source', 'type'], 'form_0084': [], 'form_0085': ['index'], 'form_0086': [],\
+    \ 'form_0087': ['index'], 'form_0088': [], 'form_0089': ['value'], 'form_0090':\
+    \ ['first', 'first_type', 'second', 'second_type'], 'form_0091': ['bytes'],\
+    \ 'form_0092': ['value'], 'form_0093': ['arg'], 'form_0094': ['arg'], 'form_0095':\
+    \ ['lhs', 'rhs'], 'form_0096': ['arg'], 'form_0097': ['offset', 'source'], 'form_0098':\
+    \ [], 'form_0099': ['element', 'length'], 'form_0100': ['count', 'needle', 'start'],\
+    \ 'form_0101': ['count', 'needle', 'source', 'start'], 'form_0102': ['count',\
+    \ 'index_name', 'needle', 'source', 'start'], 'form_0103': ['count', 'needle',\
+    \ 'source', 'start'], 'form_0104': ['count', 'index_name', 'needle', 'source',\
+    \ 'start'], 'form_0105': [], 'form_0106': ['terminal'], 'form_0107': [], 'form_0108':\
+    \ ['element', 'length'], 'form_0109': [], 'form_0110': ['bindings', 'body',\
+    \ 'loop_label'], 'form_0111': ['commits', 'loop_label', 'updates'], 'form_0112':\
+    \ ['bindings', 'body'], 'form_0113': ['commits', 'updates'], 'form_0114': ['end',\
+    \ 'source', 'start', 'value'], 'form_0115': [], 'form_0116': ['name'], 'form_0117':\
+    \ ['initial', 'name'], 'form_0118': ['end', 'source', 'start', 'type', 'value'],\
+    \ 'form_0119': [], 'form_0120': ['align', 'size'], 'form_0121': ['align', 'size'],\
+    \ 'form_0122': ['align', 'size'], 'form_0123': ['capacity', 'count', 'destination'],\
+    \ 'form_0124': ['align', 'capacity_name', 'size'], 'form_0125': ['align', 'capacity_name',\
+    \ 'size'], 'form_0126': ['capacity', 'count', 'destination', 'source'], 'form_0127':\
+    \ ['end', 'start'], 'form_0128': ['bytes', 'count', 'source'], 'form_0129':\
+    \ ['count'], 'form_0130': ['bytes', 'index', 'source', 'type'], 'form_0131':\
+    \ ['type', 'value', 'word_index'], 'form_0132': ['index'], 'form_0133': ['index'],\
+    \ 'form_0134': ['capacity', 'frame_name'], 'form_0135': ['bytes', 'end', 'frame_name',\
+    \ 'start'], 'form_0136': ['bytes', 'type'], 'form_0137': ['index'], 'form_0138':\
+    \ ['end', 'len', 'start'], 'form_0139': ['end', 'source', 'start'], 'form_0140':\
+    \ ['count', 'displacement', 'frame_name', 'index', 'scale', 'type', 'windows'],\
+    \ 'form_0141': ['end', 'start'], 'form_0143': ['index', 'len'], 'form_0144':\
+    \ ['message'], 'form_0145': [], 'form_0146': ['destination_start', 'frame_name',\
+    \ 'source_end', 'source_start'], 'form_0147': ['typed'], 'form_0148': ['arg'],\
+    \ 'form_0149': ['fields'], 'form_0150': ['fields'], 'form_0151': ['index', 'source'],\
+    \ 'form_0152': ['count', 'source', 'text'], 'form_0153': ['name'], 'form_0154':\
+    \ ['name'], 'form_0155': ['name'], 'form_0156': [], 'form_0157': ['field', 'source',\
+    \ 'type', 'value'], 'form_0158': ['needle', 'predicate', 'quantifier', 'source'],\
+    \ 'form_0159': [], 'form_0160': ['lhs', 'type'], 'form_0161': ['count', 'divisor',\
+    \ 'divisor_type', 'initial'], 'form_0162': ['byte_source', 'index'], 'form_0163':\
+    \ ['byte_source', 'bytes', 'index', 'type'], 'form_0164': ['byte_source', 'offset'],\
+    \ 'form_0165': ['byte_source', 'count', 'needle', 'start'], 'form_0166': ['byte_source',\
+    \ 'count', 'index_name', 'needle', 'start'], 'form_0167': ['byte_source', 'count',\
+    \ 'needle', 'start'], 'form_0168': ['byte_source', 'count', 'index_name', 'needle',\
+    \ 'start'], 'form_0169': ['byte_source', 'capacity', 'count', 'destination'],\
+    \ 'form_0170': ['byte_source', 'bytes', 'count'], 'form_0171': ['byte_source',\
+    \ 'needle', 'predicate', 'quantifier'], 'form_0172': ['index'], 'form_0173':\
+    \ ['index'], 'form_0174': ['index'], 'form_0175': ['length', 'value'], 'form_0176':\
+    \ ['end', 'start', 'type', 'value'], 'form_0177': ['length', 'pointer', 'text'],\
+    \ 'form_0178': ['index'], 'form_0179': ['align', 'size'], 'form_0180': ['name',\
+    \ 'value'], 'form_0181': ['name'], 'form_0182': ['name'], 'form_0183': ['args',\
+    \ 'name'], 'form_0184': ['args', 'name'], 'form_0185': ['name', 'params', 'types',\
+    \ 'value'], 'form_0186': ['index', 'value'], 'form_0187': ['condition', 'else',\
+    \ 'then'], 'form_0188': ['name', 'value'], 'form_0189': ['name', 'params', 'types',\
+    \ 'value'], 'form_0190': ['value'], 'form_0191': ['length', 'value'], 'form_0192':\
+    \ ['length', 'value'], 'form_0193': ['field', 'source'], 'form_0194': ['element',\
+    \ 'length'], 'form_0195': ['field', 'source'], 'form_0196': ['fields'], 'form_0197':\
+    \ ['fields', 'length', 'value'], 'form_0198': ['low'], 'form_0199': ['high',\
+    \ 'low'], 'form_0200': ['source', 'word_high', 'word_low'], 'form_0201': ['value',\
+    \ 'word_high', 'word_low'], 'form_0202': ['arg', 'type'], 'form_0203': ['source',\
+    \ 'word_high', 'word_low'], 'form_0204': ['arg', 'first_bit', 'lane_width',\
+    \ 'selector'], 'form_0205': ['arg'], 'form_0206': ['arg'], 'form_0207': ['carry',\
+    \ 'lhs', 'rhs', 'type'], 'form_0208': ['carry', 'lhs', 'rhs', 'type'], 'form_0209':\
+    \ ['carry', 'lhs', 'rhs', 'type'], 'form_0210': ['carry', 'lhs', 'rhs', 'type'],\
+    \ 'form_0211': ['left_field', 'left_source', 'right_field', 'right_source'],\
+    \ 'form_0212': ['left_field', 'left_source', 'right_field', 'right_source'],\
+    \ 'form_0213': ['end', 'start', 'type', 'value'], 'form_0214': ['count', 'displacement',\
+    \ 'frame_name', 'index', 'scale', 'type', 'windows'], 'form_0215': ['length',\
+    \ 'static_text', 'value'], 'form_0216': ['length', 'prefix_end', 'prefix_type',\
+    \ 'static_text', 'value'], 'form_0217': ['name'], 'form_0218': [], 'form_0219':\
+    \ ['cases', 'end', 'middle', 'start'], 'form_0220': ['name'], 'form_0221': ['value'],\
+    \ 'form_0222': ['count', 'displacement', 'frame_name', 'index', 'scale', 'type',\
+    \ 'windows'], 'form_0223': ['cases'], 'form_0224': ['static_text', 'value'],\
+    \ 'form_0225': ['prefix_end', 'prefix_type', 'static_text', 'value'], 'form_0226':\
+    \ ['name'], 'form_0227': [], 'form_0228': ['name', 'value'], 'form_0229': ['name'],\
+    \ 'form_0230': ['name'], 'form_0231': ['value'], 'form_0232': ['captured_value'],\
+    \ 'form_0233': [], 'form_0234': [], 'form_0235': ['bits', 'divisor', 'high',\
+    \ 'low', 'signed_type', 'type'], 'form_0236': ['bits', 'divisor', 'high', 'low',\
+    \ 'signed_type', 'type'], 'form_0237': ['arg', 'type'], 'form_0238': ['arg',\
+    \ 'type'], 'form_0239': ['name'], 'form_0240': ['name'], 'form_0241': ['bits',\
+    \ 'lanes', 'lhs', 'rhs', 'type'], 'form_0242': ['bits', 'lanes', 'lhs', 'rhs',\
+    \ 'type'], 'form_0243': ['bits', 'lanes', 'lhs', 'rhs', 'type'], 'form_0244':\
+    \ ['bits', 'lanes', 'lhs', 'rhs', 'type'], 'form_0245': ['bits', 'lanes', 'lhs',\
+    \ 'rhs', 'type'], 'form_0246': ['index', 'source'], 'form_0247': ['index', 'source'],\
+    \ 'form_0248': ['left_high', 'left_low', 'right_high', 'right_low'], 'form_0249':\
+    \ ['left_high', 'left_low', 'right_high', 'right_low'], 'form_0250': [], 'form_0251':\
+    \ ['statement'], 'form_0252': ['source'], 'form_0253': ['capacity', 'destination',\
+    \ 'end', 'offset', 'stored', 'type'], 'form_0254': ['index', 'type'], 'form_0255':\
+    \ ['index'], 'form_0256': ['end', 'start', 'type', 'value'], 'form_0257': ['abi_bindings',\
+    \ 'abi_separator', 'binding_separator', 'bindings', 'body', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'form_0258': ['abi_bindings', 'abi_separator',\
+    \ 'binding_separator', 'bindings', 'body', 'generics', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'form_0259': ['abi_bindings', 'abi_separator',\
+    \ 'binding_separator', 'bindings', 'body', 'outline_separator', 'outlines',\
+    \ 'params', 'result', 'symbol'], 'form_0260': ['abi_bindings', 'abi_separator',\
+    \ 'binding_separator', 'bindings', 'body', 'outline_separator', 'outlines',\
+    \ 'params', 'result', 'symbol'], 'form_0261': ['abi_bindings', 'abi_separator',\
+    \ 'binding_separator', 'bindings', 'body', 'outline_separator', 'outlines',\
+    \ 'params', 'result', 'symbol'], 'form_0262': ['abi_bindings', 'abi_separator',\
+    \ 'binding_separator', 'bindings', 'body', 'outline_separator', 'outlines',\
+    \ 'params', 'result', 'symbol'], 'form_0263': ['index'], 'form_0264': ['index'],\
+    \ 'form_0265': ['index'], 'form_0075': ['bits', 'divisor', 'high', 'low', 'type'],\
+    \ 'form_0076': ['bits', 'divisor', 'high', 'low', 'type'], 'form_0077': ['divisor',\
+    \ 'high', 'low', 'type'], 'form_0078': ['divisor', 'high', 'low', 'type'], 'form_0142':\
+    \ ['message'], 'form_private_saturating_mul': ['lhs', 'rhs', 'type'], 'form_private_byte_quantifier_safe':\
+    \ ['abi_bindings', 'abi_separator', 'binding_separator', 'bindings', 'body',\
+    \ 'outline_separator', 'outlines', 'params', 'result', 'symbol'], 'form_observed_optional_scalar':\
+    \ ['abi_bindings', 'abi_separator', 'binding_separator', 'bindings', 'body',\
+    \ 'outline_separator', 'outlines', 'params', 'result', 'symbol'], 'form_private_binary_gcd':\
+    \ ['lhs', 'rhs', 'type'], 'form_guarded_word_quotient': ['divisor', 'low', 'type'],\
+    \ 'form_guarded_word_remainder': ['divisor', 'low', 'type'], 'form_closed_io_dispatch':\
+    \ ['abi_bindings', 'abi_separator', 'binding_separator', 'bindings', 'body',\
+    \ 'outline_separator', 'outlines', 'params', 'result', 'symbol'], 'form_closed_decimal_result':\
+    \ ['abi_bindings', 'abi_separator', 'binding_separator', 'bindings', 'body',\
+    \ 'outline_separator', 'outlines', 'params', 'result', 'symbol'], 'form_vector_stack_zero':\
+    \ ['end', 'frame_name', 'start'], 'form_indexed_memory_output': ['abi_bindings',\
+    \ 'abi_separator', 'binding_separator', 'bindings', 'body', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'form_opaque_vector_copy': ['abi_bindings',\
+    \ 'abi_separator', 'binding_separator', 'bindings', 'body', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'form_opaque_word_loads': ['abi_bindings',\
+    \ 'abi_separator', 'binding_separator', 'bindings', 'body', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'form_private_scalar_write': ['end',\
+    \ 'frame_name', 'start', 'stored', 'type'], 'raw_memory_function': ['abi_bindings',\
+    \ 'abi_separator', 'binding_separator', 'bindings', 'body', 'generics', 'outline_separator',\
+    \ 'outlines', 'params', 'result', 'symbol'], 'raw_memory_load_u32': ['base',\
+    \ 'offset'], 'raw_memory_load_u64': ['base', 'offset'], 'raw_memory_load_u8':\
+    \ ['base', 'offset'], 'raw_memory_load_u16': ['base', 'offset'], 'raw_memory_store_u8':\
+    \ ['base', 'offset', 'value'], 'raw_memory_store_u16': ['base', 'offset', 'value'],\
+    \ 'raw_memory_store_u32': ['base', 'offset', 'value'], 'raw_memory_store_u64':\
+    \ ['base', 'offset', 'value'], 'opaque_vector_load': ['end', 'frame_name', 'name',\
+    \ 'start'], 'opaque_half_vector_load': ['end', 'frame_name', 'name', 'start'],\
+    \ 'opaque_full_vector_load': ['end', 'frame_name', 'name', 'start'], 'opaque_vector_store':\
+    \ ['end', 'frame_name', 'start', 'stored'], 'opaque_half_vector_store': ['end',\
+    \ 'frame_name', 'start', 'stored'], 'opaque_full_vector_store': ['end', 'frame_name',\
+    \ 'start', 'stored'], 'opaque_vector_value': ['name'], 'opaque_vector_declaration':\
+    \ ['name'], 'opaque_vector_unknown': [], 'prefix_raw_pointer': ['index'], 'opaque_raw_vector_load':\
+    \ ['alignment', 'base', 'name', 'offset'], 'opaque_raw_vector_store': ['alignment',\
+    \ 'base', 'offset', 'stored'], 'opaque_vector_copy': ['name', 'stored']}\nFORM_SLOTS['closed_numeric_format_function']\
+    \ = list(FORM_SLOTS['form_0262'])\n\n# A first chunk carries its zero index\
+    \ in the method itself. A chunk from\n# an offset keeps the original evaluated\
+    \ index. Width and source slots are\n# shared with the corresponding borrowed-slice\
+    \ or string-byte load.\nfor view, range_form in (('slice', 'form_0083'), ('string',\
+    \ 'form_0163')):\n    FORM_SLOTS['packed_offset_' + view] = list(FORM_SLOTS[range_form])\n\
+    \    FORM_SLOTS['packed_leading_' + view] = [slot for slot in FORM_SLOTS[range_form]\
+    \ if slot != 'index']\n\n\n# The allocator and its initialization keep separate\
+    \ plan nodes. Both\n# still evaluate their original operands after a complete\
+    \ fresh-buffer proof.\nfor view, source in ((\"slice\", \"source\"), (\"string\"\
+    , \"byte_source\")):\n    for extent in (\"whole\", \"suffix\"):\n        FORM_SLOTS[\"\
+    owned_byte_allocation_\" + view + \"_\" + extent] = [\n            \"align\"\
+    , \"capacity_name\", \"size\", source\n        ]\n    FORM_SLOTS[\"initialized_byte_copy_\"\
+    \ + view] = [\n        \"capacity\", \"count\", \"destination\", source\n  \
+    \  ]\nFORM_SLOTS[\"initialized_private_byte_range\"] = [\"capacity\", \"destination\"\
+    , \"end\"]\n\n\nTYPE_ROLES = frozenset((\"type\", \"result\", \"first_type\"\
+    , \"second_type\", \"prefix_type\", \"element\", \"fields\"))\nNAME_ROLES =\
+    \ frozenset((\"symbol\", \"name\", \"index_name\", \"capacity_name\", \"frame_name\"\
+    , \"loop_label\"))\nPLAN_RELATIONS = (\"function_plan\", \"function_plan_node\"\
+    , \"function_plan_edge\", \"function_plan_value\",\n                  \"function_plan_origin\"\
+    , \"function_plan_unknown\")\n\n\ndef identity(value):\n    return json.dumps(value,\
+    \ ensure_ascii=True, separators=(\",\", \":\"))\n\n\ndef select(rows, width,\
+    \ label):\n    selected = {}\n    alternatives = {}\n    for row in rows:\n\
+    \        row = tuple(row)\n        key = row[:width]\n        alternatives.setdefault(key,\
+    \ {})[identity(row[width:])] = row\n    conflicts = [(key, list(values.values()))\
+    \ for key, values in alternatives.items() if len(values) > 1]\n    if conflicts:\n\
+    \        raise ValueError(\"resolve \" + label + \" has alternatives: \" + repr(conflicts))\n\
+    \    for key, values in alternatives.items():\n        selected[key] = next(iter(values.values()))\n\
+    \    return selected\n\n\ndef slots(template):\n    \"\"\"Read an inline candidate's\
+    \ slot declarations without assembling Rust.\"\"\"\n    found = set()\n    i\
+    \ = 0\n    while i < len(template):\n        if template.startswith(\"$$\",\
+    \ i):\n            i += 2\n        elif template.startswith(\"${\", i):\n  \
+    \          begin = i + 2\n            end = begin\n            while end < len(template):\n\
+    \                if template[end] == \"\\\\\":\n                    end += 2\n\
+    \                elif template[end] == \"}\":\n                    break\n \
+    \               else:\n                    end += 1\n            if end >= len(template):\n\
+    \                raise ValueError(\"resolve inline statement has an unclosed\
+    \ slot: \" + repr(template))\n            name = template[begin:end].split(\"\
+    :\", 1)[0]\n            if not name:\n                raise ValueError(\"resolve\
+    \ inline statement has an empty slot\")\n            found.add(name)\n     \
+    \       i = end + 1\n        else:\n            i += 1\n    return found\n\n\
+    \ndef transform(snapshot):\n    units = select(snapshot[\"selection_unit\"],\
+    \ 1, \"unit\")\n    statements = select(snapshot[\"selection_statement\"], 2,\
+    \ \"statement\")\n    values = select(snapshot[\"selection_value\"], 2, \"value/type/name\"\
+    )\n    inline = select(snapshot[\"selection_inline\"], 2, \"inline statement\"\
+    )\n    edges = select(snapshot[\"selection_edge\"], 4, \"child/type/name binding\"\
+    )\n    both = sorted(set(statements) & set(values), key=repr)\n    if both:\n\
+    \        raise ValueError(\"resolve node is both statement and value: \" + repr(both))\n\
+    \    if set(inline) != {key for key, row in statements.items() if row[2] ==\
+    \ \"inline\"}:\n        raise ValueError(\"resolve inline statements and their\
+    \ selected spellings disagree\")\n\n    by_parent = {}\n    for row in edges.values():\n\
+    \        function, node, role, ordinal, child = row\n        if type(ordinal)\
+    \ is not int or ordinal < 0 or not role:\n            raise ValueError(\"resolve\
+    \ invalid child binding: \" + repr(row))\n        by_parent.setdefault((function,\
+    \ node), []).append(row)\n    for key, row in statements.items():\n        form\
+    \ = row[2]\n        if form != \"inline\" and form not in FORM_SLOTS:\n    \
+    \        raise ValueError(\"resolve unknown statement form: \" + repr(row))\n\
+    \        allowed = slots(inline[key][2]) if form == \"inline\" else set(FORM_SLOTS[form])\n\
+    \        unexpected = [edge for edge in by_parent.get(key, ()) if edge[2] not\
+    \ in allowed]\n        if unexpected:\n            raise ValueError(\"resolve\
+    \ bindings absent from the selected form: \" + repr(unexpected))\n    for key,\
+    \ row in values.items():\n        value, fmt = row[2:]\n        if fmt not in\
+    \ (\"text\", \"decimal\", \"hex\"):\n            raise ValueError(\"resolve\
+    \ unknown value format: \" + repr(row))\n        if fmt in (\"decimal\", \"\
+    hex\") and (type(value) is not int or (fmt == \"hex\" and value < 0)):\n   \
+    \         raise ValueError(\"resolve invalid numeric value: \" + repr(row))\n\
+    \        if type(value) not in (str, int):\n            raise ValueError(\"\
+    resolve invalid scalar value: \" + repr(row))\n\n    # The selected Rust syntax\
+    \ graph is acyclic; the separate FunctionPlan may\n    # carry cycles. Visit\
+    \ both the body and the function name before admission.\n    reached, active\
+    \ = set(), set()\n    work = []\n    for function, root, symbol in units.values():\n\
+    \        work.extend(((False, (function, root)), (False, (function, symbol))))\n\
+    \    while work:\n        leaving, key = work.pop()\n        if leaving:\n \
+    \           active.remove(key)\n            reached.add(key)\n            continue\n\
+    \        if key in active:\n            raise ValueError(\"resolve cyclic statement\
+    \ graph at \" + repr(key))\n        if key in reached:\n            continue\n\
+    \        if key not in statements and key not in values:\n            raise\
+    \ ValueError(\"resolve node has no selected statement or value: \" + repr(key))\n\
+    \        children = by_parent.get(key, ())\n        if key in values and children:\n\
+    \            raise ValueError(\"resolve selected value has child bindings: \"\
+    \ + repr(children))\n        active.add(key)\n        work.append((True, key))\n\
+    \        work.extend((False, (row[0], row[4])) for row in children)\n\n    reached,\
+    \ compacted_outlines = inline_one_use_outlines(units, statements, values, inline,\
+    \ edges, reached)\n    # Sharing an earlier helper can make later helper bodies\
+    \ identical. Repeat\n    # the same proof until its finite set of root declarations\
+    \ stops shrinking.\n    # Do not repeat inlining: its original one-use and snapshot\
+    \ witnesses remain\n    # exactly those proved above for this invocation.\n\
+    \    outline_correspondence = {}\n    while True:\n        before = sum(row[2]\
+    \ in ('form_0185', 'form_0189')\n                     for key, row in statements.items()\
+    \ if key in reached)\n        reached, correspondence, shared_outlines = share_identical_outlines(\n\
+    \            units, statements, values, inline, edges, reached, compacted_outlines)\n\
+    \        for source, targets in correspondence.items():\n            outline_correspondence.setdefault(source,\
+    \ set()).update(targets)\n        if not shared_outlines:\n            break\n\
+    \        after = sum(row[2] in ('form_0185', 'form_0189')\n                \
+    \    for key, row in statements.items() if key in reached)\n        if after\
+    \ >= before:\n            raise ValueError('resolve helper sharing did not reduce\
+    \ declarations')\n\n    # Compose only the explicit structural correspondences\
+    \ proved by sharing.\n    # A canonical body from one round can itself be shared\
+    \ in a later round.\n    # Identity pairs and common children may create cycles\
+    \ in this relation;\n    # finite visited sets retain every surviving equivalent\
+    \ without recursion.\n    surviving_correspondence = {}\n    for source in outline_correspondence:\n\
+    \        seen, todo, surviving = set(), list(outline_correspondence[source]),\
+    \ set()\n        while todo:\n            target = todo.pop()\n            if\
+    \ target in seen:\n                continue\n            seen.add(target)\n\
+    \            if target in reached:\n                surviving.add(target)\n\
+    \            todo.extend(outline_correspondence.get(target, ()))\n        surviving_correspondence[source]\
+    \ = surviving\n    outline_correspondence = surviving_correspondence\n\n   \
+    \ folded_literals = specialize_machine_scalars(snapshot, statements, values,\
+    \ inline, edges, reached)\n    for literal, consumers in folded_literals.items():\n\
+    \        outline_correspondence.setdefault(literal, set()).update(consumers)\n\
+    \n    out = {name: [] for name in (\n        \"resolved_unit\", \"resolved_statement\"\
+    , \"resolved_value\", \"resolved_inline\",\n        \"resolved_edge\", \"resolved_type\"\
+    , \"resolved_name\", \"resolved_plan_template\", *PLAN_RELATIONS)}\n    out[\"\
+    resolved_unit\"] = list(units.values())\n    for name, table in ((\"resolved_statement\"\
+    , statements), (\"resolved_value\", values), (\"resolved_inline\", inline)):\n\
+    \        out[name] = [row for key, row in table.items() if key in reached]\n\
+    \    for row in edges.values():\n        if row[:2] not in reached:\n      \
+    \      continue\n        relation = \"resolved_type\" if row[2] in TYPE_ROLES\
+    \ else \"resolved_name\" if row[2] in NAME_ROLES else \"resolved_edge\"\n  \
+    \      out[relation].append(row)\n    out[\"resolved_plan_template\"] = list(snapshot[\"\
+    selection_plan_template\"])\n    existing = {tuple(row) for row in out[\"resolved_plan_template\"\
+    ]}\n    for function, plan, template in snapshot[\"selection_plan_template\"\
+    ]:\n        for target in sorted(outline_correspondence.get((function, template),\
+    \ ()), key=repr):\n            row = (function, plan, target[1])\n         \
+    \   if row not in existing:\n                existing.add(row)\n           \
+    \     out[\"resolved_plan_template\"].append(row)\n    for name in PLAN_RELATIONS:\n\
+    \        out[name] = list(snapshot[\"selection_\" + name])\n    # Check singular\
+    \ plan definitions as part of the same admission; preserve\n    # every origin,\
+    \ unknown, property and cycle, including unmapped plan nodes.\n    for name,\
+    \ width in ((\"function_plan\", 1), (\"function_plan_node\", 2),\n         \
+    \               (\"function_plan_edge\", 4), (\"function_plan_value\", 3)):\n\
+    \        select(out[name], width, name)\n    return {(name.replace(\"function_plan\"\
+    , \"candidate_plan\", 1) if name.startswith(\"function_plan\") else name): rows\
+    \ for name, rows in out.items()}\n\nFORM_SLOTS[\"global_deallocation\"] = [\"\
+    align\", \"pointer\", \"size\"]\n\nFORM_SLOTS[\"partial_cleanup_call\"] = [\"\
+    cleanup\", \"effect\", \"next\"]\n\nFORM_SLOTS[\"empty_call_contextual_continuation\"\
+    ] = [\"cleanup\", \"next\"]\n\nFORM_SLOTS['form_0257_direct_body'] = ['body',\
+    \ 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_0259_direct_body'] = ['body',\
+    \ 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_closed_decimal_result_direct_body']\
+    \ = ['body', 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_closed_io_dispatch_direct_body']\
+    \ = ['body', 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_indexed_memory_output_direct_body']\
+    \ = ['body', 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_observed_optional_scalar_direct_body']\
+    \ = ['body', 'params', 'result', 'symbol']\n\nFORM_SLOTS['form_private_byte_quantifier_safe_direct_body']\
+    \ = ['body', 'params', 'result', 'symbol']\n\nFORM_SLOTS[\"raw_memcpy\"] = [\"\
+    count\", \"destination\", \"source\"]\n\nFORM_SLOTS[\"opaque_constant_vector_load\"\
+    ] = [\"bytes\", \"name\"]\n\nFORM_SLOTS.update({'readonly_pair_declaration':\
+    \ ['name'], 'readonly_pair_capture': ['name', 'value'], 'readonly_pair_value':\
+    \ ['name', 'position']})\n\nFORM_SLOTS.update({'readonly_pair_parameter': ['name'],\
+    \ 'readonly_pair_type': []})\n\nFORM_SLOTS.update({\"native_unwind_resume\"\
+    :[\"arg\"]})\n\n\ndef inline_one_use_outlines(units, statements, values, inline,\
+    \ edges, reached):\n    \"\"\"Inline a one-use primitive helper into one pure\
+    \ helper expression.\n\n    Selected helper bodies admit no writes, raw reads,\
+    \ arbitrary inline syntax,\n    returns, labels or residual control. A zero-parameter\
+    \ donor must be closed\n    over mutable snapshots and helper calls. A parameterized\
+    \ donor can read\n    only its explicit Copy snapshot parameters; its arguments\
+    \ must forward the\n    identical bindings and types already declared by its\
+    \ one receiving helper.\n    Root-level p_/scalar_ captures retain their lexical\
+    \ bindings. Require the\n    complete donor expression to have exactly the former\
+    \ bool/u64 result type;\n    no coercion, temporary, side effect or drop can\
+    \ cross the call boundary.\n    Count the complete selected syntax DAG with\
+    \ multiplicities capped at two;\n    replacing one occurrence must not duplicate\
+    \ the donor body.\n    \"\"\"\n    pure = ({'form_%04d' % n for n in range(1,\
+    \ 17)} |\n            {'form_%04d' % n for n in range(27, 41)} |\n         \
+    \   {'form_%04d' % n for n in (43,44,45,54,55,57,59,60,62,63,64,65,66,\n   \
+    \           69,70,73,74,79,80,81,84,85,86,88,89,91,92,93,94,95,96,98,107,\n\
+    \              132,133,136,137,142,145,147,148,160,172,181,182,183,184,\n  \
+    \            187,190,202,204,205,206,207,208,209,210,\n              229,232,234,237,238,\n\
+    \              241,242,243,244,245,248,249)} | {\"readonly_pair_value\"})\n\
+    \    # Any donor read of a mutable cell requires a snapshot argument. Refuse\n\
+    \    # instead of assuming a zero-parameter declaration proves that fact.\n\
+    \    cells = {'form_%04d' % n for n in (70,80,81,116,217,220,226,229,230,239,240)}\n\
+    \    by_parent = {}\n    incoming = {}\n    for row in edges.values():\n   \
+    \     f,n,role,ordinal,c = row\n        by_parent.setdefault((f,n),[]).append(row)\n\
+    \        incoming.setdefault((f,c),[]).append(row)\n    done, order = set(),\
+    \ []\n    for unit in units.values():\n        f,root,symbol=unit\n        todo=[(False,(f,root)),(False,(f,symbol))]\n\
+    \        while todo:\n            leaving,key=todo.pop()\n            if leaving:\n\
+    \                if key not in done:done.add(key);order.append(key)\n      \
+    \      elif key not in done:\n                todo.append((True,key))\n    \
+    \            todo.extend((False,(row[0],row[4])) for row in by_parent.get(key,()))\n\
+    \    counts={}\n    for f,root,symbol in units.values():\n        for key in\
+    \ ((f,root),(f,symbol)):counts[key]=min(2,counts.get(key,0)+1)\n    # Generated\
+    \ declarations bind only explicitly typed Copy snapshots. Their\n    # names\
+    \ are fixed grammar values, never arbitrary inline syntax.\n    def one(key,\
+    \ role):\n        rows=[e for e in by_parent.get(key,()) if e[2]==role]\n  \
+    \      return (rows[0][0],rows[0][4]) if len(rows)==1 and rows[0][3]==0 else\
+    \ None\n    def numeric_name(key):\n        name=one(key,'name');row=values.get(name)\n\
+    \        if row is None or row[3] not in ('hex','decimal') or type(row[2]) is\
+    \ not int or row[2]<0:return None\n        # Identity follows the selected Rust\
+    \ identifier spelling. Distinct\n        # numeric leaf formats may spell the\
+    \ same suffix.\n        return format(row[2],'x') if row[3]=='hex' else str(row[2])\n\
+    \    def cell_name(key, namespace):\n        suffix=numeric_name(key)\n    \
+    \    if suffix is None or len(by_parent.get(key,()))!=1:return None\n      \
+    \  return namespace,suffix\n    parameter_forms={'form_0154':('loop','form_0156'),\n\
+    \        'form_0155':('read','form_0156'),'form_0217':('read','form_0218'),\n\
+    \        'form_0226':('read','form_0227'),'readonly_pair_parameter':('read','readonly_pair_type')}\n\
+    \    def parameters(key):\n        params=sorted((e for e in by_parent.get(key,())\
+    \ if e[2]=='params'),key=lambda e:e[3])\n        types=sorted((e for e in by_parent.get(key,())\
+    \ if e[2]=='types'),key=lambda e:e[3])\n        if len(params)!=len(types) or\
+    \ [e[3] for e in params]!=[e[3] for e in types]:return None\n        result=[]\n\
+    \        for param,typ in zip(params,types):\n            p,t=(param[0],param[4]),(typ[0],typ[4])\n\
+    \            spec=parameter_forms.get(statements.get(p,(None,None,None))[2])\n\
+    \            if spec is None or statements.get(t,(None,None,None))[2]!=spec[1]\
+    \ or by_parent.get(t):return None\n            name=cell_name(p,spec[0])\n \
+    \           if name is None or name in [n for n,_ in result]:return None\n \
+    \           result.append((name,spec[1]))\n        return result\n    roots={(f,r)\
+    \ for f,r,_ in units.values()}\n    helper_info={};helper_by_name={};helper_spellings={}\n\
+    \    for key,row in statements.items():\n        if key not in reached or row[2]\
+    \ not in ('form_0185','form_0189'):continue\n        suffix=numeric_name(key)\n\
+    \        if suffix is not None:helper_spellings.setdefault((key[0],suffix),[]).append(key)\n\
+    \    for key,row in statements.items():\n        owners=incoming.get(key,())\n\
+    \        if key not in reached or row[2] not in ('form_0185','form_0189') or\
+    \ len(owners)!=1:continue\n        owner=owners[0]\n        if owner[:2] not\
+    \ in roots or owner[2]!='outlines':continue\n        name=one(key,'name');body=one(key,'value');params=parameters(key)\n\
+    \        expected={'name','value'}|({'params','types'} if params else set())\n\
+    \        if name is None or body is None or params is None or {e[2] for e in\
+    \ by_parent.get(key,())}!=expected:continue\n        suffix=numeric_name(key)\n\
+    \        if suffix is None or helper_spellings.get((key[0],suffix))!=[key]:continue\n\
+    \        helper_info[key]=(body,params,owner[3],row[2])\n        helper_by_name.setdefault(name,[]).append(key)\n\
+    \    def callee(key):\n        name=one(key,'name');choices=helper_by_name.get(name,())\n\
+    \        return choices[0] if len(choices)==1 else None\n    safe,closed,expression_type={},{},{}\n\
+    \    cell_reads,nested_calls={},{}\n    scalar_forms={'form_%04d'%n for n in\
+    \ (*range(1,17),59,60,62,63,64,65,66,69,73,74,79,84,85,86,88,132,136,160,182,205,206,207,208,209,210,234,237,238)}\n\
+    \    bool_forms={'form_%04d'%n for n in (*range(27,38),54,55,190)}\n    passthrough={'form_0039':'arg','form_0089':'value','form_0147':'typed','form_0148':'arg','form_0232':'captured_value'}\n\
+    \    def type_of(key,form):\n        if form in scalar_forms:return 'u64'\n\
+    \        if form in bool_forms:return 'bool'\n        if form in ('form_0183','form_0184'):\n\
+    \            target=callee(key)\n            if target is not None:\n      \
+    \          result='bool' if helper_info[target][3]=='form_0189' else 'u64'\n\
+    \                if form=='form_0184':return 'u64' if result=='bool' else None\n\
+    \                return result\n        if form in ('form_0142','form_0145'):return\
+    \ '!'\n        row=values.get(key)\n        if row is not None and row[2] in\
+    \ ('true','false') and row[3]=='text':return 'bool'\n        bound={}\n    \
+    \    for e in by_parent.get(key,()):bound.setdefault(e[2],[]).append((e[0],e[4]))\n\
+    \        if form in passthrough:\n            child=bound.get(passthrough[form],())\n\
+    \            if len(child)==1:return expression_type.get(child[0])\n       \
+    \ if form in ('form_0040','form_0187'):\n            left,right=bound.get('then',()),bound.get('else',())\n\
+    \            if len(left)==len(right)==1:\n                a,b=expression_type.get(left[0]),expression_type.get(right[0])\n\
+    \                if a==b:return a\n                if a=='!':return b\n    \
+    \            if b=='!':return a\n        if form in ('form_0043','form_0044','form_0045'):\n\
+    \            left,right=bound.get('lhs',()),bound.get('rhs',())\n          \
+    \  if len(left)==len(right)==1:\n                a,b=expression_type.get(left[0]),expression_type.get(right[0])\n\
+    \                if a==b and a in ('bool','u64'):return a\n        return None\n\
+    \    primitives={'bool','u8','u16','u32','u64','u128','usize','i8','i16','i32','i64','i128','isize','true','false'}\n\
+    \    def safe_value(key):\n        row=values.get(key)\n        if row is None:return\
+    \ False\n        if row[3] in ('hex','decimal'):return True\n        if row[2]\
+    \ in primitives:return True\n        # This form alone quotes its message slot\
+    \ as a Rust string literal;\n        # other arbitrary text values do not establish\
+    \ expression safety.\n        uses=incoming.get(key,())\n        return bool(uses)\
+    \ and all(e[2]=='message' and\n            statements.get((e[0],e[1]),(None,None,None))[2]=='form_0142'\
+    \ for e in uses)\n    for key in order:\n        children=[(row[0],row[4]) for\
+    \ row in by_parent.get(key,())]\n        form=statements.get(key,(None,None,None))[2]\n\
+    \        expression_type[key]=type_of(key,form)\n        safe[key]=(safe_value(key)\
+    \ or form in pure) and all(safe[c] for c in children)\n        closed[key]=safe[key]\
+    \ and form not in cells and form not in ('form_0183','form_0184','readonly_pair_value')\
+    \ and all(closed[c] for c in children)\n        # Only safe bodies can be donors.\
+    \ Stop accumulating transitive sets\n        # at other syntax, including enclosing\
+    \ function/declaration containers.\n        observed=set().union(*(cell_reads[c]\
+    \ for c in children)) if safe[key] else set()\n        calls=set().union(*(nested_calls[c]\
+    \ for c in children)) if safe[key] else set()\n        if form in ('form_0070','form_0080','form_0081','form_0229','readonly_pair_value'):\n\
+    \            # A pair projection has a second constant position slot. Its name\n\
+    \            # is still a snapshot binding, checked without erasing that slot.\n\
+    \            suffix=numeric_name(key)\n            namespace='loop' if form\
+    \ in ('form_0070','form_0080') else 'read'\n            observed.add((namespace,suffix)\
+    \ if suffix is not None else None)\n        if form in ('form_0183','form_0184'):calls.add(callee(key))\n\
+    \        cell_reads[key]=observed;nested_calls[key]=calls\n    for key in reversed(order):\n\
+    \        for row in by_parent.get(key,()):\n            child=(row[0],row[4]);counts[child]=min(2,counts.get(child,0)+counts.get(key,0))\n\
+    \    def role(key,name):\n        return [row for row in by_parent.get(key,())\
+    \ if row[2]==name]\n    declarations=[]\n    caller_bodies=set()\n    forwarding_receivers={}\n\
+    \    roots={(f,r) for f,r,_ in units.values()}\n    for key,row in statements.items():\n\
+    \        if key not in reached or row[2] not in ('form_0185','form_0189'):continue\n\
+    \        owners=incoming.get(key,())\n        if len(owners)!=1 or (owners[0][0],owners[0][1])\
+    \ not in roots or owners[0][2]!='outlines':continue\n        value=role(key,'value')\n\
+    \        if len(value)!=1:continue\n        body=(key[0],value[0][4])\n    \
+    \    param_forms={'form_0154','form_0155','form_0217','form_0226','readonly_pair_parameter'}\n\
+    \        type_forms={'form_0156','form_0218','form_0227','readonly_pair_type'}\n\
+    \        params=role(key,'params');types=role(key,'types')\n        valid_params=(len(params)==len(types)\
+    \ and\n            sorted(e[3] for e in params)==sorted(e[3] for e in types)\
+    \ and\n            all(statements.get((e[0],e[4]),(None,None,None))[2] in param_forms\
+    \ for e in params) and\n            all(statements.get((e[0],e[4]),(None,None,None))[2]\
+    \ in type_forms for e in types))\n        # Only these parameter forms bind\
+    \ read_/loop_; the closed donor has\n        # neither namespace. p_/scalar_/tag_/payload_/bytes_\
+    \ stay root captures.\n        if safe.get(body) and valid_params:caller_bodies.add(body)\n\
+    \        info=helper_info.get(key)\n        if info is not None and safe.get(body):\n\
+    \            forwarding_receivers.setdefault(body,[]).append(key)\n        forwarded=bool(info\
+    \ is not None and info[1] and safe.get(body) and\n            cell_reads[body].issubset({n\
+    \ for n,_ in info[1]}) and\n            all(target is not None and helper_info[target][2]<info[2]\
+    \ for target in nested_calls[body]))\n        if not forwarded and (role(key,'params')\
+    \ or role(key,'types') or not closed.get(body)):continue\n        name=role(key,'name')\n\
+    \        if len(name)!=1 or name[0][3]!=0 or value[0][3]!=0:continue\n     \
+    \   if not forwarded and {e[2] for e in by_parent.get(key,())}!={'name','value'}:continue\n\
+    \        declarations.append((key,(key[0],name[0][4]),body,row[2],forwarded))\n\
+    \    inside=set()\n    for body in caller_bodies:\n        todo=[body]\n   \
+    \     while todo:\n            key=todo.pop()\n            if key in inside:continue\n\
+    \            inside.add(key)\n            todo.extend((row[0],row[4]) for row\
+    \ in by_parent.get(key,()))\n    # Map each selected body occurrence to its\
+    \ explicit lexical helper scope.\n    # Saturated occurrence counts below separately\
+    \ reject any shared call node.\n    scopes={}\n    for body,receivers in forwarding_receivers.items():\n\
+    \        seen=set();todo=[body]\n        while todo:\n            key=todo.pop()\n\
+    \            if key in seen or counts.get(key)!=1:continue\n            seen.add(key);scopes.setdefault(key,set()).update(receivers)\n\
+    \            todo.extend((e[0],e[4]) for e in by_parent.get(key,()))\n    remove=set();changed=[]\n\
+    \    roots={(f,r) for f,r,_ in units.values()}\n    for decl,name,body,form,forwarded\
+    \ in declarations:\n        uses=incoming.get(name,())\n        if counts.get(name)!=2\
+    \ or counts.get(decl)!=1 or len(uses)!=2:continue\n        calls=[(e[0],e[1])\
+    \ for e in uses if (e[0],e[1])!=decl and e[2]=='name' and e[3]==0]\n       \
+    \ if len(calls)!=1:continue\n        call=calls[0];call_form=statements.get(call,(None,None,None))[2]\n\
+    \        if call not in inside or counts.get(call)!=1 or call_form not in ('form_0183','form_0184'):continue\n\
+    \        if call_form=='form_0184' and form!='form_0189':continue\n        if\
+    \ forwarded:\n            receivers=scopes.get(call,set())\n            if len(receivers)!=1:continue\n\
+    \            receiver=next(iter(receivers));donor_info=helper_info[decl];receiver_info=helper_info[receiver]\n\
+    \            if donor_info[2]>=receiver_info[2]:continue\n            args=sorted(role(call,'args'),key=lambda\
+    \ e:e[3])\n            if len(args)!=len(donor_info[1]) or [e[3] for e in args]!=[e[3]\
+    \ for e in sorted(role(decl,'params'),key=lambda e:e[3])]:continue\n       \
+    \     if len(by_parent.get(call,()))!=len(args)+1:continue\n            receiver_params=dict(receiver_info[1]);compatible=True\n\
+    \            for arg,(param,typ) in zip(args,donor_info[1]):\n             \
+    \   arg_key=(arg[0],arg[4]);arg_form=statements.get(arg_key,(None,None,None))[2]\n\
+    \                expected='form_0080' if param[0]=='loop' else 'form_0081'\n\
+    \                if arg_form!=expected or cell_name(arg_key,param[0])!=param\
+    \ or receiver_params.get(param)!=typ:\n                    compatible=False;break\n\
+    \            if not compatible:continue\n        elif len(by_parent.get(call,()))!=1:continue\n\
+    \        owners=incoming.get(decl,())\n        if len(owners)!=1 or (owners[0][0],owners[0][1])\
+    \ not in roots or owners[0][2]!='outlines':continue\n        result_type='bool'\
+    \ if form=='form_0189' else 'u64'\n        if expression_type.get(body)!=result_type:continue\n\
+    \        # Keep a proved identity in the ordinary expression grammar. Its\n\
+    \        # emitted parentheses are byte-identical to the old inline spelling;\n\
+    \        # later structural sharing can therefore inspect the actual body.\n\
+    \        if call_form=='form_0183':\n            statements[call]=(*call,'form_0232')\n\
+    \            inline.pop(call,None)\n            body_role='captured_value'\n\
+    \        else:\n            statements[call]=(*call,'inline')\n            inline[call]=(*call,'((${value})\
+    \ as u64)')\n            body_role='value'\n        for row in by_parent[call]:edges.pop(row[:4])\n\
+    \        new=(*call,body_role,0,body[1]);edges[new[:4]]=new\n        remove.add(owners[0][:4]);changed.append((decl,call,body))\n\
+    \    for key in remove:edges.pop(key)\n    if not changed:return reached,changed\n\
+    \    reached=set();todo=[(f,n) for f,r,s in units.values() for n in (r,s)]\n\
+    \    current={}\n    for row in edges.values():current.setdefault(row[:2],[]).append((row[0],row[4]))\n\
+    \    while todo:\n        key=todo.pop()\n        if key in reached:continue\n\
+    \        reached.add(key);todo.extend(current.get(key,()))\n    return reached,changed\n\
+    \n\ndef share_identical_outlines(units, statements, values, inline, edges, reached,\
+    \ compacted_outlines):\n    \"\"\"Share equal pure helper bodies without sharing\
+    \ execution or plan identity.\n\n    Structural equality preserves parameter\
+    \ order and Copy types. A formal name\n    may differ only in its declaration\
+    \ and the explicit learned reads bound to\n    that formal. Literal values,\
+    \ captures and helper callee names stay exact.\n    Only parentheses and the\
+    \ learned identity wrappers may differ. Calls still\n    evaluate their own\
+    \ original arguments. The earlier root declaration supplies\n    the same captures;\
+    \ no arbitrary inline ancestor may shadow its call name.\n    Return an explicit\
+    \ correspondence for every removed syntax node, including\n    transparent wrappers,\
+    \ so old instruction owners retain an emitted occurrence.\n    Unknown effects\
+    \ and all original FunctionPlan records are kept by the caller.\n    \"\"\"\n\
+    \    pure = ({'form_%04d' % n for n in range(1, 17)} |\n            {'form_%04d'\
+    \ % n for n in range(27, 41)} |\n            {'form_%04d' % n for n in (43,44,45,54,55,57,59,60,62,63,64,65,66,\n\
+    \              69,70,73,74,79,80,81,84,85,86,88,89,91,92,93,94,95,96,98,107,\n\
+    \              132,133,136,137,142,145,147,148,160,172,181,182,183,184,\n  \
+    \            187,190,202,204,205,206,207,208,209,210,\n              229,232,234,237,238,241,242,243,244,245,248,249)}\
+    \ |\n            {'readonly_pair_value'})\n    root_forms = {'form_%04d' % n\
+    \ for n in range(257, 263)} | {\n        'raw_memory_function', 'form_private_byte_quantifier_safe',\n\
+    \        'form_observed_optional_scalar', 'form_closed_io_dispatch',\n     \
+    \   'form_closed_decimal_result', 'form_indexed_memory_output',\n        'form_opaque_vector_copy',\
+    \ 'form_opaque_word_loads'}\n    declarations = {'form_0185', 'form_0189'}\n\
+    \    wrappers = {'form_0039':'arg', 'form_0089':'value', 'form_0147':'typed',\n\
+    \                'form_0148':'arg', 'form_0232':'captured_value'}\n    by, incoming\
+    \ = {}, {}\n    for edge in edges.values():\n        if edge[:2] not in reached:\n\
+    \            continue\n        by.setdefault(edge[:2], []).append(edge)\n  \
+    \      incoming.setdefault((edge[0], edge[4]), []).append(edge)\n    for children\
+    \ in by.values():\n        children.sort(key=lambda e: (e[2], e[3]))\n    def\
+    \ role(key, name):\n        return [e for e in by.get(key, ()) if e[2] == name]\n\
+    \    def one(key, name):\n        found = role(key, name)\n        return (key[0],\
+    \ found[0][4]) if len(found) == 1 and found[0][3] == 0 else None\n    def form(key):\n\
+    \        return statements.get(key, (None, None, None))[2]\n    def suffix(key):\n\
+    \        value = values.get(one(key, 'name'))\n        if value is None or value[3]\
+    \ not in ('hex', 'decimal') or type(value[2]) is not int or value[2] < 0:\n\
+    \            return None\n        return format(value[2], 'x') if value[3] ==\
+    \ 'hex' else str(value[2])\n    roots = {(f, r) for f, r, _ in units.values()}\n\
+    \    eligible_roots = {r for r in roots if form(r) in root_forms and\n     \
+    \                 all(form((e[0], e[4])) in declarations for e in role(r, 'outlines'))}\n\
+    \    if not eligible_roots:\n        return reached, {}, []\n    # Hard-coded\
+    \ generated identifiers in opaque text could escape the explicit\n    # name\
+    \ edges. Refuse that unit, rather than guess their lexical meanings.\n    opaque_names\
+    \ = {f for (f, n), row in inline.items()\n                    if (f, n) in reached\
+    \ and 'evaluate_' in row[2]}\n    opaque_names.update(f for (f, n), row in values.items()\
+    \ if (f, n) in reached\n                        and row[3] == 'text' and 'evaluate_'\
+    \ in str(row[2]))\n    eligible_roots = {r for r in eligible_roots if r[0] not\
+    \ in opaque_names}\n    order, done = [], set()\n    for f, root, symbol in\
+    \ units.values():\n        todo = [(False, (f, root)), (False, (f, symbol))]\n\
+    \        while todo:\n            leaving, key = todo.pop()\n            if\
+    \ key in done:\n                continue\n            if leaving:\n        \
+    \        done.add(key)\n                order.append(key)\n            else:\n\
+    \                todo.append((True, key))\n                todo.extend((False,\
+    \ (e[0], e[4])) for e in by.get(key, ()))\n    # Only the earlier inlining proof\
+    \ in this same transform can certify an\n    # inline bool-to-u64 cast. The\
+    \ exact template, arity and former body must\n    # still agree. Arbitrary selected\
+    \ inline text remains opaque.\n    proved_casts = {call for _, call, body in\
+    \ compacted_outlines\n                    if inline.get(call) == (*call, '((${value})\
+    \ as u64)')\n                    and form(call) == 'inline'\n              \
+    \      and len(by.get(call, ())) == 1 and one(call, 'value') == body}\n    helper_names\
+    \ = {}\n    for key in reached:\n        if form(key) in declarations:\n   \
+    \         helper_names.setdefault((key[0], suffix(key)), []).append(key)\n \
+    \   def callee(key):\n        name = suffix(key)\n        candidates = helper_names.get((key[0],\
+    \ name), ())\n        return candidates[0] if name is not None and len(candidates)\
+    \ == 1 else None\n    parameter_forms = {'form_0154':('loop', 'form_0156'),\n\
+    \        'form_0155':('read', 'form_0156'), 'form_0217':('read', 'form_0218'),\n\
+    \        'form_0226':('read', 'form_0227'),\n        'readonly_pair_parameter':('read',\
+    \ 'readonly_pair_type')}\n    info = {}\n    for key in reached:\n        if\
+    \ form(key) not in declarations:\n            continue\n        owners = incoming.get(key,\
+    \ ())\n        if len(owners) != 1 or owners[0][:2] not in eligible_roots or\
+    \ owners[0][2] != 'outlines':\n            continue\n        name, body = one(key,\
+    \ 'name'), one(key, 'value')\n        if name is None or body is None or callee(key)\
+    \ != key:\n            continue\n        params, types = role(key, 'params'),\
+    \ role(key, 'types')\n        if [e[3] for e in params] != [e[3] for e in types]:\n\
+    \            continue\n        bindings, valid = {}, True\n        for p, t\
+    \ in zip(params, types):\n            pk, tk = (p[0], p[4]), (t[0], t[4])\n\
+    \            spec = parameter_forms.get(form(pk))\n            if spec is None\
+    \ or form(tk) != spec[1] or by.get(tk) or len(by.get(pk, ())) != 1:\n      \
+    \          valid = False\n                break\n            binding = (spec[0],\
+    \ suffix(pk))\n            if binding[1] is None or binding in bindings:\n \
+    \               valid = False\n                break\n            bindings[binding]\
+    \ = spec[1]\n        expected = {'name', 'value'} | ({'params', 'types'} if\
+    \ params else set())\n        if valid and {e[2] for e in by.get(key, ())} ==\
+    \ expected:\n            info[key] = (owners[0], name, body, bindings)\n   \
+    \ def semantic_edges(key):\n        # Calls are positional. Generated argument\
+    \ indices choose their order;\n        # the selected emitter has no named-argument\
+    \ semantics for these forms.\n        count = 0\n        for edge in by.get(key,\
+    \ ()):\n            index = edge[3]\n            if form(key) in ('form_0183',\
+    \ 'form_0184') and edge[2] == 'args':\n                index = count\n     \
+    \           count += 1\n            yield edge, (edge[2], index)\n    primitives\
+    \ = {'bool','u8','u16','u32','u64','u128','usize','i8','i16','i32','i64','i128','isize','true','false'}\n\
+    \    safe, reads, calls, fingerprints, interned, transparent = {}, {}, {}, {},\
+    \ {}, {}\n    for key in order:\n        children = by.get(key, ())\n      \
+    \  child_keys = [(e[0], e[4]) for e in children]\n        value = values.get(key)\n\
+    \        safe_leaf = value is not None and (value[3] in ('hex', 'decimal') or\
+    \ value[2] in primitives)\n        if value is not None and not safe_leaf:\n\
+    \            uses = incoming.get(key, ())\n            safe_leaf = bool(uses)\
+    \ and all(e[2] == 'message' and form(e[:2]) == 'form_0142' for e in uses)\n\
+    \        safe[key] = (safe_leaf or form(key) in pure or key in proved_casts)\
+    \ and all(safe[c] for c in child_keys)\n        # Literal identity wrappers\
+    \ carry no behavior or type coercion. Keep an\n        # explicit node correspondence\
+    \ even when their parentheses disappear.\n        wrapper = wrappers.get(form(key))\n\
+    \        if wrapper is not None and len(children) == 1 and children[0][2:4]\
+    \ == (wrapper, 0):\n            transparent[key] = child_keys[0]\n         \
+    \   fingerprints[key] = fingerprints[child_keys[0]]\n        else:\n       \
+    \     signature = (('proved_bool_to_u64' if key in proved_casts else form(key)),\
+    \ tuple(value[2:]) if value else (),\n                         tuple((*position,\
+    \ fingerprints[(e[0], e[4])]) for e, position in semantic_edges(key)))\n   \
+    \         if signature not in interned:\n                interned[signature]\
+    \ = len(interned) + 1\n            fingerprints[key] = interned[signature]\n\
+    \        reads[key] = set().union(*(reads[c] for c in child_keys)) if safe[key]\
+    \ else set()\n        calls[key] = set().union(*(calls[c] for c in child_keys))\
+    \ if safe[key] else set()\n        if form(key) in ('form_0070', 'form_0080',\
+    \ 'form_0081', 'form_0229', 'readonly_pair_value'):\n            namespace =\
+    \ 'loop' if form(key) in ('form_0070', 'form_0080') else 'read'\n          \
+    \  reads[key].add((namespace, suffix(key)))\n        if form(key) in ('form_0183',\
+    \ 'form_0184'):\n            calls[key].add(callee(key))\n    # A call in any\
+    \ opaque inline lexical context may resolve a different local\n    # name. Prove\
+    \ the absence of such a context along every DAG path.\n    blocked = {}\n  \
+    \  for key in reversed(order):\n        blocked[key] = blocked.get(key, False)\
+    \ or (form(key) == 'inline' and key not in proved_casts)\n        for edge in\
+    \ by.get(key, ()):\n            child = (edge[0], edge[4])\n            blocked[child]\
+    \ = blocked.get(child, False) or blocked[key]\n    uses = {}\n    for key in\
+    \ reached:\n        if form(key) in ('form_0183', 'form_0184'):\n          \
+    \  target = callee(key)\n            if target is not None:\n              \
+    \  uses.setdefault(target, []).append(key)\n    # Alpha fingerprints are local\
+    \ to a helper's ordered formal bindings. The\n    # only leaves normalized are\
+    \ generated name edges of explicit parameter\n    # reads. Numeric literals,\
+    \ callee names and other captures retain their\n    # original fingerprints\
+    \ even when they happen to equal a formal's name.\n    # The intern table distinguishes\
+    \ formal markers from every actual form.\n    read_namespaces = {'form_0070':\
+    \ 'loop', 'form_0080': 'loop',\n                       'form_0081': 'read',\
+    \ 'form_0229': 'read',\n                       'readonly_pair_value': 'read'}\n\
+    \    def formal_read(key, positions):\n        namespace = read_namespaces.get(form(key))\n\
+    \        return positions.get((namespace, suffix(key))) if namespace is not\
+    \ None else None\n    def alpha_fingerprints(body, positions):\n        result,\
+    \ todo = {}, [(False, body)]\n        bound = set(positions)\n        while\
+    \ todo:\n            leaving, key = todo.pop()\n            if key in result:\n\
+    \                continue\n            # Existing safe-read accounting proves\
+    \ this subtree contains no\n            # reference to one of these formals.\
+    \ Keep its exact old identity.\n            if not (reads[key] & bound):\n \
+    \               result[key] = fingerprints[key]\n                continue\n\
+    \            children = by.get(key, ())\n            if not leaving:\n     \
+    \           todo.append((True, key))\n                todo.extend((False, (e[0],\
+    \ e[4])) for e in children)\n                continue\n            if key in\
+    \ transparent:\n                result[key] = result[transparent[key]]\n   \
+    \             continue\n            parameter = formal_read(key, positions)\n\
+    \            parts = []\n            for edge, position in semantic_edges(key):\n\
+    \                child = (edge[0], edge[4])\n                if parameter is\
+    \ not None and edge[2:4] == ('name', 0):\n                    signature = ('alpha_formal_name',\
+    \ parameter)\n                    if signature not in interned:\n          \
+    \              interned[signature] = len(interned) + 1\n                   \
+    \ identity = interned[signature]\n                else:\n                  \
+    \  identity = result[child]\n                parts.append((*position, identity))\n\
+    \            value = values.get(key)\n            signature = (('proved_bool_to_u64'\
+    \ if key in proved_casts else form(key)),\n                         tuple(value[2:])\
+    \ if value else (), tuple(parts))\n            if signature not in interned:\n\
+    \                interned[signature] = len(interned) + 1\n            result[key]\
+    \ = interned[signature]\n        return result\n    alpha, positions_for = {},\
+    \ {}\n    groups, mapping, changes = {}, {}, []\n    def correspond(left, right,\
+    \ left_helper, right_helper):\n        left_positions, right_positions = positions_for[left_helper],\
+    \ positions_for[right_helper]\n        left_fp, right_fp = alpha[left_helper],\
+    \ alpha[right_helper]\n        todo, seen = [(left, right, False)], set()\n\
+    \        while todo:\n            a, b, formal_name = todo.pop()\n         \
+    \   if (a, b, formal_name) in seen:\n                continue\n            seen.add((a,\
+    \ b, formal_name))\n            mapping.setdefault(a, set()).add(b)\n      \
+    \      if formal_name:\n                # The parent comparison certified the\
+    \ same parameter position\n                # and type. These are binding names,\
+    \ never scalar constants.\n                assert a in values and b in values\
+    \ and not by.get(a) and not by.get(b)\n                continue\n          \
+    \  assert left_fp.get(a, fingerprints[a]) == right_fp.get(b, fingerprints[b])\n\
+    \            if a in transparent:\n                todo.append((transparent[a],\
+    \ b, False))\n                continue\n            if b in transparent:\n \
+    \               todo.append((a, transparent[b], False))\n                continue\n\
+    \            aa, bb = by.get(a, ()), by.get(b, ())\n            assert len(aa)\
+    \ == len(bb)\n            ap, bp = formal_read(a, left_positions), formal_read(b,\
+    \ right_positions)\n            for (ae, apos), (be, bpos) in zip(semantic_edges(a),\
+    \ semantic_edges(b)):\n                assert apos == bpos\n               \
+    \ formal_name = ap is not None and ae[2:4] == ('name', 0)\n                if\
+    \ formal_name:\n                    assert ap == bp\n                todo.append(((ae[0],\
+    \ ae[4]), (be[0], be[4]), formal_name))\n    ordered = sorted(info, key=lambda\
+    \ key: (repr(key[0]), info[key][0][3], repr(key)))\n    for key in ordered:\n\
+    \        owner, name, body, bindings = info[key]\n        if not safe.get(body)\
+    \ or not reads[body].issubset(bindings):\n            continue\n        if any(target\
+    \ not in info or info[target][0][:2] != owner[:2] or\n               info[target][0][3]\
+    \ >= owner[3] for target in calls[body]):\n            continue\n        positions_for[key]\
+    \ = {binding: (index, binding[0], typ)\n                              for index,\
+    \ (binding, typ) in enumerate(bindings.items())}\n        alpha[key] = alpha_fingerprints(body,\
+    \ positions_for[key])\n        # Parameter forms and indices retain lexical\
+    \ namespace and order;\n        # independently checked type leaves retain the\
+    \ exact Copy type.\n        # These edge indices order each list; they need\
+    \ not spell the same\n        # generated identities in different helpers. The\
+    \ emitter sorts each\n        # list by its index, so compare the already-sorted\
+    \ positional sequence.\n        # Within each helper the parameter/type indices\
+    \ were checked equal.\n        shape = (owner[:2], form(key), alpha[key][body],\n\
+    \                 tuple(form((e[0], e[4])) for e in role(key, 'params')),\n\
+    \                 tuple(fingerprints[(e[0], e[4])] for e in role(key, 'types')))\n\
+    \        canonical = groups.get(shape)\n        if canonical is None:\n    \
+    \        groups[shape] = key\n            continue\n        sites = uses.get(key,\
+    \ ())\n        if not sites or any(blocked.get(site) for site in sites):\n \
+    \           continue\n        # Every numeric name leaf use must be a generated\
+    \ declaration/call name.\n        # It cannot also be a value, a function pointer,\
+    \ or a textual escape.\n        name_users = incoming.get(name, ())\n      \
+    \  if any(e[2:4] != ('name', 0) or e[:2] not in ({key} | set(sites)) for e in\
+    \ name_users):\n            continue\n        canonical_name = info[canonical][1]\n\
+    \        # Calls keep their argument graph, bool-to-word cast, and original\
+    \ plan\n        # identity. Only the proved unique earlier closure binding changes.\n\
+    \        for site in sites:\n            edge = role(site, 'name')[0]\n    \
+    \        edges[edge[:4]] = (*edge[:4], canonical_name[1])\n            mapping.setdefault((edge[0],\
+    \ edge[4]), set()).add(canonical_name)\n        edges.pop(owner[:4])\n     \
+    \   mapping.setdefault(key, set()).add(canonical)\n        mapping.setdefault(name,\
+    \ set()).add(canonical_name)\n        a = [e for e in by[key] if e[2] != 'name']\n\
+    \        b = [e for e in by[canonical] if e[2] != 'name']\n        for ae, be\
+    \ in zip(a, b):\n            assert ae[2] == be[2]\n            if ae[2] not\
+    \ in ('params', 'types'):\n                assert ae[3] == be[3]\n         \
+    \   left, right = (ae[0], ae[4]), (be[0], be[4])\n            if ae[2] == 'params':\n\
+    \                # These nodes have one already-validated generated name edge.\n\
+    \                # Bindings correspond by argument position and exact Copy type.\n\
+    \                assert form(left) == form(right)\n                ln, rn =\
+    \ one(left, 'name'), one(right, 'name')\n                assert ln is not None\
+    \ and rn is not None\n                mapping.setdefault(left, set()).add(right)\n\
+    \                mapping.setdefault(ln, set()).add(rn)\n            else:\n\
+    \                correspond(left, right, key, canonical)\n        changes.append((key,\
+    \ canonical))\n    if not changes:\n        return reached, {}, []\n    current\
+    \ = {}\n    for edge in edges.values():\n        current.setdefault(edge[:2],\
+    \ []).append((edge[0], edge[4]))\n    kept, todo = set(), [(f, n) for f, r,\
+    \ s in units.values() for n in (r, s)]\n    while todo:\n        key = todo.pop()\n\
+    \        if key not in kept:\n            kept.add(key)\n            todo.extend(current.get(key,\
+    \ ()))\n    # Canonicals are never removed in this pass. Descendants can be\
+    \ shared with\n    # a removed declaration, so follow the full correspondence\
+    \ to kept syntax.\n    retained = {}\n    for key, matches in mapping.items():\n\
+    \        todo, seen = list(matches), set()\n        while todo:\n          \
+    \  target = todo.pop()\n            if target in seen:\n                continue\n\
+    \            seen.add(target)\n            if target in kept:\n            \
+    \    retained.setdefault(key, set()).add(target)\n            todo.extend(mapping.get(target,\
+    \ ()))\n    return kept, retained, changes\n\nFORM_SLOTS[\"fresh_literal_byte_range\"\
+    ] = [\"bytes\", \"capacity\", \"destination\", \"end\", \"offset\"]\n\nFORM_SLOTS[\"\
+    checked_suffix_copy_slice\"] = list(FORM_SLOTS[\"form_0126\"])\nFORM_SLOTS[\"\
+    checked_suffix_copy_string\"] = list(FORM_SLOTS[\"form_0169\"])\n\nfor form\
+    \ in ('owned_byte_copy_slice', 'owned_byte_copy_str'):\n    FORM_SLOTS[form]\
+    \ = ['destination', 'source']\n\nFORM_SLOTS['owned_byte_copy_missing'] = ['destination']\n\
+    \nFORM_SLOTS['bounded_word_predicate'] = ['lhs','operator','rhs']\nFORM_SLOTS['bounded_word_predicate_value']\
+    \ = ['lhs','operator','rhs']\n\nFORM_SLOTS['tagged_byte_copy_slice'] = ['destination','source','tag_offset','return_tag']\n\
+    FORM_SLOTS['tagged_byte_copy_string'] = ['destination','source','tag_offset','return_tag']\n\
+    \nFORM_SLOTS['replace_bytes_suffix_from_slice'] = ['source','count','record','result_place','field_offset','tag_offset','return_tag']\n\
+    FORM_SLOTS['replace_string_suffix_from_slice'] = ['source','count','record','result_place','field_offset','tag_offset','return_tag']\n\
+    FORM_SLOTS['replace_bytes_suffix_from_string'] = ['source','count','record','result_place','field_offset','tag_offset','return_tag']\n\
+    FORM_SLOTS['replace_string_suffix_from_string'] = ['source','count','record','result_place','field_offset','tag_offset','return_tag']\n\
+    FORM_SLOTS['suffix_owner_missing'] = ['record','result_place','count']\n\nFORM_SLOTS['opaque_output_packet_store']\
+    \ = ['end', 'start', 'stored']\n\nFORM_SLOTS['replace_string_suffix_from_slice_buffer']\
+    \ = ['source', 'count', 'record', 'field_offset', 'tag_write']\n\nFORM_SLOTS['replace_string_suffix_from_string_buffer']\
+    \ = ['source', 'count', 'record', 'field_offset', 'tag_write']\n\nFORM_SLOTS['replace_bytes_suffix_from_slice_buffer']\
+    \ = ['source', 'count', 'record', 'field_offset', 'tag_write']\n\nFORM_SLOTS['replace_bytes_suffix_from_string_buffer']\
+    \ = ['source', 'count', 'record', 'field_offset', 'tag_write']\n\nFORM_SLOTS['suffix_tag_sparse_bytes']\
+    \ = ['start', 'end', 'value']\nFORM_SLOTS['suffix_tag_bytes'] = ['start', 'end',\
+    \ 'value']\nFORM_SLOTS['suffix_tag_words'] = ['start', 'value']\n\n\ndef constant_extent_comparison(op,\
+    \ maximum, value):\n    \"\"\"Compare an initialized length in [0, maximum]\
+    \ against one literal.\"\"\"\n    if op in (\"==\", \"!=\"):\n        if not\
+    \ 0 <= value <= maximum:\n            return op == \"!=\"\n        return None\n\
+    \    if op == \"<\":\n        endpoints = (0 < value, maximum < value)\n   \
+    \ elif op == \"<=\":\n        endpoints = (0 <= value, maximum <= value)\n \
+    \   elif op == \">\":\n        endpoints = (0 > value, maximum > value)\n  \
+    \  elif op == \">=\":\n        endpoints = (0 >= value, maximum >= value)\n\
+    \    else:\n        return None\n    return endpoints[0] if endpoints[0] ==\
+    \ endpoints[1] else None\n\n\ndef specialize_machine_scalars(snapshot, statements,\
+    \ values, inline, edges, reached):\n    \"\"\"Lower fixed-width operations using\
+    \ proved producer types and interval evidence.\"\"\"\n    from collections import\
+    \ defaultdict\n    from graphlib import TopologicalSorter\n\n    word = \"u64\"\
+    \n    comparisons = (\"==\", \"!=\", \"<\", \"<=\", \">\", \">=\")\n    actions\
+    \ = (\"add\", \"sub\", \"mul\", \"&\", \"|\", \"^\", *comparisons, \"&&\", \"\
+    ||\")\n    binary = {\"form_%04d\" % i: (op, True) for i, op in enumerate(actions,\
+    \ 1)}\n    binary.update({\"form_%04d\" % i: (op, False)\n                 \
+    \  for i, op in enumerate((*comparisons, \"&&\", \"||\"), 27)})\n    word_forms\
+    \ = {\"form_%04d\" % n for n in (\n        *range(1, 17), 59, 60, 61, 62, 63,\
+    \ 64, 65, 66, 69, 73, 74, 79,\n        83, 84, 85, 86, 87, 88, 96, 136, 151,\
+    \ 160, 162, 163, 182, 184,\n        193, 195, 202, 205, 206, 207, 208, 209,\
+    \ 210, 211, 212, 234, 237, 238)}\n    bool_forms = {\"form_%04d\" % n for n\
+    \ in (*range(27, 38), 54, 55, 190)}\n    forwarding = {\"form_0039\": \"arg\"\
+    , \"form_0041\": \"next\", \"form_0053\": \"terminal\",\n                  \"\
+    form_0089\": \"value\", \"form_0147\": \"typed\", \"form_0148\": \"arg\",\n\
+    \                  \"form_0232\": \"captured_value\"}\n    primitives = {\"\
+    u8\", \"u16\", \"u32\", \"u64\", \"i8\", \"i16\", \"i32\", \"i64\"}\n    literals\
+    \ = {(f, n): digits for f, n, digits in snapshot[\"machine_word_literal\"]}\n\
+    \    exact = set(snapshot[\"machine_exact_arithmetic\"])\n    short_count =\
+    \ set(snapshot[\"machine_shift_below\"])\n    planned = {(f, n) for f, _, n\
+    \ in snapshot[\"selection_plan_template\"]}\n    uses = defaultdict(list)\n\
+    \    children = defaultdict(dict)\n    graph = TopologicalSorter()\n    for\
+    \ key in reached:\n        graph.add(key)\n    for f, n, role, ordinal, child\
+    \ in edges.values():\n        key, target = (f, n), (f, child)\n        if key\
+    \ in reached:\n            graph.add(key, target)\n            children[key][role,\
+    \ ordinal] = target\n            uses[target].append((key, role))\n\n    order\
+    \ = tuple(graph.static_order())\n    transparent = {\"form_0039\": \"arg\",\
+    \ \"form_0053\": \"terminal\", \"form_0089\": \"value\"}\n    unit_nodes = {(f,\
+    \ node) for f, root, symbol in snapshot[\"selection_unit\"] for node in (root,\
+    \ symbol)}\n    # The selected tree must consist entirely of a literal and transparent\n\
+    \    # grouping. Retain the plan correspondence of a folded literal at that\n\
+    \    # specific operation, including the lexical word and its forwarding nodes.\n\
+    \    blocked_plans = {(f, n) for f, n, _ in snapshot[\"selection_function_plan_unknown\"\
+    ]}\n    blocked_literals = {(f, t) for f, n, t in snapshot[\"selection_plan_template\"\
+    ] if (f, n) in blocked_plans}\n    extent_rows = defaultdict(set)\n    for f,\
+    \ node, index, maximum in snapshot[\"machine_borrowed_extent\"]:\n        extent_rows[f,\
+    \ node].add((index, maximum))\n    extents, extent_parts = {}, {}\n    constants,\
+    \ literal_parts = {}, {}\n    folded_literals = defaultdict(set)\n    for key\
+    \ in order:\n        row = statements.get(key)\n        if row is None or key\
+    \ in blocked_literals or key in unit_nodes:\n            continue\n        form,\
+    \ slots = row[2], children[key]\n        if form == \"form_0062\" and set(slots)\
+    \ == {(\"index\", 0)}:\n            index_leaf = slots[\"index\", 0]\n     \
+    \       index_row = values.get(index_leaf)\n            facts = extent_rows.get(key,\
+    \ ())\n            if (len(facts) == 1 and index_row and index_row[3] == \"\
+    decimal\"\n                    and index_leaf not in blocked_literals and index_leaf\
+    \ not in unit_nodes):\n                index, maximum = next(iter(facts))\n\
+    \                if index_row[2] == index and 0 < maximum < (1 << 63):\n   \
+    \                 extents[key] = maximum\n                    extent_parts[key]\
+    \ = (key, index_leaf)\n        if form in (\"form_0036\", \"form_0037\") and\
+    \ not slots:\n            constants[key] = int(form == \"form_0037\")\n    \
+    \        literal_parts[key] = (key,)\n        elif form == \"form_0059\" and\
+    \ set(slots) == {(\"value\", 0)}:\n            leaf = slots[\"value\", 0]\n\
+    \            value = values.get(leaf)\n            if (leaf not in blocked_literals\
+    \ and leaf not in unit_nodes and value and value[3] == \"decimal\" and type(value[2])\
+    \ is int and\n                    -(1 << 127) <= value[2] < (1 << 127)):\n \
+    \               constants[key] = value[2] % (1 << 64)\n                literal_parts[key]\
+    \ = (key, leaf)\n        elif form in transparent and set(slots) == {(transparent[form],\
+    \ 0)}:\n            operand = slots[transparent[form], 0]\n            if operand\
+    \ in extents:\n                extents[key] = extents[operand]\n           \
+    \     extent_parts[key] = (key, *extent_parts[operand])\n            if operand\
+    \ in constants:\n                constants[key] = constants[operand]\n     \
+    \           literal_parts[key] = (key, *literal_parts[operand])\n\n    # A typed\
+    \ closure formal is a lexical witness for an Option read. A shared\n    # expression\
+    \ may appear in multiple bodies, so take the intersection of\n    # the bindings\
+    \ at every parent. Unknown templates end the lexical proof.\n    formal_types\
+    \ = {\n        \"form_0154\": (\"loop\", \"form_0156\", word),\n        \"form_0155\"\
+    : (\"read\", \"form_0156\", word),\n        \"form_0217\": (\"read\", \"form_0218\"\
+    , \"u128\"),\n        \"form_0226\": (\"read\", \"form_0227\", \"str\"),\n \
+    \       \"readonly_pair_parameter\": (\"read\", \"readonly_pair_type\", \"pair\"\
+    ),\n    }\n    def cell_name(node, namespace):\n        value = values.get(children[node].get((\"\
+    name\", 0)))\n        if not value or value[3] not in (\"hex\", \"decimal\"\
+    ) or type(value[2]) is not int or value[2] < 0:\n            return None\n \
+    \       return namespace, format(value[2], \"x\" if value[3] == \"hex\" else\
+    \ \"d\")\n\n    def word_parameters(node):\n        slots = children[node]\n\
+    \        params = {i: v for (role, i), v in slots.items() if role == \"params\"\
+    }\n        shapes = {i: v for (role, i), v in slots.items() if role == \"types\"\
+    }\n        if params.keys() != shapes.keys():\n            return frozenset()\n\
+    \        bindings = {}\n        for i, param in params.items():\n          \
+    \  row = statements.get(param)\n            spec = formal_types.get(row[2])\
+    \ if row else None\n            ty = statements.get(shapes[i])\n           \
+    \ if not spec or not ty or ty[2] != spec[1]:\n                return frozenset()\n\
+    \            name = cell_name(param, spec[0])\n            if name is None or\
+    \ name in bindings:\n                return frozenset()\n            bindings[name]\
+    \ = spec[2]\n        return frozenset(name for name, ty in bindings.items()\
+    \ if ty == word)\n\n    outlines = {key: word_parameters(key) for key in order\
+    \ if key in statements and\n                statements[key][2] in (\"form_0185\"\
+    , \"form_0189\")}\n    no_bindings = set(binary) | bool_forms | set(transparent)\
+    \ | {\n        \"form_0015\", \"form_0016\", \"form_0040\", \"form_0041\", \"\
+    form_0043\", \"form_0044\",\n        \"form_0045\", \"form_0063\", \"form_0064\"\
+    , \"form_0065\", \"form_0066\", \"form_0073\",\n        \"form_0079\", \"form_0183\"\
+    , \"form_0184\", \"form_0187\", \"bounded_word_predicate\",\n        \"bounded_word_predicate_value\"\
+    ,\n    }\n    lexical_words = {}\n    proved_word_reads = set()\n    for key\
+    \ in reversed(order):\n        available = None\n        for parent, role in\
+    \ uses[key]:\n            if parent in outlines and role == \"value\":\n   \
+    \             names = outlines[parent]\n            elif parent in lexical_words\
+    \ and statements[parent][2] in no_bindings:\n                names = lexical_words[parent]\n\
+    \            else:\n                available = None\n                break\n\
+    \            available = names if available is None else available & names\n\
+    \            if not available:\n                break\n        if not available\
+    \ or key in unit_nodes:\n            continue\n        row = statements.get(key)\n\
+    \        if not row:\n            continue\n        lexical_words[key] = available\n\
+    \        if row[2] in (\"form_0070\", \"form_0229\"):\n            namespace\
+    \ = \"loop\" if row[2] == \"form_0070\" else \"read\"\n            if cell_name(key,\
+    \ namespace) in available:\n                proved_word_reads.add(key)\n\n \
+    \   logical = {\"form_0013\", \"form_0014\", \"form_0033\", \"form_0034\"}\n\
+    \    equality = {\"form_0007\", \"form_0008\", \"form_0027\", \"form_0028\"\
+    }\n    predicates = {\"form_%04d\" % n: \"form_%04d\" % (n + 20) for n in range(7,\
+    \ 15)}\n    predicates[\"bounded_word_predicate_value\"] = \"bounded_word_predicate\"\
+    \n    truth_operators = logical | equality\n    truth_only = set()\n    for\
+    \ key in reversed(order):\n        if key in unit_nodes or not uses[key]:\n\
+    \            continue\n        for parent, role in uses[key]:\n            parent_row\
+    \ = statements.get(parent)\n            if parent_row is None:\n           \
+    \     break\n            parent_form = parent_row[2]\n            if parent_form\
+    \ in truth_operators:\n                width = values.get(children[parent].get((\"\
+    type\", 0)))\n                if not width or width[3] != \"text\" or width[2]\
+    \ not in primitives:\n                    break\n            if parent_form\
+    \ in logical and role in (\"lhs\", \"rhs\"):\n                continue\n   \
+    \         if parent_form == \"form_0190\" and role == \"value\":\n         \
+    \       continue\n            if parent_form in transparent and role == transparent[parent_form]\
+    \ and parent in truth_only:\n                continue\n            if parent_form\
+    \ in equality and role in (\"lhs\", \"rhs\"):\n                opposite = \"\
+    lhs\" if role == \"rhs\" else \"rhs\"\n                if constants.get(children[parent].get((opposite,\
+    \ 0))) in (0, 1):\n                    continue\n            break\n       \
+    \ else:\n            truth_only.add(key)\n\n    types = {}\n    boolean_rvalues\
+    \ = set()\n    for key in order:\n        row = statements.get(key)\n      \
+    \  if row is None:\n            continue\n        form = row[2]\n        if\
+    \ key in truth_only and form in predicates:\n            # Every consumer observes\
+    \ the truth of this comparison. Preserve\n            # the original operand\
+    \ width and the full evaluation of both sides.\n            form = predicates[form]\n\
+    \            statements[key] = (*key, form)\n        slots = children[key]\n\
+    \n        def child(role):\n            return slots.get((role, 0))\n\n    \
+    \    if key in proved_word_reads or form in word_forms or form == \"bounded_word_predicate_value\"\
+    :\n            types[key] = word\n        elif form in bool_forms or form ==\
+    \ \"bounded_word_predicate\":\n            types[key] = \"bool\"\n        elif\
+    \ form in forwarding:\n            types[key] = types.get(child(forwarding[form]))\n\
+    \        elif form in (\"form_0040\", \"form_0187\"):\n            a, b = types.get(child(\"\
+    then\")), types.get(child(\"else\"))\n            if a == b:\n             \
+    \   types[key] = a\n        elif form in (\"form_0043\", \"form_0044\", \"form_0045\"\
+    ):\n            a, b = types.get(child(\"lhs\")), types.get(child(\"rhs\"))\n\
+    \            if a == b and a in primitives | {\"bool\"}:\n                types[key]\
+    \ = a\n\n        if (form in bool_forms or form == \"bounded_word_predicate\"\
+    \ or\n                form in (\"form_0043\", \"form_0044\", \"form_0045\")\
+    \ and types.get(key) == \"bool\" or\n                form in transparent and\
+    \ child(transparent[form]) in boolean_rvalues):\n            boolean_rvalues.add(key)\n\
+    \        if form == \"form_0190\" and types.get(child(\"value\")) == \"bool\"\
+    :\n            statements[key] = (*key, \"inline\")\n            inline[key]\
+    \ = (*key, \"(${value})\")\n            continue\n\n        if form == \"form_0059\"\
+    :\n            leaf = child(\"value\")\n            previous = values.get(leaf)\n\
+    \            digits = literals.get(key)\n            # The same lexical leaf\
+    \ might also be an offset or another node's\n            # metadata. Only change\
+    \ the formatter of a private immediate leaf.\n            if (len(slots) ==\
+    \ 1 and previous and previous[3] == \"decimal\"\n                    and type(previous[2])\
+    \ is int and uses[leaf] == [(key, \"value\")]\n                    and digits\
+    \ == str(previous[2] % (1 << 64))):\n                values[leaf] = (*leaf,\
+    \ digits, \"text\")\n                statements[key] = (*key, \"inline\")\n\
+    \                inline[key] = (*key, \"(${value}u64)\")\n            continue\n\
+    \        if form in (\"form_0063\", \"form_0064\", \"form_0065\", \"form_0066\"\
+    ):\n            if set(slots) != {(\"lhs\", 0), (\"rhs\", 0), (\"type\", 0)}:\n\
+    \                continue\n            tag = child(\"type\")\n            bound\
+    \ = values.get(tag)\n            if bound is None or bound[3] != \"text\" or\
+    \ bound[2] not in {\"u8\", \"u16\", \"u32\", \"u64\"}:\n                continue\n\
+    \            ty = bound[2]\n            bits = int(ty[1:])\n            execution\
+    \ = 64 if form in (\"form_0064\", \"form_0066\") else 32\n            if (execution\
+    \ == 64) != (bits == 64):\n                continue\n            within_operand\
+    \ = (*key, bits) in short_count\n            intermediate = ty if within_operand\
+    \ or bits == execution else \"u32\"\n            # x86 narrows the data operand\
+    \ before the shift, even when the\n            # execution count domain is wider\
+    \ than the byte/halfword operand.\n            left = \"(${lhs})\" if types.get(child(\"\
+    lhs\")) == ty else \"(${lhs} as ${type})\"\n            if intermediate != ty:\n\
+    \                left = \"(\" + left + \" as u32)\"\n            right_type\
+    \ = types.get(child(\"rhs\"))\n            right = \"(${rhs})\" if right_type\
+    \ in {\"u8\", \"u16\", \"u32\", \"u64\"} else \"(${rhs} as u32)\"\n        \
+    \    if (*key, execution) not in short_count:\n                right = \"(\"\
+    \ + right + \" & \" + str(execution - 1) + \")\"\n            op = \" << \"\
+    \ if form in (\"form_0063\", \"form_0064\") else \" >> \"\n            expr\
+    \ = \"(\" + left + op + right + \")\"\n            if intermediate != ty:\n\
+    \                expr = \"(\" + expr + \" as ${type})\"\n            if ty !=\
+    \ word:\n                expr = \"(\" + expr + \" as u64)\"\n            if\
+    \ \"${type}\" not in expr:\n                if tag in planned:\n           \
+    \         continue\n                del edges[(*key, \"type\", 0)]\n       \
+    \     statements[key] = (*key, \"inline\")\n            inline[key] = (*key,\
+    \ expr)\n            continue\n        if form not in binary or set(slots) !=\
+    \ {(\"lhs\", 0), (\"rhs\", 0), (\"type\", 0)}:\n            continue\n     \
+    \   type_leaf = child(\"type\")\n        binding = values.get(type_leaf)\n \
+    \       if binding is None or binding[3] != \"text\" or binding[2] not in primitives:\n\
+    \            continue\n        ty = binding[2]\n        width = int(ty[1:])\n\
+    \        op, word_result = binary[form]\n        if (op in comparisons and ty\
+    \ in (\"u64\", \"i64\") and key not in blocked_literals\n                and\
+    \ key not in unit_nodes and type_leaf not in blocked_literals and type_leaf\
+    \ not in unit_nodes):\n            reverse = {\"<\": \">\", \"<=\": \">=\",\
+    \ \">\": \"<\", \">=\": \"<=\", \"==\": \"==\", \"!=\": \"!=\"}\n          \
+    \  for length_role, constant_role, relation in ((\"lhs\", \"rhs\", op), (\"\
+    rhs\", \"lhs\", reverse[op])):\n                length, constant = child(length_role),\
+    \ child(constant_role)\n                if length not in extents or constant\
+    \ not in constants:\n                    continue\n                value = constants[constant]\n\
+    \                if ty == \"i64\" and value >= 1 << 63:\n                  \
+    \  value -= 1 << 64\n                answer = constant_extent_comparison(relation,\
+    \ extents[length], value)\n                if answer is None:\n            \
+    \        continue\n                # Only an ABI metadata projection and a literal\
+    \ (and their\n                # transparent groups) disappear. Neither can panic\
+    \ or move a\n                # value. Every prior plan association follows the\
+    \ comparison.\n                for part in (*extent_parts[length], *literal_parts[constant],\
+    \ type_leaf):\n                    if part in planned:\n                   \
+    \     folded_literals[part].add(key)\n                for role in (length_role,\
+    \ constant_role, \"type\"):\n                    del edges[(*key, role, 0)]\n\
+    \                if word_result:\n                    statements[key] = (*key,\
+    \ \"inline\")\n                    inline[key] = (*key, \"1u64\" if answer else\
+    \ \"0u64\")\n                else:\n                    statements[key] = (*key,\
+    \ \"form_0037\" if answer else \"form_0036\")\n                break\n     \
+    \       else:\n                answer = None\n            if answer is not None:\n\
+    \                continue\n        if op in (\"&&\", \"||\", \"==\", \"!=\"\
+    ):\n            lhs, rhs = child(\"lhs\"), child(\"rhs\")\n            role\
+    \ = None\n            expression = None\n            is_logic = op in (\"&&\"\
+    , \"||\")\n            mask = (1 << width) - 1\n            def truth_operand(name):\n\
+    \                node = child(name)\n                if node in boolean_rvalues:\n\
+    \                    return \"(${\" + name + \"})\"\n                value =\
+    \ \"(${\" + name + \"})\" if types.get(node) == ty else \"(${\" + name + \"\
+    } as ${type})\"\n                return \"(\" + value + \" != 0)\"\n       \
+    \     for discard, keep in ((\"lhs\", \"rhs\"), (\"rhs\", \"lhs\")):\n     \
+    \           constant, retained = child(discard), child(keep)\n             \
+    \   if constant not in constants:\n                    continue\n          \
+    \      number = constants[constant] & mask\n                if is_logic and\
+    \ bool(number) == (op == \"&&\"):\n                    role, expression = discard,\
+    \ truth_operand(keep)\n                    break\n                if not is_logic\
+    \ and number in (0, 1) and retained in boolean_rvalues:\n                  \
+    \  positive = (op == \"==\") == bool(number)\n                    role, expression\
+    \ = discard, (\"\" if positive else \"!\") + \"(${\" + keep + \"})\"\n     \
+    \               break\n            if expression is None and is_logic and (lhs\
+    \ in boolean_rvalues or rhs in boolean_rvalues):\n                expression\
+    \ = \"(\" + truth_operand(\"lhs\") + \" \" + op + \" \" + truth_operand(\"rhs\"\
+    ) + \")\"\n            if expression is not None and (\"${type}\" in expression\
+    \ or type_leaf not in planned):\n                if \"${type}\" not in expression:\n\
+    \                    del edges[(*key, \"type\", 0)]\n                if role\
+    \ is not None:\n                    for part in literal_parts[child(role)]:\n\
+    \                        if part in planned:\n                            folded_literals[part].add(key)\n\
+    \                    del edges[(*key, role, 0)]\n                if word_result:\n\
+    \                    expression = \"(\" + expression + \" as u64)\"\n      \
+    \          statements[key] = (*key, \"inline\")\n                inline[key]\
+    \ = (*key, expression)\n                continue\n        arithmetic = op in\
+    \ (\"add\", \"sub\", \"mul\")\n        nonwrapping = arithmetic and ty[0] ==\
+    \ \"u\" and (*key, op, width) in exact\n        operands = []\n        omitted\
+    \ = False\n        for role in (\"lhs\", \"rhs\"):\n            if types.get(child(role))\
+    \ == ty:\n                operands.append(\"(${\" + role + \"})\")\n       \
+    \         omitted = True\n            else:\n                operands.append(\"\
+    (${\" + role + \"} as ${type})\")\n        # All the forms end with 'as u64'\
+    \ for the machine-word result, but\n        # arithmetic and bitwise operators\
+    \ already return their operand type.\n        already_word = word_result and\
+    \ ty == word and op in (\"add\", \"sub\", \"mul\", \"&\", \"|\", \"^\")\n  \
+    \      if not (omitted or already_word or nonwrapping):\n            continue\n\
+    \        left, right = operands\n        if op in (\"&&\", \"||\"):\n      \
+    \      expr = \"(\" + left + \" != 0 \" + op + \" \" + right + \" != 0)\"\n\
+    \        elif arithmetic and not nonwrapping:\n            expr = \"(\" + left\
+    \ + \".wrapping_\" + op + \"(\" + right + \"))\"\n        else:\n          \
+    \  operator = {\"add\": \"+\", \"sub\": \"-\", \"mul\": \"*\"}.get(op, op)\n\
+    \            expr = \"(\" + left + \" \" + operator + \" \" + right + \")\"\n\
+    \        if word_result and not already_word:\n            expr = \"(\" + expr\
+    \ + \" as u64)\"\n        if \"${type}\" not in expr:\n            if type_leaf\
+    \ in planned:\n                continue\n            del edges[(*key, \"type\"\
+    , 0)]\n        statements[key] = (*key, \"inline\")\n        inline[key] = (*key,\
+    \ expr)\n    return folded_literals\n"
+inputs:
+- machine_borrowed_extent
+- machine_exact_arithmetic
+- machine_shift_below
+- machine_word_literal
+- selection_edge
+- selection_function_plan
+- selection_function_plan_edge
+- selection_function_plan_node
+- selection_function_plan_origin
+- selection_function_plan_unknown
+- selection_function_plan_value
+- selection_inline
+- selection_plan_template
+- selection_statement
+- selection_unit
+- selection_value
+outputs:
+- candidate_plan
+- candidate_plan_edge
+- candidate_plan_node
+- candidate_plan_origin
+- candidate_plan_unknown
+- candidate_plan_value
+- resolved_edge
+- resolved_inline
+- resolved_name
+- resolved_plan_template
+- resolved_statement
+- resolved_type
+- resolved_unit
+- resolved_value
+phase: resolve
+role: analysis
+vocabulary: []

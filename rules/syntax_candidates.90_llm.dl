@@ -1,0 +1,876 @@
+rust_form("form_0001","(((${lhs} as ${type}).wrapping_add(${rhs} as ${type})) as u64)").
+
+rust_form("form_0002","(((${lhs} as ${type}).wrapping_sub(${rhs} as ${type})) as u64)").
+
+rust_form("form_0003","(((${lhs} as ${type}).wrapping_mul(${rhs} as ${type})) as u64)").
+
+rust_form("form_0004","(((${lhs} as ${type}) & (${rhs} as ${type})) as u64)").
+
+rust_form("form_0005","(((${lhs} as ${type}) | (${rhs} as ${type})) as u64)").
+
+rust_form("form_0006","(((${lhs} as ${type}) ^ (${rhs} as ${type})) as u64)").
+
+rust_form("form_0007","(((${lhs} as ${type}) == (${rhs} as ${type})) as u64)").
+
+rust_form("form_0008","(((${lhs} as ${type}) != (${rhs} as ${type})) as u64)").
+
+rust_form("form_0009","(((${lhs} as ${type}) < (${rhs} as ${type})) as u64)").
+
+rust_form("form_0010","(((${lhs} as ${type}) <= (${rhs} as ${type})) as u64)").
+
+rust_form("form_0011","(((${lhs} as ${type}) > (${rhs} as ${type})) as u64)").
+
+rust_form("form_0012","(((${lhs} as ${type}) >= (${rhs} as ${type})) as u64)").
+
+rust_form("form_0013","(((${lhs} as ${type}) != 0 && (${rhs} as ${type}) != 0) as u64)").
+
+rust_form("form_0014","(((${lhs} as ${type}) != 0 || (${rhs} as ${type}) != 0) as u64)").
+
+rust_form("form_0015","(((((${lhs} as ${type}) as u128) * ((${rhs} as ${type}) as u128)) >> ${bits}) as u64)").
+
+rust_form("form_0016","(((${lhs} as ${type}).overflowing_add(${rhs} as ${type}).1) as u64)").
+
+rust_form("form_0017","({ let value = (${value}) as ${type}; let bytes = p_${source}.get_mut(${start}..${end}).expect(\"array update range\"); let old = ${type}::from_le_bytes((&*bytes).try_into().expect(\"array update width\")); let next = old.wrapping_add(value); bytes.copy_from_slice(&next.to_le_bytes()); 0u64 })").
+
+rust_form("form_0018","({ let value = (${value}) as ${type}; let bytes = p_${source}.get_mut(${start}..${end}).expect(\"array update range\"); let old = ${type}::from_le_bytes((&*bytes).try_into().expect(\"array update width\")); let next = old.wrapping_sub(value); bytes.copy_from_slice(&next.to_le_bytes()); 0u64 })").
+
+rust_form("form_0019","({ let value = (${value}) as ${type}; let bytes = p_${source}.get_mut(${start}..${end}).expect(\"array update range\"); let old = ${type}::from_le_bytes((&*bytes).try_into().expect(\"array update width\")); let next = old & value; bytes.copy_from_slice(&next.to_le_bytes()); 0u64 })").
+
+rust_form("form_0020","({ let value = (${value}) as ${type}; let bytes = p_${source}.get_mut(${start}..${end}).expect(\"array update range\"); let old = ${type}::from_le_bytes((&*bytes).try_into().expect(\"array update width\")); let next = old | value; bytes.copy_from_slice(&next.to_le_bytes()); 0u64 })").
+
+rust_form("form_0021","({ let value = (${value}) as ${type}; let bytes = p_${source}.get_mut(${start}..${end}).expect(\"array update range\"); let old = ${type}::from_le_bytes((&*bytes).try_into().expect(\"array update width\")); let next = old ^ value; bytes.copy_from_slice(&next.to_le_bytes()); 0u64 })").
+
+rust_form("form_0022","({ let value = (${value}) as ${type}; p_${source}.${field} = p_${source}.${field}.wrapping_add(value); 0u64 })").
+
+rust_form("form_0023","({ let value = (${value}) as ${type}; p_${source}.${field} = p_${source}.${field}.wrapping_sub(value); 0u64 })").
+
+rust_form("form_0024","({ let value = (${value}) as ${type}; p_${source}.${field} &= value; 0u64 })").
+
+rust_form("form_0025","({ let value = (${value}) as ${type}; p_${source}.${field} |= value; 0u64 })").
+
+rust_form("form_0026","({ let value = (${value}) as ${type}; p_${source}.${field} ^= value; 0u64 })").
+
+rust_form("form_0027","(((${lhs} as ${type}) == (${rhs} as ${type})))").
+
+rust_form("form_0028","(((${lhs} as ${type}) != (${rhs} as ${type})))").
+
+rust_form("form_0029","(((${lhs} as ${type}) < (${rhs} as ${type})))").
+
+rust_form("form_0030","(((${lhs} as ${type}) <= (${rhs} as ${type})))").
+
+rust_form("form_0031","(((${lhs} as ${type}) > (${rhs} as ${type})))").
+
+rust_form("form_0032","(((${lhs} as ${type}) >= (${rhs} as ${type})))").
+
+rust_form("form_0033","(((${lhs} as ${type}) != 0 && (${rhs} as ${type}) != 0))").
+
+rust_form("form_0034","(((${lhs} as ${type}) != 0 || (${rhs} as ${type}) != 0))").
+
+rust_form("form_0035","(((${lhs} as ${type}).overflowing_add(${rhs} as ${type}).1))").
+
+rust_form("form_0036","false").
+
+rust_form("form_0037","true").
+
+rust_form("form_0038","p_${index}").
+
+rust_form("form_0039","(${arg})").
+
+rust_form("form_0040","(if ${condition} {\n    ${then}\n} else {\n    ${else}\n})").
+
+rust_form("form_0041","({ let _ = ${effect}; ${next} })").
+
+rust_form("form_0042","({ ${declarations:\n}\n${body} })").
+
+rust_form("form_0043","((${lhs}) & (${rhs}))").
+
+rust_form("form_0044","((${lhs}) | (${rhs}))").
+
+rust_form("form_0045","((${lhs}) ^ (${rhs}))").
+
+rust_form("form_0046","({ let divisor = (${divisor}) as ${divisor_type} as u64;\nlet mut remaining: u64 = ${initial};\nfor _ in 0..(${count}) {\n    remaining /= divisor;\n    if remaining == 0 { break; }\n}\n(remaining == 0) })").
+
+rust_form("form_0047","(p_${source}.iter().${quantifier}(|&byte| byte ${predicate} ${needle}u8) )").
+
+rust_form("form_0048","(${byte_source}.iter().${quantifier}(|&byte| byte ${predicate} ${needle}u8) )").
+
+rust_form("form_0049","({ let compare_count = (${count}) as usize; let compare_literal: &[u8] = &[${bytes:, }]; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); let compare_source = p_${source}.get(..compare_count).expect(\"bcmp source range\"); (compare_source != compare_literal) })").
+
+rust_form("form_0050","({ let compare_count = (${count}) as usize; let compare_literal: &[u8] = &[${bytes:, }]; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); let compare_source = ${byte_source}.get(..compare_count).expect(\"bcmp source range\"); (compare_source != compare_literal) })").
+
+rust_form("form_0051","({ let compare_count = (${count}) as usize; let compare_literal = \"${text}\"; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); (p_${source} != compare_literal) })").
+
+rust_form("form_0052","({ ${prefix}; ${continuation} })").
+
+rust_form("form_0053","${terminal}").
+
+rust_form("form_0054","((${lhs}) == (${rhs}))").
+
+rust_form("form_0055","((${lhs}) != (${rhs}))").
+
+rust_form("form_0056","recovered_${address}").
+
+rust_form("form_0057","(${value}) as ${type}").
+
+rust_form("form_0058","{ let _ = ${value}; () }").
+
+rust_form("form_0059","(${value}i128 as u64)").
+
+rust_form("form_0060","(p_${index} as u64)").
+
+rust_form("form_0061","(p_${index}.as_ptr() as usize as u64)").
+
+rust_form("form_0062","(p_${index}.len() as u64)").
+
+rust_form("form_0063","(((${lhs} as ${type}) as u32).wrapping_shl((${rhs} as u32) & 31) as ${type} as u64)").
+
+rust_form("form_0064","(((${lhs} as ${type}).wrapping_shl((${rhs} as u32) & 63)) as u64)").
+
+rust_form("form_0065","(((${lhs} as ${type}) as u32).wrapping_shr((${rhs} as u32) & 31) as ${type} as u64)").
+
+rust_form("form_0066","(((${lhs} as ${type}).wrapping_shr((${rhs} as u32) & 63)) as u64)").
+
+rust_form("form_0067","char::from_u32((${value}) as u32).expect(\"invalid recovered char\")").
+
+rust_form("form_0068","((${value}) as u8) as char").
+
+
+
+rust_form("form_0070","(loop_${name}.expect(\"loop value read before initialization\"))").
+
+rust_form("form_0071","let next_${name}: u64 = ${value};").
+
+rust_form("form_0072","loop_${name} = Some(next_${name});").
+
+rust_form("form_0073","((${arg} as ${type}).trailing_zeros() as u64)").
+
+
+
+rust_form("form_0079","((${arg} as ${type}) as u64)").
+
+rust_form("form_0080","loop_${name}").
+
+rust_form("form_0081","read_${name}").
+
+
+
+rust_form("form_0083","({ let packed_start = (${index}) as usize; let packed_end = packed_start.checked_add(${bytes}).expect(\"packed byte range overflow\"); let packed_data = p_${source}.get(packed_start..packed_end).expect(\"packed byte range out of bounds\"); ${type}::from_le_bytes(packed_data.try_into().expect(\"packed byte width\")) as u64 })").
+
+
+
+rust_form("form_0085","(((p_${index} as u128) >> 64) as u64)").
+
+
+
+rust_form("form_0087","((&*p_${index} as *const bool) as usize as u64)").
+
+rust_form("form_0088","0u64").
+
+rust_form("form_0089","${value}").
+
+rust_form("form_0090","((${first}) as ${first_type}, (${second}) as ${second_type})").
+
+rust_form("form_0091","(u128::from_le_bytes([${bytes:, }]))").
+
+rust_form("form_0092","${value}u8").
+
+rust_form("form_0093","((${arg} as u32) as u128)").
+
+rust_form("form_0094","((${arg} as u64) as u128)").
+
+rust_form("form_0095","({ let vector_left = ${lhs}; let vector_right = ${rhs}; let mut vector_equal = 0u128; for lane in 0..16 { if ((vector_left >> (lane * 8)) as u8) == ((vector_right >> (lane * 8)) as u8) { vector_equal |= 255u128 << (lane * 8); } } vector_equal })").
+
+rust_form("form_0096","({ let vector_bits = ${arg}; let mut vector_mask = 0u64; for lane in 0..16 { vector_mask |= (((vector_bits >> (lane * 8 + 7)) & 1u128) as u64) << lane; } vector_mask })").
+
+rust_form("form_0097","({ let vector_start = ${offset}usize; let vector_end = vector_start.checked_add(16).expect(\"vector byte range overflow\"); let vector_data = p_${source}.get(vector_start..vector_end).expect(\"vector byte range out of bounds\"); u128::from_le_bytes(vector_data.try_into().expect(\"vector byte width\")) })").
+
+
+
+rust_form("form_0099","&[${element}; ${length}]").
+
+
+
+
+
+
+
+rust_form("form_0103","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &p_${source}[start..end]; bytes.iter().rposition(|&byte| byte == needle).is_some() as u64 })").
+
+rust_form("form_0104","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &p_${source}[start..end]; let found = bytes.iter().rposition(|&byte| byte == needle); read_${index_name} = found.map(|index| index as u64); found.is_some() as u64 })").
+
+rust_form("form_0105","()").
+
+rust_form("form_0106","({ let _ = ${terminal}; })").
+
+
+
+rust_form("form_0108","&mut [${element}; ${length}]").
+
+
+
+rust_form("form_0110","({ ${bindings:\n}\n'loop_${loop_label}: loop { break ${body}; } })").
+
+rust_form("form_0111","({ ${updates:\n}\n${commits:\n}\ncontinue 'loop_${loop_label}; })").
+
+rust_form("form_0112","({ ${bindings:\n}\nloop { break ${body}; } })").
+
+rust_form("form_0113","({ ${updates:\n}\n${commits:\n}\ncontinue; })").
+
+rust_form("form_0114","({ let value: u128 = ${value}; p_${source}.get_mut(${start}..${end}).expect(\"vector store range\").copy_from_slice(&value.to_le_bytes()); 0u64 })").
+
+
+
+rust_form("form_0116","loop_${name} = None;").
+
+rust_form("form_0117","loop_${name} = Some(${initial});").
+
+rust_form("form_0118","({ let value = (${value}) as ${type}; p_${source}.get_mut(${start}..${end}).expect(\"array store range\").copy_from_slice(&value.to_le_bytes()); 0u64 })").
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+rust_form("form_0127","({ let _ = ${start}; let _ = ${end}; let unresolved: u64 = ::std::panic!(\"unresolved string-index source parameter\"); unresolved })").
+
+rust_form("form_0128","({ let compare_count = (${count}) as usize; let compare_literal: &[u8] = &[${bytes:, }]; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); let compare_source = p_${source}.get(..compare_count).expect(\"bcmp source range\"); (compare_source != compare_literal) as u64 })").
+
+
+
+rust_form("form_0130","(p_${source}[((${index}) as usize) / ${bytes}] as ${type})").
+
+rust_form("form_0131","({ let value = (${value}) as ${type}; output_words[${word_index}] = value; 0u64 })").
+
+rust_form("form_0132","(tag_${index})").
+
+rust_form("form_0133","(payload_${index}.expect(\"payload read for absent recovered option\"))").
+
+
+
+
+
+rust_form("form_0136","(${type}::from_le_bytes([${bytes:, }]) as u64)").
+
+rust_form("form_0137","(payload_${index})").
+
+
+
+rust_form("form_0139","(|| -> ! { let slice_text: &str = p_${source}; let slice_start = (${start}) as usize; let slice_end = (${end}) as usize; let _ = &slice_text[slice_start..slice_end]; ::std::panic!(\"end byte index {} is out of bounds for string of length {}\", slice_end, slice_text.len()) })()").
+
+
+
+rust_form("form_0141","(stack_start >= ${start} && stack_end <= ${end})").
+
+
+
+rust_form("form_0144","(::std::panic::panic_any(${message}))").
+
+
+
+rust_form("form_0146","({ stack_bytes_${frame_name}.copy_within(${source_start}..${source_end}, ${destination_start}); 0u64 })").
+
+rust_form("form_0147","${typed}").
+
+rust_form("form_0148","${arg}").
+
+rust_form("form_0149","&(${fields:, },)").
+
+rust_form("form_0150","&mut (${fields:, },)").
+
+rust_form("form_0151","(p_${source}[(${index}) as usize] as u64)").
+
+rust_form("form_0152","({ let compare_count = (${count}) as usize; let compare_literal = \"${text}\"; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); (p_${source} != compare_literal) as u64 })").
+
+rust_form("form_0153","let mut loop_${name}: ::core::option::Option<u64> = None;").
+
+rust_form("form_0154","loop_${name}: ::core::option::Option<u64>").
+
+rust_form("form_0155","read_${name}: ::core::option::Option<u64>").
+
+rust_form("form_0156","::core::option::Option<u64>").
+
+rust_form("form_0157","({ let value = (${value}) as ${type}; p_${source}.${field} = value; 0u64 })").
+
+rust_form("form_0158","(p_${source}.iter().${quantifier}(|&byte| byte ${predicate} ${needle}u8) as u64)").
+
+
+
+rust_form("form_0160","((${lhs} as ${type}) as u64)").
+
+rust_form("form_0161","({ let divisor = (${divisor}) as ${divisor_type} as u64;\nlet mut remaining: u64 = ${initial};\nfor _ in 0..(${count}) {\n    remaining /= divisor;\n    if remaining == 0 { break; }\n}\n(remaining == 0) as u64 })").
+
+rust_form("form_0162","(${byte_source}[(${index}) as usize] as u64)").
+
+rust_form("form_0163","({ let packed_start = (${index}) as usize; let packed_end = packed_start.checked_add(${bytes}).expect(\"packed byte range overflow\"); let packed_data = ${byte_source}.get(packed_start..packed_end).expect(\"packed byte range out of bounds\"); ${type}::from_le_bytes(packed_data.try_into().expect(\"packed byte width\")) as u64 })").
+
+rust_form("form_0164","({ let vector_start = ${offset}usize; let vector_end = vector_start.checked_add(16).expect(\"vector byte range overflow\"); let vector_data = ${byte_source}.get(vector_start..vector_end).expect(\"vector byte range out of bounds\"); u128::from_le_bytes(vector_data.try_into().expect(\"vector byte width\")) })").
+
+
+
+
+
+rust_form("form_0167","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &${byte_source}[start..end]; bytes.iter().rposition(|&byte| byte == needle).is_some() as u64 })").
+
+rust_form("form_0168","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &${byte_source}[start..end]; let found = bytes.iter().rposition(|&byte| byte == needle); read_${index_name} = found.map(|index| index as u64); found.is_some() as u64 })").
+
+
+
+rust_form("form_0170","({ let compare_count = (${count}) as usize; let compare_literal: &[u8] = &[${bytes:, }]; assert_eq!(compare_count, compare_literal.len(), \"bcmp recovered constant length\"); let compare_source = ${byte_source}.get(..compare_count).expect(\"bcmp source range\"); (compare_source != compare_literal) as u64 })").
+
+rust_form("form_0171","(${byte_source}.iter().${quantifier}(|&byte| byte ${predicate} ${needle}u8) as u64)").
+
+rust_form("form_0172","bytes_${index}").
+
+rust_form("form_0173","p_${index}.as_bytes()").
+
+rust_form("form_0174","let bytes_${index} = p_${index}.as_bytes();").
+
+rust_form("form_0175","{ let mut output_bytes = [core::mem::MaybeUninit::<u8>::uninit(); ${length}]; let _ = ${value}; output_bytes }").
+
+rust_form("form_0176","({ let value = (${value}) as ${type}; output_bytes[${start}..${end}][0].write(value); 0u64 })").
+
+rust_form("form_0177","(${pointer}u64, ${length}u64) => ${text},").
+
+rust_form("form_0178","let (tag_${index}, payload_${index}) = match (p_${index}) { Some(Ok(value)) => (0u64, Some(value)), Some(Err(value)) => (1u64, Some(value)), None => (2u64, None), };").
+
+rust_form("form_0179","({ let error_align = (${align}) as usize; let error_size = (${size}) as usize; let error_layout = ::std::alloc::Layout::from_size_align(error_size, error_align).expect(\"invalid recovered allocation layout\"); let error_result: u64 = ::std::alloc::handle_alloc_error(error_layout); error_result })").
+
+rust_form("form_0180","let scalar_${name}: u64 = ${value};").
+
+rust_form("form_0181","scalar_${name}").
+
+rust_form("form_0182","(scalar_${name} as u64)").
+
+rust_form("form_0183","evaluate_${name}(${args:, })").
+
+rust_form("form_0184","(evaluate_${name}(${args:, }) as u64)").
+
+rust_form("form_0185","let evaluate_${name}: &dyn Fn(${types:, }) -> u64 = &|${params:, }| -> u64 { ${value} };").
+
+rust_form("form_0186","({ *p_${index} = ${value}; 0u64 })").
+
+rust_form("form_0187","(if ${condition} { ${then} } else { ${else} })").
+
+rust_form("form_0188","let scalar_${name}: bool = ${value};").
+
+
+
+rust_form("form_0190","(${value}) != 0").
+
+rust_form("form_0191","{ let mut output_bytes = [0u8; ${length}]; let _ = ${value}; output_bytes }").
+
+rust_form("form_0192","{ let mut output_words = [0u64; ${length}]; let _ = ${value}; output_words }").
+
+rust_form("form_0193","(p_${source}.${field} as u64)").
+
+rust_form("form_0194","[${element}; ${length}]").
+
+rust_form("form_0195","((p_${source}.${field} >> 64) as u64)").
+
+rust_form("form_0196","(${fields:, },)").
+
+rust_form("form_0197","{ let mut output_words = [0u64; ${length}]; let _ = ${value}; (${fields:, },) }").
+
+rust_form("form_0198","output_words[${low}]").
+
+rust_form("form_0199","((output_words[${low}] as u128) | ((output_words[${high}] as u128) << 64))").
+
+rust_form("form_0200","((p_${source}[${word_low}] as u128) | ((p_${source}[${word_high}] as u128) << 64))").
+
+rust_form("form_0201","({ let value: u128 = ${value}; output_words[${word_low}] = value as u64; output_words[${word_high}] = (value >> 64) as u64; 0u64 })").
+
+rust_form("form_0202","((${arg} as ${type}).swap_bytes() as u64)").
+
+rust_form("form_0203","((p_${source}.${word_low} as u128) | ((p_${source}.${word_high} as u128) << 64))").
+
+rust_form("form_0204","({ let shuffle_bits = ${arg}; let mut shuffle_result = shuffle_bits; for lane in 0..4u32 { let shift = ${first_bit}u32 + lane * ${lane_width}u32; let source = ${first_bit}u32 + ((${selector}u32 >> (lane * 2)) & 3) * ${lane_width}u32; let mask = (1u128 << ${lane_width}u32) - 1; shuffle_result = (shuffle_result & !(mask << shift)) | (((shuffle_bits >> source) & mask) << shift); } shuffle_result })").
+
+rust_form("form_0205","((${arg} as u32) as u64)").
+
+rust_form("form_0206","(${arg} as u64)").
+
+rust_form("form_0207","({ let lhs = ${lhs} as ${type}; let rhs = ${rhs} as ${type}; let carry = ${carry} as ${type}; lhs.wrapping_add(rhs).wrapping_add(carry) as u64 })").
+
+rust_form("form_0208","({ let lhs = ${lhs} as ${type}; let rhs = ${rhs} as ${type}; let carry = ${carry} as ${type}; lhs.wrapping_sub(rhs).wrapping_sub(carry) as u64 })").
+
+rust_form("form_0209","({ let lhs = ${lhs} as ${type}; let rhs = ${rhs} as ${type}; let carry = ${carry}; ((lhs as u128) + (rhs as u128) + (carry as u128) > (${type}::MAX as u128)) as u64 })").
+
+rust_form("form_0210","({ let lhs = ${lhs} as ${type}; let rhs = ${rhs} as ${type}; let carry = ${carry}; ((lhs as u128) < (rhs as u128) + (carry as u128)) as u64 })").
+
+rust_form("form_0211","((p_${left_source}.${left_field}.wrapping_add(p_${right_source}.${right_field}) >> 64) as u64)").
+
+rust_form("form_0212","(p_${left_source}.${left_field}.overflowing_add(p_${right_source}.${right_field}).1 as u64)").
+
+rust_form("form_0213","({ let value = (${value}) as ${type}; output_bytes.get_mut(${start}..${end}).expect(\"output byte range\").copy_from_slice(&value.to_le_bytes()); 0u64 })").
+
+
+
+rust_form("form_0215","{ let mut output_bytes = [0u8; ${length}]; let _ = ${value}; let text = ${static_text}; text }").
+
+rust_form("form_0216","{ let mut output_bytes = [0u8; ${length}]; let _ = ${value}; let text = ${static_text}; (${prefix_type}::from_le_bytes(output_bytes[..${prefix_end}].try_into().expect(\"numeric result prefix\")), text) }").
+
+rust_form("form_0217","read_${name}: ::core::option::Option<u128>").
+
+rust_form("form_0218","::core::option::Option<u128>").
+
+
+
+rust_form("form_0220","let mut read_${name}: ::core::option::Option<&'static str> = None;").
+
+rust_form("form_0221","({ output_text = Some(${value}); 0u64 })").
+
+
+
+
+
+rust_form("form_0224","{ let decode_text = |descriptor: u128| -> &'static str ${static_text}; let mut output_text: ::core::option::Option<&'static str> = None; let _ = ${value}; output_text.expect(\"uninitialized recovered static text\") }").
+
+rust_form("form_0225","{ let decode_text = |descriptor: u128| -> &'static str ${static_text}; let mut output_text: ::core::option::Option<&'static str> = None; let mut output_bytes = [0u8; ${prefix_end}]; let _ = ${value}; (${prefix_type}::from_le_bytes(output_bytes[..${prefix_end}].try_into().expect(\"numeric result prefix\")), output_text.expect(\"uninitialized recovered static text\")) }").
+
+rust_form("form_0226","read_${name}: ::core::option::Option<&'static str>").
+
+rust_form("form_0227","::core::option::Option<&'static str>").
+
+rust_form("form_0228","({ read_${name} = Some(${value}); })").
+
+rust_form("form_0229","(read_${name}.expect(\"slice value read before load\"))").
+
+rust_form("form_0230","let mut read_${name}: ::core::option::Option<u64> = None;").
+
+rust_form("form_0231","({ let _ = ${value}; })").
+
+rust_form("form_0232","(${captured_value})").
+
+rust_form("form_0233","").
+
+rust_form("form_0234","({ let unresolved: u64 = ::core::panic!(\"unresolved recovery\"); unresolved })").
+
+
+
+
+
+rust_form("form_0237","((if (${arg} as i32) < 0 { ${type}::MAX } else { 0u32 }) as u64)").
+
+rust_form("form_0238","((if (${arg} as i64) < 0 { ${type}::MAX } else { 0u64 }) as u64)").
+
+rust_form("form_0239","(read_${name}.expect(\"vector value read before load\"))").
+
+rust_form("form_0240","let mut read_${name}: ::core::option::Option<u128> = None;").
+
+rust_form("form_0241","({ let left_bits = ${lhs}; let right_bits = ${rhs}; let mut result = 0u128; for lane in 0..${lanes} { let shift = lane * ${bits}; let left = (left_bits >> shift) as ${type}; let right = (right_bits >> shift) as ${type}; let value = left & right; result |= (value as u128) << shift; } result })").
+
+rust_form("form_0242","({ let left_bits = ${lhs}; let right_bits = ${rhs}; let mut result = 0u128; for lane in 0..${lanes} { let shift = lane * ${bits}; let left = (left_bits >> shift) as ${type}; let right = (right_bits >> shift) as ${type}; let value = left | right; result |= (value as u128) << shift; } result })").
+
+rust_form("form_0243","({ let left_bits = ${lhs}; let right_bits = ${rhs}; let mut result = 0u128; for lane in 0..${lanes} { let shift = lane * ${bits}; let left = (left_bits >> shift) as ${type}; let right = (right_bits >> shift) as ${type}; let value = left ^ right; result |= (value as u128) << shift; } result })").
+
+rust_form("form_0244","({ let left_bits = ${lhs}; let right_bits = ${rhs}; let mut result = 0u128; for lane in 0..${lanes} { let shift = lane * ${bits}; let left = (left_bits >> shift) as ${type}; let right = (right_bits >> shift) as ${type}; let value = left.wrapping_add(right); result |= (value as u128) << shift; } result })").
+
+rust_form("form_0245","({ let left_bits = ${lhs}; let right_bits = ${rhs}; let mut result = 0u128; for lane in 0..${lanes} { let shift = lane * ${bits}; let left = (left_bits >> shift) as ${type}; let right = (right_bits >> shift) as ${type}; let value = left.wrapping_sub(right); result |= (value as u128) << shift; } result })").
+
+rust_form("form_0246","p_${source}[${index}usize]").
+
+rust_form("form_0247","p_${source}.${index}").
+
+rust_form("form_0248","((${left_low}.wrapping_add(${right_low}) as u128) | ((${left_high}.wrapping_add(${right_high}) as u128) << 64))").
+
+rust_form("form_0249","((${left_low}.wrapping_sub(${right_low}) as u128) | ((${left_high}.wrapping_sub(${right_high}) as u128) << 64))").
+
+rust_form("form_0250","({ let unresolved: u128 = ::core::panic!(\"unresolved vector recovery\"); unresolved })").
+
+rust_form("form_0251","{\n    ${statement:\n    }\n}").
+
+rust_form("form_0252","${source}").
+
+
+
+rust_form("form_0254","p_${index}: ${type}").
+
+rust_form("form_0255","&p_${index}.0[p_${index}.1..p_${index}.1.wrapping_add(p_${index}.2)]").
+
+rust_form("form_0256","({ let value = (${value}) as ${type}; output_bytes[${start}..${end}].write_copy_of_slice(&value.to_le_bytes()); 0u64 })").
+
+
+
+rust_form("form_0258","pub fn ${symbol}${generics}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+
+
+
+
+
+
+
+
+rust_form("form_0263","::core::result::Result::Ok(payload_${index})").
+
+rust_form("form_0264","::core::result::Result::Err(payload_${index})").
+
+rust_form("form_0265","let (tag_${index}, payload_${index}) = match (p_${index}) { ::core::result::Result::Ok(value) => (0u64, value), ::core::result::Result::Err(value) => (1u64, value), };").
+
+rust_form("form_0075","({ let divisor = ${divisor} as ${type}; let high = ${high} as ${type}; let low = ${low} as ${type}; ::core::assert!(divisor != 0, \"attempt to divide by zero\"); ::core::assert!(high < divisor, \"unsigned division quotient overflow\"); ((((high as u128) << ${bits}) | (low as u128)) / (divisor as u128)) as u64 })").
+
+rust_form("form_0076","({ let divisor = ${divisor} as ${type}; let high = ${high} as ${type}; let low = ${low} as ${type}; ::core::assert!(divisor != 0, \"attempt to divide by zero\"); ::core::assert!(high < divisor, \"unsigned division quotient overflow\"); ((((high as u128) << ${bits}) | (low as u128)) % (divisor as u128)) as u64 })").
+
+rust_form("form_0077","({ let divisor = ${divisor} as ${type}; let _ = ${high}; let low = ${low} as ${type}; ::core::assert!(divisor != 0, \"attempt to divide by zero\"); (low / divisor) as u64 })").
+
+rust_form("form_0078","({ let divisor = ${divisor} as ${type}; let _ = ${high}; let low = ${low} as ${type}; ::core::assert!(divisor != 0, \"attempt to divide by zero\"); (low % divisor) as u64 })").
+
+rust_form("form_0142","(::core::panic!(\"${message}\"))").
+
+rust_form("form_private_saturating_mul","((${lhs} as ${type}).saturating_mul(${rhs} as ${type}))").
+
+
+
+
+
+# Complete private unsigned binary-GCD recurrence, with operands evaluated before local names bind.
+rust_form("form_private_binary_gcd","({\n    let (mut gcd_left, mut gcd_right) = (${lhs} as ${type}, ${rhs} as ${type});\n    while gcd_right != 0 {\n        (gcd_left, gcd_right) = (gcd_right, gcd_left % gcd_right);\n    }\n    gcd_left\n})").
+
+rust_form("form_guarded_word_quotient","(((${low}) as ${type} / (${divisor}) as ${type}) as u64)").
+
+rust_form("form_guarded_word_remainder","(((${low}) as ${type} % (${divisor}) as ${type}) as u64)").
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+candidate_syntax_unit(F,R,S) :- resolved_unit(F,R,S).
+
+candidate_syntax_node(F,N,T) :- resolved_statement(F,N,K), rust_form(K,T).
+
+candidate_syntax_node(F,N,T) :- resolved_statement(F,N,"inline"), resolved_inline(F,N,T).
+
+candidate_syntax_text(F,N,V,K) :- resolved_value(F,N,V,K).
+
+candidate_syntax_edge(F,N,R,O,C) :- resolved_edge(F,N,R,O,C).
+
+candidate_syntax_edge(F,N,R,O,C) :- resolved_type(F,N,R,O,C).
+
+candidate_syntax_edge(F,N,R,O,C) :- resolved_name(F,N,R,O,C).
+
+# Explicit machine-width unaligned loads; wrapping displacement matches x86-64 addressing.
+rust_form("raw_memory_function","// Safety: addressed ranges must be live normal RAM with valid pointer provenance and no conflicting access. Reads require initialized bytes; writes require writable bytes.\npub unsafe fn ${symbol}${generics}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("raw_memory_load_u32","(unsafe { ::core::ptr::read_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *const u32) } as u64)").
+
+rust_form("raw_memory_load_u64","(unsafe { ::core::ptr::read_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *const u64) } as u64)").
+
+
+
+rust_form("raw_memory_load_u16","(unsafe { ::core::ptr::read_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *const u16) } as u64)").
+
+rust_form("raw_memory_store_u8","({ unsafe { ::core::ptr::write_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *mut u8, ${value} as u8); }; 0u64 })").
+
+rust_form("raw_memory_store_u16","({ unsafe { ::core::ptr::write_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *mut u16, ${value} as u16); }; 0u64 })").
+
+rust_form("raw_memory_store_u32","({ unsafe { ::core::ptr::write_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *mut u32, ${value} as u32); }; 0u64 })").
+
+rust_form("raw_memory_store_u64","({ unsafe { ::core::ptr::write_unaligned(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *mut u64, ${value} as u64); }; 0u64 })").
+
+rust_form("form_0134","let mut stack_bytes_${frame_name} = [::core::mem::MaybeUninit::<u8>::uninit(); ${capacity}];").
+
+
+
+
+
+
+
+
+
+rust_form("form_0257","// Safety: all addressed pointer fields must be initialized, readable and free of concurrent writes.\n// Loaded pointers must retain valid provenance and stay live for the accesses shown.\n// Targets must be live normal RAM valid for byte reads and writes; concurrent accesses must use compatible byte atomics.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_0259","// Safety: every addressed range must be live, initialized, readable normal RAM,\n// with valid pointer provenance and no concurrent writes for these reads.\n// Partial recovery: each external transfer stops; source types and callee effects are unresolved.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_0260","// Safety: every accessed range must be live initialized normal RAM with valid provenance.\n// No conflicting accesses or changes to the executable code are permitted.\n// Partial recovery: proved calls execute; unresolved continuations stop and owned results are forgotten.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_0261","// Safety: read ranges must be initialized normal RAM; output ranges must be exclusive writable memory disjoint from private frames and live owned values.\n// Pointer fields must carry live provenance; every shown access must have no conflicting access.\n// Executed code must remain unchanged; live owned values are forgotten at recovery cuts.\n// Partial recovery: raw physical output and input types are unresolved; unsupported effects stop.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_0262","// Safety: addressed bytes must be live initialized normal RAM with valid provenance and no conflicting access.\n// Each method receiver must point to a live aligned File and permit the temporary Rust borrow shown.\n// File receivers and mutable byte slices must be disjoint; code used for proved adapters must remain unchanged.\n// Partial recovery: unsupported effects stop explicitly; live errors are forgotten only at those stops.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+# Safe signature for the complete readonly byte-quantifier proof only.
+rust_form("form_private_byte_quantifier_safe","pub fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_observed_optional_scalar","// Safety: the input must support the recovered initialized normal-RAM read layout.\n// Its storage must remain live, with valid provenance and no conflicting access.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_closed_io_dispatch","// Safety: observed receiver bytes must be live initialized normal RAM with valid provenance and no conflicting access.\n// Each typed receiver must be live and aligned, permit the shown borrow, and be disjoint from the slice.\n// Proved executable code must remain unchanged; receiver layout and the safe source API remain unresolved.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_closed_decimal_result","// Safety: RecoveredOutput must admit the observed tags and initialized fields at the shown offsets.\n// Its storage must cover those fields; unwritten bytes must be padding or inactive variant storage.\n// The error variant must own and drop the transferred byte allocation exactly once with its observed layout.\n// Original nominal identity and total return size remain unresolved.\npub unsafe fn ${symbol}<RecoveredOutput>(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_vector_stack_zero","({ stack_bytes_${frame_name}[${start}..${end}].fill(::core::mem::MaybeUninit::new(0u8)); 0u64 })").
+
+rust_form("form_indexed_memory_output","// Safety: inputs must provide the observed initialized normal-RAM fields with live pointer provenance.\n// RecoveredOutput must admit the stored tag and borrowed-pointer fields at the shown offsets.\n// Its storage must cover those fields; unwritten bytes must be padding or inactive variant storage.\n// Returned pointers must satisfy its validity and borrow lifetime; unresolved calls stop explicitly.\npub unsafe fn ${symbol}<RecoveredOutput>(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_opaque_vector_copy","// Safety: source ranges are readable normal RAM with valid provenance, without conflicting accesses.\n// Copied bytes may contain pointers or uninitialized padding; no value or ownership is inferred.\n// Physical register slots and the source calling contract remain unresolved; the next call stops.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+rust_form("form_opaque_word_loads","// Safety: source ranges are readable normal RAM with valid provenance, without conflicting accesses.\n// Loaded bytes may contain pointers or uninitialized padding; no value or ownership is inferred.\n// Physical register slots and the source calling contract remain unresolved; the next call stops.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n    ${abi_bindings:\n    }${abi_separator}${bindings:\n    }${binding_separator}${outlines:\n    }${outline_separator}${body}\n}\n").
+
+
+
+
+
+rust_form("opaque_vector_store","({ let packet: [::core::mem::MaybeUninit<u8>; 16] = ${stored}; let bytes = &mut stack_bytes_${frame_name}[${start}..${end}]; bytes.copy_from_slice(&packet[..bytes.len()]); 0u64 })").
+
+rust_form("opaque_vector_value","(read_${name}.expect(\"opaque vector read before capture\"))").
+
+
+
+rust_form("opaque_vector_unknown","(::core::panic!(\"unresolved opaque vector bytes\"))").
+
+rust_form("prefix_raw_pointer","(p_${index} as *const () as usize as u64)").
+
+
+
+
+
+
+
+rust_form("global_deallocation","({ let allocation = (${pointer}) as *mut u8; let layout = ::std::alloc::Layout::from_size_align((${size}) as usize, (${align}) as usize).expect(\"invalid recovered allocation layout\"); unsafe { ::std::alloc::dealloc(allocation, layout); } 0u64 })").
+
+rust_form("partial_cleanup_call","({ let _ = ${effect}; let outcome: ::core::result::Result<(), ()> = ::core::panic!(\"unresolved call completion and unwind state\"); match outcome { ::core::result::Result::Ok(()) => ${next}, ::core::result::Result::Err(()) => { let _ = ${cleanup}; ::core::panic!(\"unresolved cleanup completion and exception continuation\") } } })").
+
+rust_form("form_0257_direct_body","// Safety: all addressed pointer fields must be initialized, readable and free of concurrent writes.\n// Loaded pointers must retain valid provenance and stay live for the accesses shown.\n// Targets must be live normal RAM valid for byte reads and writes; concurrent accesses must use compatible byte atomics.\npub unsafe fn ${symbol}(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_0259_direct_body","// Safety: every addressed range must be live, initialized, readable normal RAM,\n// with valid pointer provenance and no concurrent writes for these reads.\n// Partial recovery: each external transfer stops; source types and callee effects are unresolved.\npub unsafe fn ${symbol}(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_closed_decimal_result_direct_body","// Safety: RecoveredOutput must admit the observed tags and initialized fields at the shown offsets.\n// Its storage must cover those fields; unwritten bytes must be padding or inactive variant storage.\n// The error variant must own and drop the transferred byte allocation exactly once with its observed layout.\n// Original nominal identity and total return size remain unresolved.\npub unsafe fn ${symbol}<RecoveredOutput>(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_closed_io_dispatch_direct_body","// Safety: observed receiver bytes must be live initialized normal RAM with valid provenance and no conflicting access.\n// Each typed receiver must be live and aligned, permit the shown borrow, and be disjoint from the slice.\n// Proved executable code must remain unchanged; receiver layout and the safe source API remain unresolved.\npub unsafe fn ${symbol}(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_indexed_memory_output_direct_body","// Safety: inputs must provide the observed initialized normal-RAM fields with live pointer provenance.\n// RecoveredOutput must admit the stored tag and borrowed-pointer fields at the shown offsets.\n// Its storage must cover those fields; unwritten bytes must be padding or inactive variant storage.\n// Returned pointers must satisfy its validity and borrow lifetime; unresolved calls stop explicitly.\npub unsafe fn ${symbol}<RecoveredOutput>(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_observed_optional_scalar_direct_body","// Safety: the input must support the recovered initialized normal-RAM read layout.\n// Its storage must remain live, with valid provenance and no conflicting access.\npub unsafe fn ${symbol}(${params:, }) -> ${result} ${body}\n").
+
+rust_form("form_private_byte_quantifier_safe_direct_body","pub fn ${symbol}(${params:, }) -> ${result} ${body}\n").
+
+rust_form("raw_memcpy","({ let destination = (${destination}) as u64; let source = (${source}) as u64; let count = (${count}) as usize; if count != 0 { unsafe { ::core::ptr::copy_nonoverlapping(source as *const ::core::mem::MaybeUninit<u8>, destination as *mut ::core::mem::MaybeUninit<u8>, count); } } destination })").
+
+rust_form("opaque_constant_vector_load","({ read_${name} = Some([${bytes:, }].map(::core::mem::MaybeUninit::new)); 0u64 })").
+
+rust_form("readonly_pair_declaration","let mut read_${name}: ::core::option::Option<(u64,u64)> = None;").
+
+rust_form("readonly_pair_capture","({ read_${name} = Some(${value}); 0u64 })").
+
+rust_form("readonly_pair_value","(read_${name}.expect(\"read-only callee result before capture\").${position})").
+
+rust_form("readonly_pair_parameter","read_${name}: ::core::option::Option<(u64,u64)>").
+
+rust_form("readonly_pair_type","::core::option::Option<(u64,u64)>").
+
+rust_form("native_unwind_resume","({ unsafe extern \"C-unwind\" { fn _Unwind_Resume(exception_object: *mut ::core::ffi::c_void) -> !; } unsafe { _Unwind_Resume((${arg}) as u64 as *mut ::core::ffi::c_void) } })").
+
+
+
+
+
+rust_form("empty_call_contextual_continuation","(if true { ${next} } else { ${cleanup} })").
+
+rust_form("form_0069","({ let unresolved: u64 = ::core::panic!(\"unresolved input register\"); unresolved })").
+
+rust_form("form_0074","({ let unresolved: u64 = ::core::panic!(\"unresolved slice parameter\"); unresolved })").
+
+rust_form("form_0082","{ let _ = ${value}; ::core::panic!(\"unresolved return conversion\") }").
+
+rust_form("form_0084","(::core::panic!(\"unresolved packed byte parameter\") as u64)").
+
+rust_form("form_0086","(::core::panic!(\"unresolved Boolean reference\") as u64)").
+
+rust_form("form_0098","({ let unresolved: u128 = ::core::panic!(\"unresolved vector byte parameter\"); unresolved })").
+
+rust_form("form_0100","({ let _ = ${needle}; let _ = ${start}; let _ = ${count}; let unresolved: u64 = ::core::panic!(\"unresolved byte-search source parameter\"); unresolved })").
+
+rust_form("form_0107","({ let unresolved: u64 = ::core::panic!(\"unresolved literal panic data\"); unresolved })").
+
+rust_form("form_0109","(::core::panic!(\"unresolved mutable array\") as u64)").
+
+rust_form("form_0115","(::core::panic!(\"unresolved mutable vector array\") as u64)").
+
+rust_form("form_0119","(::core::panic!(\"unresolved scalar array store\") as u64)").
+
+rust_form("form_0120","({ let reserve_align = (${align}) as usize; if reserve_align == 0 { ::core::panic!(\"capacity overflow\"); } let reserve_size = (${size}) as usize; let reserve_layout = ::std::alloc::Layout::from_size_align(reserve_size, reserve_align).expect(\"invalid recovered allocation layout\"); let reserve_result: u64 = ::std::alloc::handle_alloc_error(reserve_layout); reserve_result })").
+
+rust_form("form_0123","({ let _ = ${destination}; let _ = ${capacity}; let _ = ${count}; let unresolved: u64 = ::core::panic!(\"unresolved shared memcpy source parameter\"); unresolved })").
+
+rust_form("form_0129","({ let _ = ${count}; let unresolved: u64 = ::core::panic!(\"unresolved shared bcmp source\"); unresolved })").
+
+rust_form("form_0138","(|| -> ! { let slice_start = (${start}) as usize; let slice_end = (${end}) as usize; let slice_len = (${len}) as usize; if slice_start > slice_len { ::core::panic!(\"range start index {} out of range for slice of length {}\", slice_start, slice_len); } if slice_end > slice_len { ::core::panic!(\"range end index {} out of range for slice of length {}\", slice_end, slice_len); } if slice_start > slice_end { ::core::panic!(\"slice index starts at {} but ends at {}\", slice_start, slice_end); } ::core::panic!(\"range end index {} out of range for slice of length {}\", slice_end, slice_len) })()").
+
+rust_form("form_0143","(::core::panic!(\"index out of bounds: the len is {1} but the index is {0}\", (${index}) as usize, (${len}) as usize))").
+
+rust_form("form_0145","(::core::panic!(\"unresolved recovery\"))").
+
+rust_form("form_0159","({ let unresolved: u64 = ::core::panic!(\"unresolved byte-quantifier source\"); unresolved })").
+
+rust_form("form_0219","{ let descriptor_pointer = u64::from_le_bytes(output_bytes[${start}..${middle}].try_into().expect(\"static text pointer word\")); let descriptor_length = u64::from_le_bytes(output_bytes[${middle}..${end}].try_into().expect(\"static text length word\")); match (descriptor_pointer, descriptor_length) { ${cases: } _ => ::core::panic!(\"unrecognized static text descriptor\"), } }").
+
+rust_form("form_0223","{ match (descriptor as u64, (descriptor >> 64) as u64) { ${cases: } _ => ::core::panic!(\"unrecognized static text descriptor\"), } }").
+
+rust_form("form_0101","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; ::core::assert!(count >= 16, \"byte-search input is shorter than the identified helper requires\"); let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &p_${source}[start..end]; bytes.iter().position(|&byte| byte == needle).is_some() as u64 })").
+
+rust_form("form_0102","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; ::core::assert!(count >= 16, \"byte-search input is shorter than the identified helper requires\"); let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &p_${source}[start..end]; let found = bytes.iter().position(|&byte| byte == needle); read_${index_name} = found.map(|index| index as u64); found.is_some() as u64 })").
+
+rust_form("form_0121","({ let allocation_size = (${size}) as usize; let allocation_align = (${align}) as usize; let allocation_layout = ::std::alloc::Layout::from_size_align(allocation_size, allocation_align).expect(\"invalid recovered allocation layout\"); ::core::assert!(allocation_size != 0, \"zero-size recovered allocation\"); (unsafe { ::std::alloc::alloc(allocation_layout) }) as u64 })").
+
+rust_form("form_0122","({ let allocation_size = (${size}) as usize; let allocation_align = (${align}) as usize; let allocation_layout = ::std::alloc::Layout::from_size_align(allocation_size, allocation_align).expect(\"invalid recovered allocation layout\"); ::core::assert!(allocation_size != 0, \"zero-size recovered allocation\"); (unsafe { ::std::alloc::alloc_zeroed(allocation_layout) }) as u64 })").
+
+rust_form("form_0124","({ let allocation_size = (${size}) as usize; let allocation_align = (${align}) as usize; let allocation_layout = ::std::alloc::Layout::from_size_align(allocation_size, allocation_align).expect(\"invalid recovered allocation layout\"); ::core::assert!(allocation_size != 0, \"zero-size recovered allocation\"); read_${capacity_name} = Some(allocation_size as u64); (unsafe { ::std::alloc::alloc(allocation_layout) }) as u64 })").
+
+rust_form("form_0125","({ let allocation_size = (${size}) as usize; let allocation_align = (${align}) as usize; let allocation_layout = ::std::alloc::Layout::from_size_align(allocation_size, allocation_align).expect(\"invalid recovered allocation layout\"); ::core::assert!(allocation_size != 0, \"zero-size recovered allocation\"); read_${capacity_name} = Some(allocation_size as u64); (unsafe { ::std::alloc::alloc_zeroed(allocation_layout) }) as u64 })").
+
+rust_form("form_0126","({ let copy_destination = (${destination}) as usize; let copy_capacity = (${capacity}) as usize; let copy_count = (${count}) as usize; let copy_source = p_${source}.get(..copy_count).expect(\"memcpy source range\"); ::core::assert!(copy_count <= copy_capacity, \"memcpy exceeds fresh allocation\"); ::core::assert!(copy_destination != 0, \"null memcpy allocation\"); if copy_count != 0 { unsafe { ::std::ptr::copy_nonoverlapping(copy_source.as_ptr(), copy_destination as *mut u8, copy_count); } } copy_destination as u64 })").
+
+rust_form("form_0165","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; ::core::assert!(count >= 16, \"byte-search input is shorter than the identified helper requires\"); let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &${byte_source}[start..end]; bytes.iter().position(|&byte| byte == needle).is_some() as u64 })").
+
+rust_form("form_0166","({ let needle = (${needle}) as u8; let start = (${start}) as usize; let count = (${count}) as usize; ::core::assert!(count >= 16, \"byte-search input is shorter than the identified helper requires\"); let end = start.checked_add(count).expect(\"byte-search range overflow\"); let bytes = &${byte_source}[start..end]; let found = bytes.iter().position(|&byte| byte == needle); read_${index_name} = found.map(|index| index as u64); found.is_some() as u64 })").
+
+rust_form("form_0169","({ let copy_destination = (${destination}) as usize; let copy_capacity = (${capacity}) as usize; let copy_count = (${count}) as usize; let copy_source = ${byte_source}.get(..copy_count).expect(\"memcpy source range\"); ::core::assert!(copy_count <= copy_capacity, \"memcpy exceeds fresh allocation\"); ::core::assert!(copy_destination != 0, \"null memcpy allocation\"); if copy_count != 0 { unsafe { ::std::ptr::copy_nonoverlapping(copy_source.as_ptr(), copy_destination as *mut u8, copy_count); } } copy_destination as u64 })").
+
+rust_form("form_0235","({ let divisor = ${divisor} as ${signed_type} as i128; let high = ${high} as ${signed_type} as i128; let low = ${low} as ${type} as i128; let dividend = (high << ${bits}) | low; let quotient = dividend.checked_div(divisor).expect(\"signed division fault\"); ::core::assert!(quotient >= ${signed_type}::MIN as i128 && quotient <= ${signed_type}::MAX as i128, \"signed division quotient overflow\"); (quotient as ${type}) as u64 })").
+
+rust_form("form_0236","({ let divisor = ${divisor} as ${signed_type} as i128; let high = ${high} as ${signed_type} as i128; let low = ${low} as ${type} as i128; let dividend = (high << ${bits}) | low; let quotient = dividend.checked_div(divisor).expect(\"signed division fault\"); ::core::assert!(quotient >= ${signed_type}::MIN as i128 && quotient <= ${signed_type}::MAX as i128, \"signed division quotient overflow\"); ((dividend % divisor) as ${type}) as u64 })").
+
+rust_form("form_0253","({ let init_address = (${destination}) as usize; let init_capacity = (${capacity}) as usize; ::core::assert!(init_address != 0, \"null initialization allocation\"); ::core::assert!(init_capacity >= ${end}usize, \"initialization exceeds fresh allocation\"); unsafe { ::core::ptr::write_unaligned(::core::ptr::with_exposed_provenance_mut::<u8>(init_address).add(${offset}usize).cast::<${type}>(), ${stored}${type}); } 0u64 })").
+
+rust_form("form_0140","({ let stack_start = ((${index}) as u64).wrapping_mul(${scale}u64).wrapping_add((${displacement}i64) as u64) as usize; let stack_end = stack_start.checked_add(${count}).expect(\"stack byte range overflow\"); ::core::assert!(${windows: || }, \"unresolved stack bytes outside initialized copy ranges\"); let stack_data = stack_bytes_${frame_name}.get(stack_start..stack_end).expect(\"stack byte range out of bounds\"); ${type}::from_le_bytes(unsafe { ::core::ptr::read_unaligned(stack_data.as_ptr().cast::<[u8; ${count}]>()) }) as u64 })").
+
+rust_form("form_0214","({ let stack_start = ((${index}) as u64).wrapping_mul(${scale}u64).wrapping_add((${displacement}i64) as u64) as usize; let stack_end = stack_start.checked_add(${count}).expect(\"stack byte range overflow\"); ::core::assert!(${windows: || }, \"unresolved stack bytes outside initialized copy ranges\"); let stack_data = stack_bytes_${frame_name}.get(stack_start..stack_end).expect(\"stack byte range out of bounds\"); ${type}::from_le_bytes(unsafe { ::core::ptr::read_unaligned(stack_data.as_ptr().cast::<[u8; ${count}]>()) }) })").
+
+rust_form("form_0222","({ let stack_start = ((${index}) as u64).wrapping_mul(${scale}u64).wrapping_add((${displacement}i64) as u64) as usize; let stack_end = stack_start.checked_add(${count}).expect(\"stack byte range overflow\"); ::core::assert!(${windows: || }, \"unresolved stack bytes outside initialized copy ranges\"); let stack_data = stack_bytes_${frame_name}.get(stack_start..stack_end).expect(\"stack byte range out of bounds\"); decode_text(${type}::from_le_bytes(unsafe { ::core::ptr::read_unaligned(stack_data.as_ptr().cast::<[u8; ${count}]>()) })) })").
+
+rust_form("form_0189","let evaluate_${name}: &dyn ::core::ops::Fn(${types:, }) -> bool = &|${params:, }| -> bool { ${value} };").
+
+rust_form("raw_memory_load_u8","(unsafe { *(((${base} as u64).wrapping_add((${offset}i64) as u64)) as *const u8) } as u64)").
+
+
+
+rust_form("opaque_raw_vector_store","({ let pointer = ((${base}) as usize as *mut [::core::mem::MaybeUninit<u8>; 16]).cast::<u8>().wrapping_offset(${offset}isize).cast::<[::core::mem::MaybeUninit<u8>; 16]>(); ::core::assert_eq!((pointer as usize) % ${alignment}, 0, \"vector access alignment\"); let packet: [::core::mem::MaybeUninit<u8>; 16] = ${stored}; unsafe { *pointer = packet }; 0u64 })").
+
+
+
+
+
+
+
+
+
+rust_form("opaque_vector_load","({ let bytes = &stack_bytes_${frame_name}[${start}..${end}]; let mut packet = [::core::mem::MaybeUninit::new(0u8); 16]; packet[..bytes.len()].copy_from_slice(bytes); read_${name} = ::core::option::Option::Some(packet); 0u64 })").
+
+rust_form("opaque_vector_declaration","let mut read_${name}: ::core::option::Option<[::core::mem::MaybeUninit<u8>; 16]> = ::core::option::Option::None;").
+
+rust_form("opaque_vector_copy","({ read_${name} = ::core::option::Option::Some(${stored}); 0u64 })").
+
+rust_form("opaque_raw_vector_load","({ let pointer = ((${base}) as usize as *const [::core::mem::MaybeUninit<u8>; 16]).cast::<u8>().wrapping_offset(${offset}isize).cast::<[::core::mem::MaybeUninit<u8>; 16]>(); ::core::assert_eq!((pointer as usize) % ${alignment}, 0, \"vector access alignment\"); read_${name} = ::core::option::Option::Some(unsafe { *pointer }); 0u64 })").
+
+
+
+rust_form("opaque_full_vector_store","({ let packet: [::core::mem::MaybeUninit<u8>; 16] = ${stored}; let bytes = &mut stack_bytes_${frame_name}[${start}..${end}]; <[::core::mem::MaybeUninit<u8>]>::copy_from_slice(bytes, &packet); 0u64 })").
+
+rust_form("opaque_half_vector_load","({ let bytes = &stack_bytes_${frame_name}[${start}..${end}]; let mut packet = [::core::mem::MaybeUninit::new(0u8); 16]; <[::core::mem::MaybeUninit<u8>]>::copy_from_slice(&mut packet[..8], bytes); read_${name} = ::core::option::Option::Some(packet); 0u64 })").
+
+rust_form("opaque_half_vector_store","({ let packet: [::core::mem::MaybeUninit<u8>; 16] = ${stored}; let bytes = &mut stack_bytes_${frame_name}[${start}..${end}]; <[::core::mem::MaybeUninit<u8>]>::copy_from_slice(bytes, &packet[..8]); 0u64 })").
+
+rust_form("closed_numeric_format_function","// Safety: the opaque selector must contain one initialized discriminant byte valued zero or one.\npub unsafe fn ${symbol}(${params:, }) -> ${result} {\n${body}\n}\n").
+
+rust_form("packed_leading_slice","(${type}::from_le_bytes(*p_${source}.first_chunk::<${bytes}>().expect(\"packed byte range out of bounds\")) as u64)").
+
+rust_form("packed_offset_slice","(${type}::from_le_bytes(*p_${source}.get((${index}) as usize..).and_then(<[u8]>::first_chunk::<${bytes}>).expect(\"packed byte range out of bounds\")) as u64)").
+
+rust_form("packed_leading_string","(${type}::from_le_bytes(*${byte_source}.first_chunk::<${bytes}>().expect(\"packed byte range out of bounds\")) as u64)").
+
+rust_form("packed_offset_string","(${type}::from_le_bytes(*${byte_source}.get((${index}) as usize..).and_then(<[u8]>::first_chunk::<${bytes}>).expect(\"packed byte range out of bounds\")) as u64)").
+
+rust_form("fresh_literal_byte_range","({ let init_address = (${destination}) as usize; let init_capacity = (${capacity}) as usize; ::core::assert!(init_address != 0, \"null initialization allocation\"); ::core::assert!(init_capacity >= ${end}usize, \"initialization exceeds fresh allocation\"); unsafe { ::core::ptr::write_unaligned(::core::ptr::with_exposed_provenance_mut::<u8>(init_address).add(${offset}usize).cast(), *${bytes}); } 0u64 })").
+
+rust_form("checked_suffix_copy_slice","({ let copy_destination = (${destination}) as usize; let copy_capacity = (${capacity}) as usize; let copy_count = (${count}) as usize; let copy_input = p_${source}; let copy_start = copy_input.len().checked_sub(copy_count).expect(\"memcpy suffix exceeds input\"); let copy_source = &copy_input[copy_start..]; ::core::assert!(copy_count <= copy_capacity, \"memcpy exceeds fresh allocation\"); ::core::assert!(copy_destination != 0, \"null memcpy allocation\"); if copy_count != 0 { unsafe { ::std::ptr::copy_nonoverlapping(copy_source.as_ptr(), copy_destination as *mut u8, copy_count); } } copy_destination as u64 })").
+
+rust_form("checked_suffix_copy_string","({ let copy_destination = (${destination}) as usize; let copy_capacity = (${capacity}) as usize; let copy_count = (${count}) as usize; let copy_input = ${byte_source}; let copy_start = copy_input.len().checked_sub(copy_count).expect(\"memcpy suffix exceeds input\"); let copy_source = &copy_input[copy_start..]; ::core::assert!(copy_count <= copy_capacity, \"memcpy exceeds fresh allocation\"); ::core::assert!(copy_destination != 0, \"null memcpy allocation\"); if copy_count != 0 { unsafe { ::std::ptr::copy_nonoverlapping(copy_source.as_ptr(), copy_destination as *mut u8, copy_count); } } copy_destination as u64 })").
+
+rust_form("owned_byte_copy_slice","({ #[repr(C)] struct OwnedByteWords { capacity: usize, data: *mut u8, length: usize } let destination = (${destination}) as usize as *mut OwnedByteWords; let (data, length, capacity) = <[u8]>::to_vec(p_${source}).into_raw_parts(); unsafe { destination.write_unaligned(OwnedByteWords { capacity, data, length }); } destination as usize as u64 })").
+
+rust_form("owned_byte_copy_str","({ #[repr(C)] struct OwnedByteWords { capacity: usize, data: *mut u8, length: usize } let destination = (${destination}) as usize as *mut OwnedByteWords; let (data, length, capacity) = <[u8]>::to_vec(p_${source}.as_bytes()).into_raw_parts(); unsafe { destination.write_unaligned(OwnedByteWords { capacity, data, length }); } destination as usize as u64 })").
+
+rust_form("owned_byte_copy_missing","({ let _destination = ${destination}; let unresolved: u64 = ::core::panic!(\"no shared input for owned byte copy\"); unresolved })").
+
+rust_form("bounded_word_predicate","((${lhs}) ${operator} (${rhs}))").
+
+rust_form("bounded_word_predicate_value","(((${lhs}) ${operator} (${rhs})) as u64)").
+
+rust_form("tagged_byte_copy_slice","({ #[repr(C)] struct TaggedByteOwner { tag: u64, capacity: usize, data: *mut u8, length: usize } let destination = (${destination}) as usize as *mut u8; let (data, length, capacity) = <[u8]>::to_vec(p_${source}).into_raw_parts(); unsafe { destination.add(${tag_offset}).cast::<TaggedByteOwner>().write_unaligned(TaggedByteOwner { tag: ${return_tag}, capacity, data, length }); } 0u64 })").
+
+rust_form("tagged_byte_copy_string","({ #[repr(C)] struct TaggedByteOwner { tag: u64, capacity: usize, data: *mut u8, length: usize } let destination = (${destination}) as usize as *mut u8; let (data, length, capacity) = <[u8]>::to_vec(p_${source}.as_bytes()).into_raw_parts(); unsafe { destination.add(${tag_offset}).cast::<TaggedByteOwner>().write_unaligned(TaggedByteOwner { tag: ${return_tag}, capacity, data, length }); } 0u64 })").
+
+rust_form("replace_bytes_suffix_from_slice","({ let input = p_${source}; let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_vec(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::vec::Vec<u8>>>(); let result = (${result_place}) as usize as *mut u8; unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); result.add(${tag_offset}).cast::<u64>().write_unaligned(${return_tag}); } 0u64 })").
+
+
+
+rust_form("replace_bytes_suffix_from_string","({ let input = p_${source}.as_bytes(); let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_vec(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::vec::Vec<u8>>>(); let result = (${result_place}) as usize as *mut u8; unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); result.add(${tag_offset}).cast::<u64>().write_unaligned(${return_tag}); } 0u64 })").
+
+rust_form("replace_string_suffix_from_string","({ let input = p_${source}; let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_owned(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::string::String>>(); let result = (${result_place}) as usize as *mut u8; unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); result.add(${tag_offset}).cast::<u64>().write_unaligned(${return_tag}); } 0u64 })").
+
+rust_form("suffix_owner_missing","({ let _ = (${record}, ${result_place}, ${count}); let unresolved: u64 = ::core::panic!(\"missing shared input for suffix assignment\"); unresolved })").
+
+rust_form("replace_string_suffix_from_slice","({ let input = ::core::str::from_utf8(p_${source}).expect(\"valid UTF-8 input\"); let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_owned(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::string::String>>(); let result = (${result_place}) as usize as *mut u8; unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); result.add(${tag_offset}).cast::<u64>().write_unaligned(${return_tag}); } 0u64 })").
+
+rust_form("opaque_output_packet_store","({ output_bytes[${start}..${end}].copy_from_slice(&${stored}); 0u64 })").
+
+rust_form("replace_string_suffix_from_slice_buffer","({ let input = ::core::str::from_utf8(p_${source}).expect(\"valid UTF-8 input\"); let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_owned(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::string::String>>(); unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); } ${tag_write}; 0u64 })").
+
+rust_form("replace_string_suffix_from_string_buffer","({ let input = p_${source}; let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_owned(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::string::String>>(); unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); } ${tag_write}; 0u64 })").
+
+rust_form("replace_bytes_suffix_from_slice_buffer","({ let input = p_${source}; let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_vec(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::vec::Vec<u8>>>(); unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); } ${tag_write}; 0u64 })").
+
+rust_form("replace_bytes_suffix_from_string_buffer","({ let input = p_${source}.as_bytes(); let start = input.len().checked_sub((${count}) as usize).expect(\"suffix exceeds input\"); let replacement = input[start..].to_vec(); let field = ((${record}) as usize as *mut u8).wrapping_add(${field_offset}).cast::<::core::option::Option<::std::vec::Vec<u8>>>(); unsafe { ::core::ptr::drop_in_place(field); field.write(::core::option::Option::Some(replacement)); } ${tag_write}; 0u64 })").
+
+rust_form("suffix_tag_sparse_bytes","output_bytes[${start}..${end}].write_copy_of_slice(&(${value}).to_le_bytes())").
+
+rust_form("suffix_tag_bytes","output_bytes[${start}..${end}].copy_from_slice(&(${value}).to_le_bytes())").
+
+rust_form("suffix_tag_words","output_words[${start}] = ${value}").
+
+rust_form("form_0135","({ stack_bytes_${frame_name}[${start}..${end}].write_copy_of_slice(&[${bytes:, }]); 0u64 })").
+
+rust_form("form_private_scalar_write","({ stack_bytes_${frame_name}[${start}..${end}].write_copy_of_slice(&(${stored} as ${type}).to_le_bytes()); 0u64 })").
+
+
+
+rust_form("opaque_full_vector_load","({ read_${name} = stack_bytes_${frame_name}[${start}..${end}].try_into().ok(); 0u64 })").
+
+
+
+rust_form("owned_byte_allocation_string_suffix","({ let size = (${size}) as usize; let align = (${align}) as usize; ::core::assert!(size > 0 && align == 1); read_${capacity_name} = Some(size as u64); let mut bytes = ::std::vec::Vec::<u8>::new(); if bytes.try_reserve_exact(size).is_err() { 0u64 } else { let input = ${byte_source}; bytes.extend_from_slice(&input[input.len().checked_sub(size).expect(\"copy exceeds source\")..]); bytes.into_raw_parts().0 as u64 } })").
+
+rust_form("initialized_byte_copy_string","({ let address = (${destination}) as u64; let count = (${count}) as usize; ::core::assert!(address != 0 && count == (${capacity}) as usize && count <= (${byte_source}).len()); address })").
+
+
+
+rust_form("owned_byte_allocation_slice_suffix","({ let size = (${size}) as usize; let align = (${align}) as usize; ::core::assert!(size > 0 && align == 1); read_${capacity_name} = Some(size as u64); let mut bytes = ::std::vec::Vec::<u8>::new(); if bytes.try_reserve_exact(size).is_err() { 0u64 } else { let input = p_${source}; bytes.extend_from_slice(&input[input.len().checked_sub(size).expect(\"copy exceeds source\")..]); bytes.into_raw_parts().0 as u64 } })").
+
+rust_form("initialized_byte_copy_slice","({ let address = (${destination}) as u64; let count = (${count}) as usize; ::core::assert!(address != 0 && count == (${capacity}) as usize && count <= (p_${source}).len()); address })").
+
+rust_form("initialized_private_byte_range","({ let address = (${destination}) as usize; let capacity = (${capacity}) as usize; ::core::assert!(address != 0 && capacity >= ${end}usize); 0u64 })").
+
+rust_form("owned_byte_allocation_string_whole","({ let size = (${size}) as usize; let align = (${align}) as usize; ::core::assert!(size > 0 && align == 1); read_${capacity_name} = Some(size as u64); let mut bytes = ::std::vec::Vec::<u8>::new(); if bytes.try_reserve_exact(size).is_err() { 0u64 } else { let input = ${byte_source}; ::core::assert!(input.len() == size); bytes.extend_from_slice(input); bytes.into_raw_parts().0 as u64 } })").
+
+rust_form("owned_byte_allocation_slice_whole","({ let size = (${size}) as usize; let align = (${align}) as usize; ::core::assert!(size > 0 && align == 1); read_${capacity_name} = Some(size as u64); let mut bytes = ::std::vec::Vec::<u8>::new(); if bytes.try_reserve_exact(size).is_err() { 0u64 } else { let input = p_${source}; ::core::assert!(input.len() == size); bytes.extend_from_slice(input); bytes.into_raw_parts().0 as u64 } })").
+
+

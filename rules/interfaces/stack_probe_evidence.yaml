@@ -1,0 +1,249 @@
+control: imperative
+group: stack and control flow
+guideline: Prove complete constant-stride stack-probe loops and the exact one-page
+  straight-line SUB-RSP-4096 followed by MOV-qword[RSP]-zero form at the unique
+  function entry from immutable decoded target bytes and every CFG predecessor.
+  Require a full-word stack snapshot, positive whole-page total, exact 4096-byte
+  RSP decrement, zero qword touch, equality comparison and exact back edge. Export
+  the unique exit coordinate and target-only members. Interior RSP coordinates remain
+  iteration dependent; only touched words are zero and no other frame byte, source
+  type, ownership or standalone statement coverage is inferred. External body entries,
+  overlapping decodes, unsupported prefixes and relocated code decline. Verify every
+  target branch destination and direct interior call against the probe closure;
+  unresolved indirect jumps decline. All target code must be immutable and free
+  of runtime relocations. The straight-line form has a unique fallthrough exit and
+  no temporary beyond RSP; it reports RSP itself in the clobber column. Only the
+  one qword touch has a known zero value.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_flow_outside:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: address
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_target:
+    - name: function
+      type: scalar
+  language: python
+  outputs:
+    stack_probe_exit_edge:
+    - name: function
+      type: scalar
+    - name: latch
+      type: scalar
+    - name: exit
+      type: scalar
+    - name: entry
+      type: scalar
+    stack_probe_member:
+    - name: function
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: instruction
+      type: scalar
+    stack_probe_rejected:
+    - name: function
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: reason
+      type: str
+    stack_probe_summary:
+    - name: function
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: exit
+      type: scalar
+    - name: bytes
+      type: int
+    - name: stride
+      type: int
+    - name: temporary
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Closed loop and straight-line stack-probe prologues from immutable\
+    \ target bytes.\n\nThe loop reserves fresh private bytes and writes only one\
+    \ zero word per stride.\nOnly the exit has a fixed final RSP coordinate. Interior\
+    \ offsets, other frame\ncontents, nominal types and source-level effects are\
+    \ deliberately not inferred.\n\"\"\"\n\nclass Rejected(Exception):\n    pass\n\
+    \ndef need(value, reason):\n    if not value:\n        raise Rejected(reason)\n\
+    \ndef transform(snapshot, binary=None):\n    names = ('stack_probe_summary',\
+    \ 'stack_probe_member', 'stack_probe_exit_edge', 'stack_probe_rejected')\n \
+    \   out = {name: [] for name in names}\n    if binary is None:\n        return\
+    \ out\n    instructions, entries, edges, outside = {}, {}, {}, set()\n    for\
+    \ f, i, a, n, m in snapshot['asm_inst']:\n        instructions.setdefault(f,\
+    \ {})[i] = (a, n, m)\n    for f, i in snapshot['asm_entry']:\n        entries.setdefault(f,\
+    \ set()).add(i)\n    for f, i, kind, j in snapshot['asm_edge']:\n        edges.setdefault(f,\
+    \ {}).setdefault(i, set()).add((kind, j))\n    for f, i, kind, address in snapshot['asm_flow_outside']:\n\
+    \        outside.add((f, i))\n    sections = relocations = None\n    for f,\
+    \ in snapshot['asm_target']:\n        candidates = entries.get(f, set())\n \
+    \       if len(candidates) != 1:\n            continue\n        first = next(iter(candidates))\n\
+    \        target = instructions.get(f, {})\n        if first not in target or\
+    \ target[first][2] not in ('mov','sub'):\n            continue\n        try:\n\
+    \            by_address = {a: i for i, (a, _, _) in target.items()}\n      \
+    \      need(len(by_address) == len(target), 'ambiguous target instruction address')\n\
+    \            rows, members, current = [], [], first\n            linear = target[first][2]\
+    \ == 'sub'\n            sequence = ('sub','mov') if linear else ('mov','sub','sub','mov','cmp','jne')\n\
+    \            for ordinal, mnemonic in enumerate(sequence):\n               \
+    \ need(current in target, 'short probe prologue')\n                a, n, m =\
+    \ target[current]\n                need(m == mnemonic, 'probe instruction sequence')\n\
+    \                decoded = binary.decode(a, n)\n                need(len(decoded)\
+    \ == 1, 'probe decode is not one instruction')\n                row = decoded[0]\n\
+    \                need(row['id'] == current and row['address'] == a and row['size']\
+    \ == n and\n                     row['mnemonic'] == m and not row.get('detail_error')\
+    \ and\n                     bytes.fromhex(row['bytes']) == binary.read(a,n),\n\
+    \                     'probe immutable instruction identity')\n            \
+    \    need(row['prefix'] == [0,0,0,0] and row['x86']['addr_size'] == 8,\n   \
+    \                  'probe prefix or address-size override')\n              \
+    \  rows.append(row);members.append(current)\n                current = by_address.get(a+n)\n\
+    \            def reg(row, op):\n                need(op['type'] == 1 and op['size']\
+    \ == 8, 'probe full-word register operand')\n                number = op['register'];\
+    \ names = row['register_names']\n                value = names.get(str(number),\
+    \ names.get(number,''))\n                need(value in ('rax','rbx','rcx','rdx','rsi','rdi','rbp','rsp',\n\
+    \                               'r8','r9','r10','r11','r12','r13','r14','r15'),\n\
+    \                     'probe operand is not a full GPR')\n                return\
+    \ value\n            def immediate(op):\n                need(op['type'] ==\
+    \ 2, 'probe constant operand')\n                return op['immediate']\n   \
+    \         if linear:\n                need(all(len(row['operands']) == 2 for\
+    \ row in rows), 'linear probe operand inventory')\n                need(reg(rows[0],rows[0]['operands'][0])\
+    \ == 'rsp', 'linear probe stack destination')\n                total = stride\
+    \ = immediate(rows[0]['operands'][1])\n                need(stride == 4096,\
+    \ 'linear probe is not one page allocation')\n                memory = rows[1]['operands'][0]\n\
+    \                need(memory['type'] == 3 and memory['size'] == 8 and immediate(rows[1]['operands'][1])\
+    \ == 0,\n                     'linear probe touch is not an exact zero word\
+    \ store')\n                mem = memory['memory']; rn = rows[1]['register_names']\n\
+    \                base = rn.get(str(mem['base']),rn.get(mem['base'],''))\n  \
+    \              need(base == 'rsp' and mem['index'] == 0 and mem['segment'] ==\
+    \ 0 and\n                     mem['scale'] == 1 and mem['disp'] == 0, 'linear\
+    \ probe touch address')\n                # This form changes only RSP; no additional\
+    \ temporary is invented.\n                temp = 'rsp'\n            else:\n\
+    \                need(all(len(row['operands']) == (1 if j == 5 else 2) for j,row\
+    \ in enumerate(rows)),\n                     'probe operand inventory')\n  \
+    \              temp = reg(rows[0],rows[0]['operands'][0])\n                need(temp\
+    \ != 'rsp' and reg(rows[0],rows[0]['operands'][1]) == 'rsp',\n             \
+    \        'probe entry is not one stack-pointer snapshot')\n                need(reg(rows[1],rows[1]['operands'][0])\
+    \ == temp,\n                     'probe target-register identity')\n       \
+    \         total = immediate(rows[1]['operands'][1])\n                need(reg(rows[2],rows[2]['operands'][0])\
+    \ == 'rsp', 'probe stride destination')\n                stride = immediate(rows[2]['operands'][1])\n\
+    \                need(stride == 4096 and 0 < total < (1<<31) and total % stride\
+    \ == 0,\n                     'probe is not a positive whole-page finite allocation')\n\
+    \                memory = rows[3]['operands'][0]\n                need(memory['type']\
+    \ == 3 and memory['size'] == 8 and immediate(rows[3]['operands'][1]) == 0,\n\
+    \                     'probe touch is not an exact zero word store')\n     \
+    \           mem = memory['memory']; rn = rows[3]['register_names']\n       \
+    \         base = rn.get(str(mem['base']), rn.get(mem['base'],''))\n        \
+    \        need(base == 'rsp' and mem['index'] == 0 and mem['segment'] == 0 and\n\
+    \                     mem['scale'] == 1 and mem['disp'] == 0, 'probe touch address')\n\
+    \                need(reg(rows[4],rows[4]['operands'][0]) == 'rsp' and\n   \
+    \                  reg(rows[4],rows[4]['operands'][1]) == temp,\n          \
+    \           'probe compares the current stack to its saved target')\n      \
+    \          raw = bytes.fromhex(rows[5]['bytes'])\n                short = len(raw)\
+    \ == 2 and raw[0] == 0x75\n                near = len(raw) == 6 and raw[:2]\
+    \ == bytes((15,0x85))\n                need(short or near, 'probe JNE encoding')\n\
+    \                destination = rows[5]['address']+len(raw)+int.from_bytes(raw[1:]\
+    \ if short else raw[2:],'little',signed=True)\n                need(destination\
+    \ == immediate(rows[5]['operands'][0]) == rows[2]['address'],\n            \
+    \         'probe exact back edge')\n            need(current in target and current\
+    \ not in members, 'probe continuation is outside the target')\n            expected\
+    \ = {members[j]: {('fallthrough',members[j+1])} for j in range(len(members)-1)}\n\
+    \            expected[members[-1]] = {('fallthrough',current)}\n           \
+    \ if not linear:\n                expected[members[-1]].add(('jump',members[2]))\n\
+    \            graph = edges.get(f,{})\n            need(all(graph.get(i,set())\
+    \ == successors and (f,i) not in outside\n                     for i,successors\
+    \ in expected.items()), 'probe CFG disagrees with decoded bytes')\n        \
+    \    incoming = {i: set() for i in members}\n            for predecessor, successors\
+    \ in graph.items():\n                for kind, successor in successors:\n  \
+    \                  if successor in incoming:incoming[successor].add((predecessor,kind))\n\
+    \            need(not incoming[first], 'probe entry has a back edge or additional\
+    \ entry')\n            for j in range(1,len(members)):\n                wanted\
+    \ = {(members[j-1],'fallthrough')}\n                if not linear and j == 2:wanted.add((members[5],'jump'))\n\
+    \                need(incoming[members[j]] == wanted, 'probe body has an external\
+    \ entry')\n            begin, end = rows[0]['address'], rows[-1]['address']+rows[-1]['size']\n\
+    \            # Known-edge predecessor sets alone cannot exclude a later indirect\n\
+    \            # jump back into the prologue. Inspect every target control transfer;\n\
+    \            # ordinary ABI calls stay boundaries, but calls into its interior\
+    \ do\n            # not. No target identity or program-specific address is consulted.\n\
+    \            for instruction, (address, size, mnemonic) in target.items():\n\
+    \                branch = mnemonic.startswith('j') or mnemonic in ('loop','loope','loopne')\n\
+    \                if not branch and mnemonic != 'call':\n                   \
+    \ continue\n                decoded = binary.decode(address,size)\n        \
+    \        need(len(decoded) == 1, 'target control transfer decode')\n       \
+    \         control = decoded[0]\n                need(control['id'] == instruction\
+    \ and control['address'] == address and\n                     control['size']\
+    \ == size and control['mnemonic'] == mnemonic and\n                     not\
+    \ control.get('detail_error') and\n                     bytes.fromhex(control['bytes'])\
+    \ == binary.read(address,size) and\n                     len(control['operands'])\
+    \ == 1, 'target control transfer identity')\n                operand = control['operands'][0]\n\
+    \                if branch:\n                    need(operand['type'] == 2,\
+    \ 'probe target has an unresolved indirect jump')\n                if operand['type']\
+    \ == 2 and begin <= operand['immediate'] < end:\n                    recursive_entry\
+    \ = mnemonic == 'call' and operand['immediate'] == begin\n                 \
+    \   latch = not linear and instruction == members[5] and operand['immediate']\
+    \ == rows[2]['address']\n                    need(recursive_entry or latch,\
+    \ 'target transfer enters the probe interior or backedges its entry')\n    \
+    \        target_begin = min(a for a,n,m in target.values())\n            target_end\
+    \ = max(a+n for a,n,m in target.values())\n            need(all(not(begin <\
+    \ a+n and a < end) or i in members for i,(a,n,m) in target.items()),\n     \
+    \            'probe overlaps another target instruction')\n            if sections\
+    \ is None:\n                sections = binary.query(operation='sections')['sections']\n\
+    \                relocations = binary.query(operation='relocations')['relocations']\n\
+    \            need(sum(s['address'] <= target_begin and target_end <= s['address']+s['size']\
+    \ and\n                     s['kind'] != 8 and s['flags'] & 6 == 6 and not s['flags']\
+    \ & 1 for s in sections) == 1,\n                 'probe target is not immutable\
+    \ executable storage')\n            for relocation in relocations:\n       \
+    \         offset = relocation.get('offset',relocation.get('address'))\n    \
+    \            need(type(offset) is int, 'probe relocation has no address')\n\
+    \                if offset >= target_end:continue\n                need(relocation.get('kind')\
+    \ in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n                     'probe relocation\
+    \ write extent is unknown')\n                need(not(offset < target_end and\
+    \ target_begin < offset+8), 'probe target code has runtime relocations')\n \
+    \           out['stack_probe_summary'].append((f,first,current,total,stride,temp))\n\
+    \            out['stack_probe_member'].extend((f,first,i) for i in members)\n\
+    \            out['stack_probe_exit_edge'].append((f,members[-1],current,first))\n\
+    \        except (Rejected,KeyError,ValueError,TypeError) as error:\n       \
+    \     out['stack_probe_rejected'].append((f,first,str(error)))\n    return out\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_inst
+- asm_target
+outputs:
+- stack_probe_exit_edge
+- stack_probe_member
+- stack_probe_rejected
+- stack_probe_summary
+phase: compute
+role: analysis
+vocabulary: []

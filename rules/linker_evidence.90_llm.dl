@@ -1,0 +1,240 @@
+# Pinned rustc 1.99.0 library source: core/src/str/mod.rs:69,84 and
+# alloc/src/raw_vec/mod.rs:887 declare these transfers -> !. This evidence
+# excludes normal return only; it does not reconstruct panic text or allocation
+# failure behavior, and does not infer divergence from arbitrary symbol spelling.
+link_diverging_library("core::str::slice_error_fail").
+
+link_diverging_library("core::str::slice_error_fail_rt").
+
+link_diverging_library("alloc::raw_vec::handle_error").
+
+# Track targets loaded from named stripped-ELF relocation slots through full-width
+# GPR copies. A state is (kind,symbol), so unknown never collides with a real name.
+# This extends the same loader-binding assumption as existing RIP-indirect calls;
+# it does not name anonymous local callees or recover the called operation.
+link_reg_caller_saved("rax").
+
+link_reg_caller_saved("rdi").
+
+link_reg_caller_saved("rsi").
+
+link_reg_caller_saved("rdx").
+
+link_reg_caller_saved("rcx").
+
+link_reg_caller_saved("r8").
+
+link_reg_caller_saved("r9").
+
+link_reg_caller_saved("r10").
+
+link_reg_caller_saved("r11").
+
+# Pinned rustc 1.99.0 core/src/panicking.rs:161-197 defines the ten
+# arithmetic panic helpers with -> !; panic_bounds_check at line 266 also
+# returns never. These exact library identities establish no normal return.
+# Unwind behavior, payload construction and source type inference remain separate.
+link_diverging_library("core::panicking::panic_bounds_check").
+
+link_diverging_library("core::panicking::panic_const::panic_const_add_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_sub_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_mul_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_div_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_rem_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_neg_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_shr_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_shl_overflow").
+
+link_diverging_library("core::panicking::panic_const::panic_const_div_by_zero").
+
+link_diverging_library("core::panicking::panic_const::panic_const_rem_by_zero").
+
+# Pinned rustc 1.99 core/src/panicking.rs:60,95,138 declares these -> !.
+# Only an identified library transfer loses its ordinary continuation; payload,
+# cleanup and abort-versus-unwind behavior are not recovered by this boundary fact.
+link_diverging_library("core::panicking::panic_fmt").
+
+link_diverging_library("core::panicking::panic_nounwind_fmt").
+
+link_diverging_library("core::panicking::panic").
+
+# Pinned core/src/slice/index.rs:36-75 and a rustc 1.99 LLVM/asm probe:
+# three usize range words plus hidden caller Location, with no normal return.
+# This does not recover a panic payload or an original source location.
+link_diverging_library("core::slice::index::slice_index_fail").
+
+# Pinned rustc 1.99 library declarations establish no normal continuation:
+# core/src/result.rs:1870, alloc/src/alloc.rs:635 and core/src/panicking.rs:364.
+# This does not reconstruct Debug payloads, allocation hooks, abort/unwind behavior
+# or cleanup effects. Only exact identified library transfers lose successors.
+link_diverging_library("core::result::unwrap_failed").
+
+link_diverging_library("alloc::alloc::handle_alloc_error").
+
+link_diverging_library("core::panicking::panic_in_cleanup").
+
+# Conventional x86-64 PLT binding requires both relocation order and initial GOT pointer to agree.
+link_target(A, Name) :- elf_link_plt_header(Base), elf_link_plt_order(Slot, Ordinal), elf_link_relocation(Slot, 7, Name, 0), elf_link_got_word(Slot, Initial), A = Base + 16 * (Ordinal + 1), Initial = A + 6.
+
+link_target(A, Name) :- elf_link_dynamic_target(A, Name).
+
+link_slot(Slot, Name) :- elf_link_relocation(Slot, 6, Name, 0).
+
+link_slot(Slot, Name) :- elf_link_relocation(Slot, 7, Name, 0).
+
+link_slot(Slot, Name) :- elf_link_relocation(Slot, 1, Name, 0).
+
+asm_call_symbol(F, I, Name) :- asm_inst(F, I, _, _, "call"), capstone_flow(I, "call", A), link_target(A, Name).
+
+asm_call_symbol(F, I, Name) :- asm_inst(F, I, _, _, "call"), capstone_reference(I, 0, Slot), link_slot(Slot, Name).
+
+asm_tail_symbol(F, I, Name) :- asm_inst(F, I, _, _, "jmp"), capstone_flow(I, "jump", A), link_target(A, Name).
+
+asm_tail_symbol(F, I, Name) :- asm_inst(F, I, _, _, "jmp"), capstone_reference(I, 0, Slot), link_slot(Slot, Name).
+
+# The pinned library supplies demangled std identities without a source-record lookup.
+asm_call_library(F, I, Name) :- asm_call_symbol(F, I, Symbol), library_function(_, _, Name, Symbol).
+
+asm_tail_library(F, I, Name) :- asm_tail_symbol(F, I, Symbol), library_function(_, _, Name, Symbol).
+
+asm_transfer_diverges(F,I,Name) :- asm_call_library(F,I,Name), link_diverging_library(Name).
+
+asm_transfer_diverges(F,I,Name) :- asm_tail_library(F,I,Name), link_diverging_library(Name).
+
+link_reg_enabled(F) :- link_reg_load(F,I,R,Name).
+
+link_reg(F,R) :- link_reg_enabled(F), asm_inst(F,I,A,S,M), asm_op_reg(I,P,R,W,L).
+
+link_reg(F,R) :- link_reg_enabled(F), asm_inst(F,I,A,S,M), asm_write(I,R,W,L).
+
+link_reg_copy(F,I,D,S) :- link_reg_enabled(F), asm_inst(F,I,A,Z,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0).
+
+link_reg_known_write(F,I,R) :- link_reg_load(F,I,R,Name).
+
+link_reg_known_write(F,I,D) :- link_reg_copy(F,I,D,S).
+
+link_reg_clobber(F,I,R) :- link_reg_enabled(F), asm_inst(F,I,A,S,M), asm_write(I,R,W,L).
+
+link_reg_clobber(F,I,R) :- link_reg(F,R), asm_inst(F,I,A,S,"call"), link_reg_caller_saved(R).
+
+link_reg_conflict(F,I,R) :- link_reg_in(F,I,R,"unknown","").
+
+link_reg_conflict(F,I,R) :- link_reg_in(F,I,R,"symbol",A), link_reg_in(F,I,R,"symbol",B), A != B.
+
+link_reg_transfer(F,I,R) :- asm_inst(F,I,A,S,"call"), asm_op_reg(I,0,R,64,0).
+
+# Before-transfer identity survives a call only in a SysV callee-saved register.
+# No target is exported for conflicting symbols or an unknown incoming path.
+asm_indirect_target(F,I,R,Name) :- link_reg_transfer(F,I,R), link_reg_in(F,I,R,"symbol",Name), not link_reg_conflict(F,I,R).
+
+asm_call_symbol(F,I,Name) :- asm_indirect_target(F,I,R,Name), asm_inst(F,I,A,S,"call").
+
+asm_tail_symbol(F,I,Name) :- asm_indirect_target(F,I,R,Name), asm_inst(F,I,A,S,"jmp").
+
+# Propagate each transfer directly across its CFG edge, keeping only the state
+# before an instruction. The old private out/need_out projections have no
+# independent consumer. Every predecessor and unknown alternative remains.
+# Entry values and every unsupported write are explicit alternatives. A known
+# predecessor cannot conceal a missing initialization, partial write or clobber.
+link_reg_in(F,I,R,"unknown","") :- link_reg_need(F,I,R), asm_entry(F,I), link_reg(F,R).
+
+# Backward demand depends only on transfer operands, copies, kills and the original
+# assembly CFG. Retain every predecessor and every alternative at queried sites.
+# Future consumers of register symbol states must seed this same closure.
+link_reg_need(F,I,R) :- link_reg_enabled(F), link_reg_transfer(F,I,R).
+
+# The shared projection of decoded transfer divergence. It is independent of recovery support and jump-table discovery.
+asm_ordinary_diverges(F,I) :- asm_transfer_diverges(F,I,_).
+
+asm_ordinary_edge(F,I,K,J) :- asm_edge(F,I,K,J), not asm_ordinary_diverges(F,I).
+
+asm_ordinary_reachable(F,I) :- asm_entry(F,I).
+
+asm_ordinary_reachable(F,J) :- asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,_,J).
+
+link_reg_in(F,J,R,"symbol",Name) :- link_reg_need(F,J,R), asm_edge(F,I,_,J), link_reg_load(F,I,R,Name), asm_reachable(F,I).
+
+link_reg_in(F,J,D,Kind,Name) :- link_reg_need(F,J,D), asm_edge(F,I,_,J), link_reg_copy(F,I,D,S), link_reg_in(F,I,S,Kind,Name).
+
+link_reg_in(F,J,R,Kind,Name) :- link_reg_need(F,J,R), asm_edge(F,I,_,J), link_reg_in(F,I,R,Kind,Name), not link_reg_clobber(F,I,R), not link_reg_known_write(F,I,R).
+
+link_reg_in(F,J,R,"unknown","") :- link_reg_need(F,J,R), asm_edge(F,I,_,J), link_reg(F,R), asm_reachable(F,I), link_reg_clobber(F,I,R), not link_reg_known_write(F,I,R).
+
+link_reg_need(F,I,S) :- link_reg_need(F,J,D), asm_edge(F,I,_,J), link_reg_copy(F,I,D,S).
+
+link_reg_need(F,I,R) :- link_reg_need(F,J,R), asm_edge(F,I,_,J), not link_reg_clobber(F,I,R), not link_reg_known_write(F,I,R).
+
+# A named loader relocation in an initialized data range supports a pure pointer
+# load. This exports its site, not its runtime numeric value or callee effects.
+# The existing linker binding assumption still governs indirect target recovery.
+link_load_conflict(F,I,R) :- link_reg_load(F,I,R,A), link_reg_load(F,I,R,B), A != B.
+
+asm_relocation_load(F,I,R,Slot,Name) :- link_reg_load(F,I,R,Name), R != "rsp", capstone_x86(I,"op_count",2), capstone_operand_memory_register(I,1,"base",_,"rip"), capstone_reference(I,1,Slot), capstone_entry(B,F), data_span(B,_,Start,Size,_,true), Start <= Slot, Size >= 8, Slot <= Start + Size - 8, not link_load_conflict(F,I,R).
+
+# The same merge evidence on the ordinary CFG, after named divergence cuts.
+# Keep unreachable components and cycles; do not substitute raw CFG merges.
+asm_ordinary_multi_predecessor(F,J) :- asm_ordinary_edge(F,I,_,J), asm_ordinary_edge(F,K,_,J), I != K.
+
+link_reg_load(F,I,R,Name) :- asm_inst(F,I,A,S,"mov"), asm_op_reg(I,0,R,64,0), asm_op_mem(I,1,Scale,Disp,64), capstone_reference(I,1,Slot), link_slot(Slot,Name), not asm_has_memory_segment(I,1).
+
+# Shared syntactic/conflict evidence; consumers retain their independent guards.
+asm_call_library_conflict(F,I) :- asm_call_library(F,I,A), asm_call_library(F,I,B), A != B.
+
+asm_call_symbol_conflict(F,I) :- asm_call_symbol(F,I,A), asm_call_symbol(F,I,B), A != B.
+
+link_reg_transfer(F,I,R) :- asm_inst(F,I,A,S,"jmp"), asm_op_reg(I,0,R,64,0), not asm_has_successor(F,I).
+
+# A relocation site anywhere in this readonly initialized data span. Keep the exact half-open bound and span identity; no pointer-target or RELR inference.
+elf_readonly_span_relocated(B,Start,Size) :- data_span(B,_,Start,Size,false,true), elf_link_relocation_site(A), Start <= A, A < Start + Size.
+
+.code python
+import struct
+RELATIONS = {
+    "elf_link_section_type": ("kind",),
+    "elf_link_relocation_site": ("slot",),
+    "elf_link_relocation": ("slot", "kind", "symbol", "addend"),
+    "elf_link_got_word": ("slot", "value"),
+    "elf_link_plt_order": ("slot", "ordinal"),
+    "elf_link_plt_header": ("address",),
+    "elf_link_dynamic_target": ("address", "symbol")
+}
+def read(image, cs):
+    # ELF metadata and data bytes only; no erased callee executable bytes are read.
+    for section in image.sections:
+        image.row("elf_link_section_type", section.kind)
+    plt = image.section(".plt")
+    if plt is not None:
+        image.row("elf_link_plt_header", plt.address)
+    ordinal = 0
+    for relocation in image.relocations():
+        slot = relocation["offset"]
+        image.row("elf_link_relocation_site", slot)
+        kind = relocation["kind"]
+        symbol = relocation["symbol"]
+        if relocation["table"] == ".rela.plt":
+            image.row("elf_link_plt_order", slot, ordinal)
+            ordinal += 1
+        if symbol and kind in (1, 6, 7):
+            addend = relocation["addend"]
+            image.row("elf_link_relocation", slot, kind, symbol, addend if addend is not None else 0)
+            data = image.read(slot, 8)
+            if len(data) == 8:
+                value = struct.unpack("<Q", data)[0]
+                if value < (1 << 61):
+                    image.row("elf_link_got_word", slot, value)
+    for symbol in image.symbols():
+        value = symbol["value"]
+        if symbol["kind"] == 2 and symbol["section_index"] != 0 and 0 < value < (1 << 61) and symbol["name"]:
+            image.row("elf_link_dynamic_target", value, symbol["name"])
+.endcode
+
+# Resuming the existing exception has no ordinary return edge. This proves
+# control termination only: exception ownership and payload remain unresolved.
+asm_transfer_diverges(F,I,"_Unwind_Resume") :- asm_inst(F,I,_,_,"call"), asm_call_symbol(F,I,"_Unwind_Resume"), not asm_call_symbol_conflict(F,I), not asm_call_library_conflict(F,I).

@@ -1,0 +1,679 @@
+control: imperative
+group: memory, ABI and types
+guideline: Observe complete unsigned128-to-binary64 helper bodies from stripped
+  code using the existing exact scalar-operation proof. Separate this pre-origin
+  stage so independent call effects may inform stack origins without a dependency
+  cycle. Initial image link words remain observations. A readonly normal-return
+  effect additionally requires readonly executable PT_LOAD mappings for call and
+  callee and a direct/literal target, or a raw file/section/load-agreeing linkage
+  word in readonly LOAD or GNU_RELRO pages. Model only ordinary GNU x86-64 Linux
+  ET_EXEC loading with 4096-byte page geometry, eager binding, complete known dynamic
+  RELA tables, no overlapping evidence-page LOADs and no relocation touching the
+  slot; unknown tags, relocation types, resolvers, mappings or interpreters decline.
+  GNU_RELRO end is rounded down as loader protection requires. The ELF-loader model
+  assumes normal loader operation, not debugger patches, self-modification or protection
+  changes. The complete helper has no memory stores, nested calls, exceptions or
+  saved-register changes; its plain RET only consumes the call return address. Consumers
+  may preserve above-RSP private cells but must retain ABI volatile-register and
+  red-zone clobbers. Context bytes and metadata earn no target coverage. No initialized-object,
+  ownership, nominal-type or call-lowering claim is made. A full64 GPR linkage value
+  may pass through an exact above-RSP word spill and reload along a unique-predecessor
+  chain. Every traversed target instruction must have immutable code mapping and
+  supported effects. Any RSP change, unknown memory effect, unknown alias, partial/overlapping
+  store or unproved call refuses the trace. A call may preserve that cell only after
+  its complete readonly conversion and immutable linkage have already been proved.
+  The finite monotone certificate loop starts with literal/static bindings and cannot
+  bootstrap cyclic unknown calls. All ordinary ABI volatile-register clobbers remain.
+  This proves saved pointer identity only, not a new instruction result, type or
+  target coverage. Also retain the complete binary64 signed-half addition/exponent-mask
+  truncation leaf, or its exact one-word private spill adapter. Require every instruction,
+  register role, branch target, literal, immutable mapping and indirect linkage
+  word. This is a physical SIMD result observation, not a source signature prediction.
+  No context instructions earn target coverage. Verify contextual wide-number conversion
+  and floating rounding helpers reached by protected linkage or an immediate call
+  in private formatters.
+implementation:
+  inputs:
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_ordinary_edge:
+    - name: function
+      type: scalar
+    - name: from
+      type: scalar
+    - name: kind
+      type: str
+    - name: to
+      type: scalar
+    asm_target:
+    - name: function
+      type: scalar
+    asm_write:
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: low_bit
+      type: int
+    elf_dynamic_copy_symbol:
+    - name: symbol
+      type: int
+    - name: value
+      type: int
+    - name: bytes
+      type: int
+    - name: kind
+      type: int
+    - name: binding
+      type: int
+    - name: section
+      type: int
+    elf_dynamic_interpreter:
+    - name: index
+      type: int
+    - name: path
+      type: str
+    elf_dynamic_relocation:
+    - name: table
+      type: str
+    - name: index
+      type: int
+    - name: address
+      type: int
+    - name: kind
+      type: int
+    - name: symbol
+      type: int
+    - name: addend
+      type: int
+    elf_dynamic_tag:
+    - name: index
+      type: int
+    - name: tag
+      type: int
+    - name: value
+      type: int
+    elf_image_abi:
+    - name: type
+      type: int
+    - name: machine
+      type: int
+    - name: osabi
+      type: int
+    - name: abi_version
+      type: int
+    - name: entry
+      type: int
+    elf_linkage_word:
+    - name: address
+      type: int
+    - name: value
+      type: int
+    - name: segment
+      type: int
+    elf_program_header:
+    - name: index
+      type: int
+    - name: kind
+      type: int
+    - name: flags
+      type: int
+    - name: offset
+      type: int
+    - name: address
+      type: int
+    - name: file_bytes
+      type: int
+    - name: memory_bytes
+      type: int
+    - name: alignment
+      type: int
+    localized_numeric_calls:
+    - name: function
+      type: int
+    - name: kind
+      type: str
+    - name: pc
+      type: int
+    - name: entry
+      type: int
+    - name: value
+      type: str
+  language: python
+  outputs:
+    localized_float_helper:
+    - name: function
+      type: int
+    - name: slot
+      type: int
+    - name: entry
+      type: int
+    - name: operation
+      type: str
+    wf_readonly_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: protection
+      type: str
+    wf_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    wf_scalar_float_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: input
+      type: str
+    - name: output
+      type: str
+    - name: operation
+      type: str
+    - name: linkage
+      type: str
+    wf_scalar_float_context:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: role
+      type: str
+    wf_u128_float_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: low
+      type: str
+    - name: high
+      type: str
+    - name: linkage
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Unsigned wide input priors from a complete stripped conversion\
+    \ body.\n\nThe helper's normalized operation is uint128 -> binary64, nearest-even.\
+    \ Its\naddress only locates evidence. A writable linkage cell is an initial-image\n\
+    observation, not a constant-call or memory-effect summary. No call is replaced\n\
+    and no context instruction contributes target coverage.\n\"\"\"\nABI = ('rdi',\
+    \ 'rsi', 'rdx', 'rcx', 'r8', 'r9')\nVOLATILE = set(ABI) | {'rax', 'r10', 'r11'}\n\
+    REGS = ('rax', 'rbx', 'rcx', 'rdx', 'rsi', 'rdi', 'rbp', 'rsp',\n        'r8',\
+    \ 'r9', 'r10', 'r11', 'r12', 'r13', 'r14', 'r15')\n# Capstone register-access\
+    \ rows do not describe effects in the destination\n# environment. In particular,\
+    \ observed SYSCALL rows have no GPR writes.\nNON_ABI = frozenset(('syscall',\
+    \ 'sysenter', 'sysret', 'sysexit', 'int',\n                     'int1', 'iret',\
+    \ 'iretd', 'iretq', 'xbegin', 'xend', 'xabort'))\n\nclass Decline(Exception):\n\
+    \    pass\n\ndef need(condition, message):\n    if not condition:\n        raise\
+    \ Decline(message)\n\ndef reg(row, operand):\n    need(operand['type'] == 1,\
+    \ 'expected a register operand')\n    name = row['register_names'].get(str(operand['register']),\
+    \ '')\n    aliases = {'rax': ('eax', 'ax', 'al'), 'rbx': ('ebx', 'bx', 'bl'),\n\
+    \               'rcx': ('ecx', 'cx', 'cl'), 'rdx': ('edx', 'dx', 'dl'),\n  \
+    \             'rdi': ('edi', 'di', 'dil'), 'rsi': ('esi', 'si', 'sil'),\n  \
+    \             'rbp': ('ebp', 'bp', 'bpl'), 'rsp': ('esp', 'sp', 'spl')}\n  \
+    \  for r in REGS[8:]:\n        aliases[r] = (r+'d', r+'w', r+'b')\n    for root,\
+    \ low in aliases.items():\n        width = 64 if name == root else (32, 16,\
+    \ 8)[low.index(name)] if name in low else 0\n        if width:\n           \
+    \ need(operand['size'] * 8 == width, 'register width disagreement')\n      \
+    \      return root, width\n    if name.startswith('xmm') and name[3:].isdigit()\
+    \ and 0 <= int(name[3:]) < 16:\n        need(operand['size'] == 16, 'SIMD register\
+    \ width disagreement')\n        return name, 128\n    raise Decline('unsupported\
+    \ register role')\n\ndef section_for(sections, address, size, executable=False):\n\
+    \    found = [s for s in sections if s['address'] <= address and\n         \
+    \    address+size <= s['address']+s['size'] and s['kind'] != 8 and\n       \
+    \      s['flags'] & 2 and (not executable or s['flags'] & 4 and not s['flags']\
+    \ & 1)]\n    need(len(found) == 1, 'range lacks unique initialized allocated\
+    \ section')\n    return found[0]\n\ndef no_relocation(relocations, start, end):\n\
+    \    for row in relocations:\n        offset = row.get('offset', row.get('address'))\n\
+    \        need(type(offset) is int, 'relocation coordinate')\n        if offset\
+    \ >= end:\n            continue\n        need(row.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n\
+    \             'unknown relocation extent')\n        need(not (offset < end and\
+    \ start < offset+8), 'relocation overlaps evidence')\n\ndef conversion(binary,\
+    \ entry, sections, relocations, forbidden):\n    section = section_for(sections,\
+    \ entry, 3, True)\n    # A decoder prefilter only: the complete operand/role\
+    \ proof below decides\n    # semantics. Avoid retaining large transcripts for\
+    \ unrelated callees.\n    prefix = binary.read(entry, 3)\n    need(prefix[0]\
+    \ & 248 == 72 and prefix[1:] == bytes((15,189)),\n         'conversion does\
+    \ not start with a full-word BSR')\n    raw = binary.decode(entry, min(256,\
+    \ section['address']+section['size']-entry))\n    rows, address, nops = [],\
+    \ entry, 0\n    for row in raw:\n        need(row.get('address') == address\
+    \ and not row.get('undecoded') and\n             not row.get('detail_error')\
+    \ and row.get('instruction_id') and\n             0 < row['size'] <= 15 and\
+    \ len(bytes.fromhex(row['bytes'])) == row['size'],\n             'incomplete\
+    \ contiguous helper decode')\n        need(not any(address < b and a < address+row['size']\
+    \ for a,b in forbidden),\n             'helper overlaps target')\n        need(row['x86']['addr_size']\
+    \ == 8, 'address-size override')\n        m = row['mnemonic']\n        allowed\
+    \ = [0,0,102,0] if m in ('movq', 'nop') else [0,0,0,0]\n        need(row['prefix']\
+    \ == [0,0,0,0] or row['prefix'] == allowed,\n             'unsupported instruction\
+    \ prefix')\n        if m == 'nop':\n            nops += 1\n            need(nops\
+    \ <= 8 and len(row['operands']) <= 1, 'nop budget or form')\n        else:\n\
+    \            need(all(o['type'] in (1,2) for o in row['operands']), 'helper\
+    \ memory effect')\n            rows.append(row)\n        address += row['size']\n\
+    \        if m == 'ret':\n            need(row['bytes'] == 'c3' and not row['operands'],\
+    \ 'nonplain return')\n            break\n        need(len(rows) <= 35, 'helper\
+    \ instruction budget')\n    need(rows and rows[-1]['mnemonic'] == 'ret', 'incomplete\
+    \ conversion body')\n    no_relocation(relocations, entry, address)\n    at\
+    \ = 0\n    def take(m):\n        nonlocal at\n        need(at < len(rows) and\
+    \ rows[at]['mnemonic'] == m, 'expected '+m)\n        row = rows[at]; at += 1\n\
+    \        return row\n    def rr(m, a, b, width=64, bw=None):\n        row =\
+    \ take(m); ops = row['operands']\n        need(len(ops) == 2 and reg(row, ops[0])\
+    \ == (a,width) and\n             reg(row, ops[1]) == (b,bw or width), 'register\
+    \ dataflow '+m)\n    def ri(m, a, value, width=64):\n        row = take(m);\
+    \ ops = row['operands']\n        need(len(ops) == 2 and reg(row, ops[0]) ==\
+    \ (a,width) and\n             ops[1]['type'] == 2 and ops[1]['immediate'] ==\
+    \ value, 'immediate dataflow '+m)\n    def dest(m, source, width=64):\n    \
+    \    row = take(m); ops = row['operands']\n        need(len(ops) == 2 and reg(row,\
+    \ ops[1]) == (source,width), 'source role '+m)\n        d,w = reg(row, ops[0]);\
+    \ need(w == width, 'destination width')\n        return d\n    first = take('bsr');\
+    \ ops = first['operands']\n    need(len(ops) == 2, 'high leading-bit form')\n\
+    \    accumulator,w = reg(first,ops[0]); high,hw = reg(first,ops[1])\n    need(w\
+    \ == hw == 64 and high in ABI, 'high input word')\n    ri('xor', accumulator,\
+    \ 63)\n    ri('mov', 'rcx', 127, 32)\n    row = take('bsr'); ops = row['operands']\n\
+    \    need(len(ops) == 2 and reg(row,ops[0]) == ('rcx',64), 'low leading-bit\
+    \ destination')\n    low,lw = reg(row,ops[1]); need(lw == 64 and low in ABI,\
+    \ 'low input word')\n    ri('xor','rcx',63); ri('add','rcx',64)\n    rr('test',high,high);\
+    \ rr('cmovne','rcx',accumulator)\n    rr('mov',accumulator,high)\n    row=take('shld');ops=row['operands']\n\
+    \    need(len(ops)==3 and reg(row,ops[0])==(accumulator,64) and\n         reg(row,ops[1])==(low,64)\
+    \ and reg(row,ops[2])==('rcx',8), 'wide normalization')\n    lower=dest('mov',low);\
+    \ rr('shl',lower,'rcx',64,8)\n    row=take('xor');ops=row['operands']\n    need(len(ops)==2,\
+    \ 'zero register form')\n    zero,zw=reg(row,ops[0]);need(zw==32 and reg(row,ops[1])==(zero,32),\
+    \ 'zero idiom')\n    ri('test','rcx',64,8);rr('cmovne',accumulator,lower);rr('cmovne',lower,zero)\n\
+    \    sticky=dest('mov',lower,32)\n    row=take('shrd');ops=row['operands']\n\
+    \    need(len(ops)==3 and reg(row,ops[0])==(lower,64) and\n         reg(row,ops[1])==(accumulator,64)\
+    \ and ops[2]['type']==2 and\n         ops[2]['immediate']==11, 'rounding shift')\n\
+    \    ri('shr',accumulator,11);rr('or',sticky,lower);ri('shr',lower,63)\n   \
+    \ complement=dest('mov',accumulator,32)\n    row=take('not');ops=row['operands']\n\
+    \    need(len(ops)==1 and reg(row,ops[0])==(complement,32), 'rounding parity\
+    \ complement')\n    rr('and',lower,complement,32);rr('sub',sticky,lower);ri('shr',sticky,63)\n\
+    \    ri('shl','rcx',52);ri('movabs',lower,0x47d0000000000000)\n    rr('sub',lower,'rcx');rr('or',low,high);rr('cmove',lower,zero)\n\
+    \    rr('add',lower,accumulator);rr('add',lower,sticky);rr('movq','xmm0',lower,128,64)\n\
+    \    take('ret');need(at==len(rows), 'extra conversion effects')\n    roles=(low,high,accumulator,'rcx',lower,zero,sticky,complement)\n\
+    \    need(len(set(roles))==len(roles) and set(roles)<=VOLATILE, 'overlapping\
+    \ or saved roles')\n    # BSR of zero may leave arbitrary data. Both normalized\
+    \ words and rounding\n    # are then zero for any count; the final CMOVE clears\
+    \ the exponent. For\n    # nonzero input C=clz128, M=normalized_high>>11, and\
+    \ the sticky/parity sequence\n    # adds precisely the nearest-even rounding\
+    \ increment. Exponent base is\n    # (1023+127-1)<<52, with the retained leading\
+    \ one supplying the final bit.\n    return low, high, address\n\n\"\"\"A deliberately\
+    \ narrow ordinary Linux ELF-loader model.\n\nRaw metadata is not permission\
+    \ evidence by itself. This proof admits x86-64\nET_EXEC with the GNU interpreter,\
+    \ complete RELA tables, eager binding and a\nrelocation-free word inside the\
+    \ protected GNU_RELRO pages. Unsupported loader,\npage geometry, relocation\
+    \ dialect or overlapping mappings declines. It assumes\nnormal loader operation,\
+    \ as immutable executable evidence elsewhere does; it\ndoes not model debugger\
+    \ patches, self-modification or changing protections.\n\"\"\"\n\ndef loader_records(snapshot):\n\
+    \    abi = set(tuple(r) for r in snapshot['elf_image_abi'])\n    need(len(abi)\
+    \ == 1, 'ambiguous ELF ABI')\n    kind, machine, osabi, version, entry = next(iter(abi))\n\
+    \    need(kind == 2 and machine == 62 and osabi in (0, 3) and version == 0,\n\
+    \         'unsupported loader ABI')\n    headers = [tuple(r) for r in snapshot['elf_program_header']]\n\
+    \    need(len({r[0] for r in headers}) == len(headers), 'conflicting program\
+    \ headers')\n    need(all(r[1] in (0,1,2,3,4,5,6,7,0x6474e550,0x6474e551,0x6474e552,0x6474e553)\n\
+    \             for r in headers), 'unmodeled program header kind')\n    loads\
+    \ = [r for r in headers if r[1] == 1]\n    need(loads and all(r[7] == 4096 and\
+    \ r[3] % 4096 == r[4] % 4096 and\n                      r[5] <= r[6] and r[2]\
+    \ & 4 and not r[2] & ~7 for r in loads),\n         'unsupported x86 loader page\
+    \ geometry')\n    return headers, loads\n\ndef mapped_span(snapshot, start,\
+    \ end, executable=False):\n    need(0 <= start < end <= (1 << 64), 'invalid\
+    \ loader evidence interval')\n    headers, loads = loader_records(snapshot)\n\
+    \    found = [r for r in loads if r[4] <= start and end <= r[4] + r[5]]\n  \
+    \  need(len(found) == 1, 'range lacks a unique initialized load segment')\n\
+    \    owner = found[0]\n    # The last LOAD mapped over a shared page could change\
+    \ its permissions.\n    lo = start // 4096 * 4096; hi = (end + 4095) // 4096\
+    \ * 4096\n    need(not any(r[0] != owner[0] and r[4] // 4096 * 4096 < hi and\n\
+    \                 lo < (r[4] + r[6] + 4095) // 4096 * 4096 for r in loads),\n\
+    \         'another load segment overlaps an evidence page')\n    if executable:\n\
+    \        need(owner[2] == 5, 'code is not a readonly executable load')\n   \
+    \ return headers, owner\n\ndef protected_link_word(snapshot, slot, value):\n\
+    \    headers, load = mapped_span(snapshot, slot, slot + 8)\n    words = {tuple(r)\
+    \ for r in snapshot['elf_linkage_word'] if r[0] == slot}\n    need(words ==\
+    \ {(slot, value, load[0])}, 'link word lacks exact file/section/load agreement')\n\
+    \    interpreters = {path for _, path in snapshot['elf_dynamic_interpreter']}\n\
+    \    need(interpreters == {'/lib64/ld-linux-x86-64.so.2'} and\n         len([r\
+    \ for r in headers if r[1] == 3]) == 1,\n         'unmodeled ELF interpreter')\n\
+    \    tags = {}\n    for index, tag, v in snapshot['elf_dynamic_tag']:\n    \
+    \    tags.setdefault(tag, []).append(v)\n    # Unknown tags may introduce another\
+    \ relocation format or loader action.\n    admitted = {1, 2, 3, 4, 5, 6, 7,\
+    \ 8, 9, 10, 11, 12, 13, 14, 15,\n                20, 21, 23, 24, 25, 26, 27,\
+    \ 28, 29, 30, 32, 33,\n                0x6ffffef5, 0x6ffffff0, 0x6ffffffb, 0x6ffffffe,\
+    \ 0x6fffffff}\n    need(tags and set(tags) <= admitted, 'unmodeled dynamic loader\
+    \ tags')\n    need(all(len(v) == 1 for t, v in tags.items() if t != 1),\n  \
+    \       'ambiguous dynamic metadata')\n    get = lambda tag: tags.get(tag, [None])[0]\n\
+    \    need(get(30) is not None and get(30) & 8 and not get(30) & 4 and\n    \
+    \     get(0x6ffffffb) is not None and get(0x6ffffffb) & 1,\n         'linkage\
+    \ lacks eager binding or has text relocations')\n    # The dynamic linker also\
+    \ initializes reserved GOT and DT_DEBUG cells;\n    # these writes need not\
+    \ have relocation records.\n    got = get(3)\n    need(type(got) is int and\
+    \ not (got < slot + 8 and slot < got + 24),\n         'linkage overlaps loader-owned\
+    \ reserved GOT cells')\n    dynamics = [r for r in headers if r[1] == 2]\n \
+    \   need(len(dynamics) == 1, 'ambiguous dynamic segment')\n    for index, tag,\
+    \ ignored in snapshot['elf_dynamic_tag']:\n        if tag == 21:\n         \
+    \   address = dynamics[0][4] + 16 * index + 8\n            need(not (address\
+    \ < slot + 8 and slot < address + 8),\n                 'linkage overlaps loader-owned\
+    \ DT_DEBUG cell')\n    need(get(9) == 24 and get(20) == 7, 'unsupported relocation\
+    \ record format')\n    relocations = []\n    for name, address_tag, size_tag\
+    \ in (('rela', 7, 8), ('jmprel', 23, 2)):\n        address, size = get(address_tag),\
+    \ get(size_tag)\n        need(type(address) is int and type(size) is int and\
+    \ 0 <= size <= 1048576 and size % 24 == 0,\n             'incomplete dynamic\
+    \ relocation extent')\n        rows = [tuple(r) for r in snapshot['elf_dynamic_relocation']\
+    \ if r[0] == name]\n        need(len(rows) == size // 24 and {r[1] for r in\
+    \ rows} == set(range(size // 24)),\n             'incomplete raw dynamic relocation\
+    \ table')\n        relocations.extend(rows)\n    # Scalar x86 relocations write\
+    \ at most eight bytes. GNU COPY relocation is\n    # bounded by its destination\
+    \ symbol's size, whose exact dynamic symbol\n    # record is read from the same\
+    \ file. IRELATIVE/resolver execution declines.\n    bounded = {1, 2, 4, 6, 7,\
+    \ 8, 9, 10, 11, 16, 17, 18, 24}\n    for r in relocations:\n        if r[3]\
+    \ == 5:\n            symbols = {tuple(s) for s in snapshot['elf_dynamic_copy_symbol']\
+    \ if s[0] == r[4]}\n            need(len(symbols) == 1, 'ambiguous COPY destination\
+    \ symbol')\n            symbol, value, size, kind, binding, section = next(iter(symbols))\n\
+    \            need(r[5] == 0 and value == r[2] and kind == 1 and binding in (1,2)\
+    \ and\n                 0 < section < 0xff00 and value + size <= (1 << 64),\n\
+    \                 'unsupported COPY destination extent')\n        else:\n  \
+    \          need(r[3] in bounded, 'unsupported dynamic relocation effect')\n\
+    \            size = 8\n        need(size == 0 or not (r[2] < slot + 8 and slot\
+    \ < r[2] + size),\n             'dynamic relocation overlaps link word')\n \
+    \   if not load[2] & 2:\n        return 'readonly PT_LOAD word, complete eager-loader\
+    \ relocation exclusion'\n    relro = [r for r in headers if r[1] == 0x6474e552\
+    \ and\n             r[4] <= slot and slot + 8 <= (r[4] + r[6]) // 4096 * 4096]\n\
+    \    need(len(relro) == 1 and load[4] <= relro[0][4] and\n         relro[0][4]\
+    \ + relro[0][6] <= load[4] + load[6],\n         'word is outside modeled loader-protected\
+    \ RELRO pages')\n    return 'GNU_RELRO word, complete eager-loader relocation\
+    \ exclusion'\n\ndef transform(snapshot,binary=None):\n    out={'wf_u128_float_call':[],\
+    \ 'wf_readonly_call':[], 'wf_scalar_float_call':[], 'wf_scalar_float_context':[],\
+    \ 'wf_rejected':[]}\n    localized_float_calls(snapshot,binary,out)\n    if\
+    \ binary is None:return out\n    sections=relocations=None\n    for (f,) in\
+    \ snapshot['asm_target']:\n        rows=[(i,a,n,m) for ff,i,a,n,m in snapshot['asm_inst']\
+    \ if ff==f]\n        if any(m in NON_ABI for _,_,_,m in rows):\n           \
+    \ out['wf_rejected'].append((f,'non-ABI transfer has unmodeled register effects'))\n\
+    \            continue\n        calls=[(i,a,n) for i,a,n,m in rows if m=='call']\n\
+    \        if len(calls)>64:\n            out['wf_rejected'].append((f,'callee\
+    \ observation budget'));continue\n        if not calls:continue\n        if\
+    \ sections is None:\n            sections=binary.query(operation='sections')['sections']\n\
+    \            relocations=binary.query(operation='relocations')['relocations']\n\
+    \        forbidden=[(a,a+n) for _,a,n,_ in rows];cache={};found=[]\n       \
+    \ positions={i:(a,n,m) for i,a,n,m in rows}\n        predecessors={}\n     \
+    \   for ff,old,_,new in snapshot['asm_ordinary_edge']:\n            if ff==f:predecessors.setdefault(new,set()).add(old)\n\
+    \        writes={}\n        for instruction,r,_,_ in snapshot['asm_write']:\n\
+    \            if instruction in positions:writes.setdefault(instruction,set()).add(r)\n\
+    \        def linkage_operand(row,op):\n            if op['type']==2:\n     \
+    \           return op['immediate'],'literal code address', None\n          \
+    \  need(op['type']==3,'unsupported linkage source')\n            mem=op['memory'];names=row['register_names']\n\
+    \            need(op['size']==8 and names.get(str(mem['base']))=='rip' and\n\
+    \                 not mem['segment'] and not mem['index'] and mem['scale']==1,\n\
+    \                 'nonstatic indirect operand')\n            slot=row['address']+row['size']+mem['disp'];sec=section_for(sections,slot,8)\n\
+    \            need(sec['name'] in ('.got','.got.plt') or not sec['flags']&1,\n\
+    \                 'unclassified mutable linkage')\n            no_relocation(relocations,slot,slot+8)\n\
+    \            return int.from_bytes(binary.read(slot,8),'little'), 'initial image\
+    \ link word; no constant-call claim', slot\n        target_cache={}; readonly_calls=set();\
+    \ observed_calls=set(); rejections={}\n        linkage_seen=set(); linkage_steps=[0]\n\
+    \        pure_trace=frozenset(('mov','movabs','movzx','movsx','movsxd','lea','nop',\n\
+    \            'movq','movd','movsd','movss','movaps','movups','movapd','movupd',\n\
+    \            'xor','and','or','add','sub','adc','sbb','inc','dec','neg','not',\n\
+    \            'shl','shr','sar','shld','shrd','rol','ror','cmp','test','bsr','bsf',\n\
+    \            'jmp','ja','jae','jb','jbe','je','jne','jg','jge','jl','jle',\n\
+    \            'jo','jno','jp','jnp','js','jns'))\n        def link_step(kind,instruction,value):\n\
+    \            key=(kind,instruction,value)\n            need(key not in linkage_seen,'cyclic\
+    \ saved-linkage chain')\n            linkage_seen.add(key);linkage_steps[0]+=1\n\
+    \            need(linkage_steps[0]<=128,'saved-linkage chain budget')\n    \
+    \        parents=predecessors.get(instruction,set())\n            need(len(parents)==1,'linkage\
+    \ has no unique predecessor')\n            parent=next(iter(parents))\n    \
+    \        need(parent in positions,'linkage leaves target')\n            return\
+    \ parent\n        def target_row(instruction):\n            if instruction not\
+    \ in target_cache:\n                address,size,mnemonic=positions[instruction]\n\
+    \                section_for(sections,address,size,True)\n                mapped_span(snapshot,address,address+size,True)\n\
+    \                no_relocation(relocations,address,address+size)\n         \
+    \       decoded=binary.decode(address,size)\n                need(len(decoded)==1,'linkage\
+    \ instruction extent')\n                row=decoded[0]\n                need(row['address']==address\
+    \ and row['size']==size and\n                     row['mnemonic']==mnemonic\
+    \ and not row.get('undecoded') and\n                     not row.get('detail_error')\
+    \ and len(bytes.fromhex(row['bytes']))==size and\n                     row['x86']['addr_size']==8,'incomplete\
+    \ linkage instruction')\n                prefix=row['prefix']\n            \
+    \    need(len(prefix)==4 and prefix[0] in (0,242,243) and prefix[1]==0 and\n\
+    \                     prefix[2] in (0,102) and prefix[3]==0,'unsupported linkage\
+    \ prefix')\n                target_cache[instruction]=row\n            return\
+    \ target_cache[instruction]\n        def stack_linkage(instruction,row,operand):\n\
+    \            mem=operand['memory'];names=row['register_names']\n           \
+    \ need(operand['size']==8 and names.get(str(mem['base']))=='rsp' and\n     \
+    \            not mem['segment'] and not mem['index'] and mem['scale']==1 and\n\
+    \                 mem['disp']>=0,'linkage spill is not an above-RSP full word')\n\
+    \            offset=mem['disp']\n            while True:\n                instruction=link_step('stack',instruction,offset)\n\
+    \                candidate=target_row(instruction);mnemonic=candidate['mnemonic']\n\
+    \                if mnemonic=='call':\n                    need(instruction\
+    \ in readonly_calls,'unproved call may clobber saved linkage')\n           \
+    \         continue\n                need('rsp' not in writes.get(instruction,set()),'saved\
+    \ linkage crosses an RSP change')\n                need(mnemonic in pure_trace,'unmodeled\
+    \ implicit memory effect on saved linkage')\n                if mnemonic=='lea':continue\n\
+    \                for index,op in enumerate(candidate['operands']):\n       \
+    \             if op['type']!=3:continue\n                    access=op.get('access',0)\n\
+    \                    need(access in (1,2,3),'unknown saved-linkage memory access')\n\
+    \                    if not access&2:continue\n                    address=op['memory'];names=candidate['register_names']\n\
+    \                    need(names.get(str(address['base']))=='rsp' and not address['segment']\
+    \ and\n                         not address['index'] and address['scale']==1\
+    \ and op['size']>0,\n                         'possibly aliased saved-linkage\
+    \ store')\n                    begin=address['disp'];end=begin+op['size']\n\
+    \                    if offset+8<=begin or end<=offset:continue\n          \
+    \          ops=candidate['operands']\n                    need(mnemonic=='mov'\
+    \ and index==0 and begin==offset and op['size']==8 and\n                   \
+    \      len(ops)==2 and ops[1]['type']==1,'partial or unsupported saved-linkage\
+    \ definition')\n                    register,width=reg(candidate,ops[1])\n \
+    \                   need(width==64 and register in REGS,'saved linkage does\
+    \ not copy a full GPR')\n                    entry,linkage,slot=register_linkage(instruction,register)\n\
+    \                    return entry,linkage+' via exact full64 RSP spill',slot\n\
+    \        def register_linkage(instruction,register):\n            while True:\n\
+    \                instruction=link_step('register',instruction,register)\n  \
+    \              address,size,mnemonic=positions[instruction]\n              \
+    \  need(not(mnemonic=='call' and register in VOLATILE),'indirect linkage call\
+    \ clobber')\n                row=target_row(instruction)\n                if\
+    \ register not in writes.get(instruction,set()):continue\n                ops=row['operands']\n\
+    \                need(row['prefix']==[0,0,0,0] and row['mnemonic'] in ('mov','movabs')\
+    \ and\n                     len(ops)==2 and reg(row,ops[0])==(register,64),'indirect\
+    \ linkage definition')\n                if ops[1]['type']==3:\n            \
+    \        mem=ops[1]['memory']\n                    if row['register_names'].get(str(mem['base']))=='rsp':\n\
+    \                        return stack_linkage(instruction,row,ops[1])\n    \
+    \            if ops[1]['type']!=1:return linkage_operand(row,ops[1])\n     \
+    \           register,width=reg(row,ops[1]);need(width==64,'indirect linkage\
+    \ partial copy')\n        for _ in range(len(calls)+1):\n            previous=len(readonly_calls)\n\
+    \            for i,a,n in calls:\n                if i in observed_calls:continue\n\
+    \                linkage_seen.clear();linkage_steps[0]=0\n                try:\n\
+    \                    section_for(sections,a,n,True);no_relocation(relocations,a,a+n)\n\
+    \                    decoded=binary.decode(a,n)\n                    need(len(decoded)==1,'target\
+    \ call extent')\n                    row=decoded[0];ops=row['operands']\n  \
+    \                  need(row['address']==a and row['size']==n and row['mnemonic']=='call'\
+    \ and\n                         not row.get('undecoded') and not row.get('detail_error')\
+    \ and\n                         row['x86']['addr_size']==8 and row['prefix']==[0,0,0,0]\
+    \ and len(ops)==1,\n                         'unsupported target call')\n  \
+    \                  op=ops[0];linkage='direct';slot=None\n                  \
+    \  if op['type']==2:\n                        need(row['bytes'].startswith('e8')\
+    \ and n==5,'direct call encoding')\n                        entry=op['immediate']\n\
+    \                    elif op['type']==3:\n                        entry,linkage,slot=linkage_operand(row,op)\n\
+    \                    elif op['type']==1:\n                        register,width=reg(row,op);need(width==64,'partial\
+    \ register-indirect target')\n                        entry,linkage,slot=register_linkage(i,register)\n\
+    \                    else:raise Decline('register-indirect call')\n        \
+    \            if entry not in cache:\n                        try:cache[entry]=('u128_to_f64',conversion(binary,entry,sections,relocations,forbidden))\n\
+    \                        except (Decline,KeyError,IndexError,ValueError,TypeError):\n\
+    \                            try:cache[entry]=('signed_half_truncate_f64',scalar_round_call(snapshot,binary,entry,sections,relocations,forbidden))\n\
+    \                            except (Decline,KeyError,IndexError,ValueError,TypeError):cache[entry]=None\n\
+    \                    need(cache[entry] is not None,'not a complete supported\
+    \ floating-point helper')\n                    operation,proof=cache[entry]\n\
+    \                    observed_calls.add(i)\n                    rejections.pop(i,None)\n\
+    \                    if operation=='u128_to_f64':\n                        low,high,end=proof\n\
+    \                        out['wf_u128_float_call'].append((f,i,entry,end,low,high,linkage))\n\
+    \                    else:\n                        end,context,literals=proof\n\
+    \                        out['wf_scalar_float_call'].append((f,i,entry,end,'xmm0','xmm0',operation,linkage))\n\
+    \                        out['wf_scalar_float_context'].extend((f,i,a,'complete\
+    \ scalar float instruction') for a in context)\n                        out['wf_scalar_float_context'].extend((f,i,a,'immutable\
+    \ scalar float literal/link word') for a in literals)\n                    try:\n\
+    \                        mapped_span(snapshot,a,a+n,True)\n                \
+    \        mapped_span(snapshot,entry,end,True)\n                        if slot\
+    \ is not None:\n                            protection=protected_link_word(snapshot,slot,entry)\n\
+    \                        else:\n                            protection='literal\
+    \ target in readonly executable load'\n                        readonly_calls.add(i)\n\
+    \                        out['wf_readonly_call'].append((f,i,entry,end,protection))\n\
+    \                    except (Decline,KeyError,IndexError,ValueError,TypeError)\
+    \ as error:\n                        rejections[i]=(f,'call '+str(i)+' readonly\
+    \ effect: '+str(error))\n                except (Decline,KeyError,IndexError,ValueError,TypeError)\
+    \ as error:\n                    rejections[i]=(f,'call '+str(i)+': '+str(error))\n\
+    \            if len(readonly_calls)==previous:break\n        out['wf_rejected'].extend(rejections[i]\
+    \ for i in sorted(rejections))\n    return out\n\n\ndef scalar_round_leaf(snapshot,\
+    \ binary, entry, sections, relocations, forbidden):\n    \"\"\"Complete binary64\
+    \ signed-half addition and exponent truncation leaf.\n\n    Register roles,\
+    \ immediate constants, literal bytes and the sole branch are\n    checked. The\
+    \ source-independent operation is retained literally; no symbol,\n    source\
+    \ signature, source label or approximate execution identifies it.\n    \"\"\"\
+    \n    section=section_for(sections,entry,4,True)\n    need(binary.read(entry,3)==bytes((0x66,0x0f,0x28)),\
+    \ 'not a packed-double copy prefix')\n    raw=binary.decode(entry,min(192,section['address']+section['size']-entry))\n\
+    \    rows=[];address=entry\n    for row in raw:\n        need(row.get('address')==address\
+    \ and not row.get('undecoded') and\n             not row.get('detail_error')\
+    \ and row.get('instruction_id') and\n             0<row['size']<=15 and len(bytes.fromhex(row['bytes']))==row['size'],\n\
+    \             'incomplete scalar float helper decode')\n        need(not any(address<b\
+    \ and a<address+row['size'] for a,b in forbidden),\n             'scalar float\
+    \ helper overlaps target')\n        need(row['x86']['addr_size']==8 and row['prefix']\
+    \ in ([0,0,0,0],[0,0,102,0]),\n             'scalar float helper prefix or address\
+    \ mode')\n        rows.append(row);address+=row['size']\n        if row['mnemonic']=='ret':break\n\
+    \        need(len(rows)<24,'scalar float helper instruction budget')\n    need(len(rows)==20\
+    \ and rows[-1]['bytes']=='c3' and not rows[-1]['operands'],\n         'scalar\
+    \ float helper complete return')\n    no_relocation(relocations,entry,address)\n\
+    \    mapped_span(snapshot,entry,address,True)\n    at=0;literals=[]\n    def\
+    \ take(m):\n        nonlocal at\n        row=rows[at];at+=1\n        need(row['mnemonic']==m,'scalar\
+    \ float operation '+m)\n        return row,row['operands']\n    def rr(m,a,b,aw=64,bw=None):\n\
+    \        row,ops=take(m)\n        need(len(ops)==2 and reg(row,ops[0])==(a,aw)\
+    \ and\n             reg(row,ops[1])==(b,bw or aw),'scalar float roles '+m)\n\
+    \    def ri(m,a,value,width=64):\n        row,ops=take(m)\n        need(len(ops)==2\
+    \ and reg(row,ops[0])==(a,width) and ops[1]['type']==2 and\n             ops[1]['immediate']&((1<<width)-1)==value,'scalar\
+    \ float immediate '+m)\n    def copy(m,source,width=64,source_width=None):\n\
+    \        row,ops=take(m)\n        need(len(ops)==2 and reg(row,ops[1])==(source,source_width\
+    \ or width),\n             'scalar float copy source')\n        dest,w=reg(row,ops[0]);need(w==width,'scalar\
+    \ float copy width')\n        return dest\n    def literal(m,dest,expected):\n\
+    \        row,ops=take(m)\n        need(len(ops)==2 and reg(row,ops[0])==(dest,128)\
+    \ and ops[1]['type']==3 and\n             ops[1]['size']==16,'scalar float vector\
+    \ literal shape')\n        mem=ops[1]['memory'];names=row['register_names']\n\
+    \        need(names.get(str(mem['base']))=='rip' and not mem['segment'] and\
+    \ not mem['index']\n             and mem['scale']==1,'scalar float literal address')\n\
+    \        point=row['address']+row['size']+mem['disp']\n        sec=section_for(sections,point,16)\n\
+    \        need(point%16==0 and not sec['flags']&1,'scalar float literal permission\
+    \ or alignment')\n        _,load=mapped_span(snapshot,point,point+16)\n    \
+    \    need(not load[2]&2,'scalar float literal mutable mapping')\n        no_relocation(relocations,point,point+16)\n\
+    \        need(binary.read(point,16)==expected.to_bytes(8,'little')*2,\n    \
+    \         'scalar float literal bits differ')\n        literals.append(point)\n\
+    \    scratch=copy('movapd','xmm0',128)\n    need(scratch.startswith('xmm') and\
+    \ scratch!='xmm0','scalar float SIMD scratch role')\n    literal('movapd','xmm0',0x8000000000000000)\n\
+    \    rr('andpd','xmm0',scratch,128)\n    literal('orpd','xmm0',0x3fdfffffffffffff)\n\
+    \    rr('addsd','xmm0',scratch,128)\n    bits=copy('movq','xmm0',64,128)\n \
+    \   exponent=copy('mov',bits)\n    ri('shr',exponent,52);ri('and',exponent,2047,32);ri('cmp',exponent,1074,32)\n\
+    \    row,ops=take('ja')\n    need(len(ops)==1 and ops[0]['type']==2 and ops[0]['immediate']==rows[-1]['address'],\n\
+    \         'scalar float branch does not reach sole return')\n    row,ops=take('lea')\n\
+    \    need(len(ops)==2 and reg(row,ops[0])==('rcx',32) and ops[1]['type']==3,\n\
+    \         'scalar float shift count address form')\n    mem=ops[1]['memory']\n\
+    \    need(row['register_names'].get(str(mem['base']))==exponent and not mem['index']\n\
+    \         and not mem['segment'] and mem['scale']==1 and mem['disp']==-1023,\n\
+    \         'scalar float unbiased exponent')\n    row,ops=take('movabs')\n  \
+    \  need(len(ops)==2 and ops[1]['type']==2 and\n         ops[1]['immediate']&((1<<64)-1)==0xfff0000000000000,\n\
+    \         'scalar float fraction clearing mask')\n    mask,width=reg(row,ops[0]);need(width==64,'scalar\
+    \ float fraction mask width')\n    rr('sar',mask,'rcx',64,8);ri('cmp',exponent,1023,32)\n\
+    \    ri('movabs','rcx',0x8000000000000000)\n    rr('cmovae','rcx',mask);rr('and','rcx',bits);rr('movq','xmm0','rcx',128,64)\n\
+    \    take('ret');need(at==len(rows),'extra scalar float helper effects')\n \
+    \   need(len({bits,exponent,mask,'rcx'})==4 and {bits,exponent,mask,'rcx'}<=VOLATILE,\n\
+    \         'scalar float overlapping or saved GPR roles')\n    return address,\
+    \ tuple(row['address'] for row in rows), tuple(literals)\n\n\ndef scalar_round_call(snapshot,binary,entry,sections,relocations,forbidden):\n\
+    \    try:\n        end,context,literals=scalar_round_leaf(snapshot,binary,entry,sections,relocations,forbidden)\n\
+    \        return end,context,literals\n    except (Decline,KeyError,IndexError,ValueError,TypeError):pass\n\
+    \    # The unoptimized standard-library adapter spills the low lane into its\
+    \ own\n    # one-word frame, calls the same leaf, then restores its frame. The\
+    \ spill is\n    # dead to the result. Exact memory separation and immutable\
+    \ linkage matter.\n    section=section_for(sections,entry,1,True)\n    prefix=binary.read(entry,1)\n\
+    \    need(0x50<=prefix[0]<=0x57,'scalar float wrapper lacks a one-word frame')\n\
+    \    raw=binary.decode(entry,min(64,section['address']+section['size']-entry))\n\
+    \    rows=[];address=entry\n    for row in raw:\n        need(row.get('address')==address\
+    \ and row.get('instruction_id') and\n             not row.get('undecoded') and\
+    \ not row.get('detail_error') and\n             0<row['size']<=15 and len(bytes.fromhex(row['bytes']))==row['size']\
+    \ and\n             row['x86']['addr_size']==8 and row['prefix']==[0,0,0,0],\n\
+    \             'scalar float wrapper instruction evidence')\n        need(not\
+    \ any(address<b and a<address+row['size'] for a,b in forbidden),\n         \
+    \    'scalar float wrapper overlaps target')\n        rows.append(row);address+=row['size']\n\
+    \        if row['mnemonic']=='ret':break\n        need(len(rows)<6,'scalar float\
+    \ wrapper instruction budget')\n    need([r['mnemonic'] for r in rows]==['push','movsd','mov','call','pop','ret'],\n\
+    \         'scalar float wrapper complete operation sequence')\n    need(rows[-1]['bytes']=='c3'\
+    \ and not rows[-1]['operands'],'scalar float wrapper return')\n    no_relocation(relocations,entry,address);mapped_span(snapshot,entry,address,True)\n\
+    \    for row in (rows[0],rows[4]):\n        need(len(row['operands'])==1,'scalar\
+    \ float wrapper stack register count')\n        r,w=reg(row,row['operands'][0]);need(r\
+    \ in VOLATILE and w==64,'scalar float wrapper saved register')\n    row=rows[1];ops=row['operands']\n\
+    \    need(len(ops)==2 and ops[0]['type']==3 and ops[0]['size']==8 and\n    \
+    \     reg(row,ops[1])==('xmm0',128),'scalar float wrapper low-lane spill')\n\
+    \    mem=ops[0]['memory']\n    need(row['register_names'].get(str(mem['base']))=='rsp'\
+    \ and not mem['segment']\n         and not mem['index'] and mem['scale']==1\
+    \ and mem['disp']==0,\n         'scalar float wrapper spill is outside private\
+    \ word')\n    row=rows[2];ops=row['operands']\n    need(len(ops)==2 and ops[1]['type']==3\
+    \ and ops[1]['size']==8,'scalar float wrapper target load')\n    target_register,width=reg(row,ops[0]);need(target_register\
+    \ in VOLATILE and width==64,\n                                            'scalar\
+    \ float wrapper target register')\n    mem=ops[1]['memory']\n    need(row['register_names'].get(str(mem['base']))=='rip'\
+    \ and not mem['segment'] and\n         not mem['index'] and mem['scale']==1,'scalar\
+    \ float wrapper target slot')\n    slot=row['address']+row['size']+mem['disp']\n\
+    \    section_for(sections,slot,8);no_relocation(relocations,slot,slot+8)\n \
+    \   target=int.from_bytes(binary.read(slot,8),'little')\n    protected_link_word(snapshot,slot,target)\n\
+    \    row=rows[3];ops=row['operands']\n    need(len(ops)==1 and reg(row,ops[0])==(target_register,64),\n\
+    \         'scalar float wrapper indirect call role')\n    end,context,literals=scalar_round_leaf(snapshot,binary,target,sections,relocations,\n\
+    \                                         tuple(forbidden)+((entry,address),))\n\
+    \    return address,tuple(r['address'] for r in rows)+context,tuple(literals)+(slot,)\n\
+    \ndef localized_float_calls(snapshot,binary,out):\n    out['localized_float_helper']=[]\n\
+    \    proposals=[(f,slot,target) for f,kind,slot,target,v in snapshot.get('localized_numeric_calls',())\n\
+    \               if kind=='callback_candidate']\n    if not proposals or binary\
+    \ is None:return\n    sections=binary.query(operation='sections')['sections']\n\
+    \    relocations=binary.query(operation='relocations')['relocations']\n    for\
+    \ f,slot,target in proposals:\n        bounds=[(a,a+n) for root,i,a,n,m in snapshot['asm_inst']\
+    \ if root==f]\n        try:\n            if slot:protected_link_word(snapshot,slot,target)\n\
+    \            try:\n                low,high,end=conversion(binary,target,sections,relocations,bounds)\n\
+    \                need((low,high)==('rdi','rsi'),'unsupported private u128 ABI')\n\
+    \                op='u128_as_f64'\n            except (Decline,KeyError,TypeError,ValueError,IndexError):\n\
+    \                end,pcs,constants=scalar_round_call(snapshot,binary,target,sections,relocations,bounds)\n\
+    \                op='round_f64'\n            mapped_span(snapshot,target,end,True)\n\
+    \            out['localized_float_helper'].append((f,slot,target,op))\n    \
+    \    except (Decline,KeyError,TypeError,ValueError,IndexError):continue\n"
+inputs:
+- asm_inst
+- asm_ordinary_edge
+- asm_target
+- asm_write
+- elf_dynamic_copy_symbol
+- elf_dynamic_interpreter
+- elf_dynamic_relocation
+- elf_dynamic_tag
+- elf_image_abi
+- elf_linkage_word
+- elf_program_header
+- localized_numeric_calls
+outputs:
+- localized_float_helper
+- wf_readonly_call
+- wf_rejected
+- wf_scalar_float_call
+- wf_scalar_float_context
+- wf_u128_float_call
+phase: compute
+role: analysis
+vocabulary: []

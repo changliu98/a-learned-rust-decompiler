@@ -1,0 +1,2195 @@
+control: fixpoint
+guideline: Recover checked resource factories from verified path and subprocess
+  operations, argument flow, catalog references and the declared field and return
+  layouts. Recover index-borrowing continuations from a checked slot projection,
+  a complete owner transfer and the conditional eviction and diagnostic paths. Recover
+  accumulating reads and localized writes from their dataflow, typed fields and
+  error returns. Restore file-kind-dependent errors and counted initialized records
+  from call arguments, control flow and the movement of the returned owners. Recover
+  error-kind predicates and iterator-driven resource factories from standalone roots
+  as well as their callers. Recover aligned vector owners, chunk iteration and option
+  checks from verified transfers through private calls.
+implementation:
+  inputs:
+    accumulating_slice_read: relation
+    aligned_byte_owner: relation
+    asm_inst: relation
+    borrowed_display_iteration: relation
+    borrowed_scalar_factory: relation
+    borrowed_write_plan: relation
+    bounded_record_schedule: relation
+    buffered_group_write: relation
+    builder_items: rust_emit_item
+    builder_origins: rust_emit_origin
+    builder_rust: rust_source
+    builder_spans: rust_emit_span
+    byte_owner_transfer: relation
+    closure_origins: rust_emit_origin
+    conditional_file_length: relation
+    constructed_origins: rust_emit_origin
+    constructed_resource_collection: relation
+    counted_chunk_read: relation
+    declared_discriminant: relation
+    declared_field: relation
+    declared_impl: relation
+    declared_param: relation
+    declared_result: relation
+    declared_signature: relation
+    declared_tag: relation
+    declared_type: relation
+    declared_type_arg: relation
+    declared_variant: relation
+    delegated_file_length: relation
+    delimited_stream_partition: relation
+    descriptor_origins: rust_emit_origin
+    direct_resource_acquisition: relation
+    drained_block_writes: relation
+    environment_branch: relation
+    environment_record: relation
+    field_report_line: relation
+    file_idiom_origins: rust_emit_origin
+    file_range_advice: relation
+    filtered_option_error: relation
+    function_plan_emit: function_plan_emit
+    function_plan_origin: function_plan_origin
+    guarded_option_unit: relation
+    guarded_path_report: relation
+    guarded_resource_call: relation
+    guarded_unit_dispatch: relation
+    immediate_member_sum: relation
+    indexed_resource_retry: relation
+    literal_boolean_outputs: relation
+    local_fn_origins: rust_emit_origin
+    named_origins: rust_emit_origin
+    observed_counter_update: relation
+    operand_origins: rust_emit_origin
+    ordinary_origins: rust_emit_origin
+    output_view_origins: rust_emit_origin
+    padded_chunk_read: relation
+    pattern_origins: rust_emit_origin
+    periodic_weak_atomic: relation
+    positional_byte_vector: relation
+    positioned_path_owner: relation
+    predicate_origins: rust_emit_origin
+    private_module_origins: rust_emit_origin
+    readable_origins: rust_emit_origin
+    reserved_vector_record: relation
+    resource_owner_flow: relation
+    returned_constant_bytes: relation
+    returned_record_partition: relation
+    root_division_predicate: relation
+    root_threshold_values: relation
+    scoped_process_owner: relation
+    selected_file_length: relation
+    settings_file_owner: relation
+    single_field_report: relation
+    slice_origins: rust_emit_origin
+    standalone_resource_step: relation
+    stat_pair_comparison: relation
+    stream_slice_relay: relation
+    tagged_io_factory: relation
+    view_origins: rust_emit_origin
+    word_origins: rust_emit_origin
+  language: python
+  outputs:
+    resource_items: rust_emit_item
+    resource_notes: optimization_note
+    resource_origins: rust_emit_origin
+    resource_rust: rust_source
+    resource_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover typed, guarded resource operations with a proven calling\
+    \ convention.\"\"\"\nimport re\nfrom collections import defaultdict\n\nIDENT\
+    \ = r'[A-Za-z_][A-Za-z_0-9]*'\nCHAIN = ('readable_origins','constructed_origins','view_origins','slice_origins',\n\
+    \         'output_view_origins','pattern_origins','descriptor_origins','named_origins',\n\
+    \         'word_origins','local_fn_origins','closure_origins','ordinary_origins',\n\
+    \         'predicate_origins','private_module_origins','file_idiom_origins','operand_origins',\n\
+    \         'builder_origins')\n\nclass Missing(ValueError):\n    pass\n\ndef\
+    \ require(ok, reason):\n    if not ok:\n        raise Missing(reason)\n\ndef\
+    \ single(seq, reason):\n    values=list(seq)\n    require(len(values)==1,reason)\n\
+    \    return values[0]\n\nclass Types:\n    def __init__(self, s, f, implicit_unit=False):\n\
+    \        self.kind={t:k for t,k,_,_,_ in s['declared_type']}\n        self.name={t:n\
+    \ for t,_,n,_,_ in s['declared_type']}\n        self.size={t:w for t,_,_,w,_\
+    \ in s['declared_type']}\n        self.args={(t,j):v for t,j,v in s['declared_type_arg']}\n\
+    \        self.variant={(t,n):(j,v) for t,j,n,v in s['declared_variant']}\n \
+    \       self.tag={t:(off,w) for t,off,w in s['declared_tag']}\n        self.value={(t,j):v\
+    \ for t,j,v in s['declared_discriminant']}\n        self.fields=defaultdict(list)\n\
+    \        for t,j,n,child,off,w,access in s['declared_field']:\n            self.fields[t].append((n,child,off,w))\n\
+    \        self.params=sorted((j,n,t,text) for g,j,n,t,text in s['declared_param']\
+    \ if g==f)\n        self.signature=single((v for g,v in s['declared_signature']\
+    \ if g==f),'signature')\n        results=[(t,text) for g,t,text in s['declared_result']\
+    \ if g==f]\n        if implicit_unit and not results and self.signature.rstrip().endswith(')')\
+    \ and '->' not in self.signature:\n            self.result,self.ret=None,'()'\n\
+    \        else:self.result,self.ret=single(results,'return type')\n\n    def\
+    \ payload(self,t,variant):\n        return single(self.fields[self.variant[t,variant][1]],'single\
+    \ variant payload')\n\n    def discr(self,t,variant):\n        return self.value[t,self.variant[t,variant][0]]\n\
+    \n    def platform(self,writer):\n        # These two filesystem operations\
+    \ belong to the platform type's API.\n        # The loader independently verifies\
+    \ the stdin and filesystem identity\n        # paths, shell environment, spawn\
+    \ and file-open branches in the callees.\n        name=self.name[writer]\n \
+    \       require(name=='uu_split::platform::Writer','known platform API')\n \
+    \       _,file,_,_=self.payload(writer,'File')\n        _,child,_,_=self.payload(writer,'Filter')\n\
+    \        require(self.name[file]=='std::fs::File' and any(self.name[t]=='std::process::Child'\n\
+    \                for n,t,d,w in self.fields[child]),'file and child-process\
+    \ owner variants')\n        return 'crate::'+name.split('::',1)[1].rsplit('::',1)[0]\n\
+    \n    def resource(self,record,writer,row):\n        msg,key,ptr,tag,data,niche=row[5:11]\n\
+    \        require(all(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',x) for x in (msg,key)),'literal\
+    \ catalog keys')\n        path=single((n for n,t,off,w in self.fields[record]\n\
+    \                     if self.name[t]=='std::ffi::os_str::OsString' and w==24\
+    \ and ptr==off+8),\n                    'owning OS path at borrowed data and\
+    \ length')\n        options=[]\n        for n,t,off,w in self.fields[record]:\n\
+    \            if not self.name[t].startswith('core::option::Option<') or self.name[self.args[t,0]]!='alloc::string::String':\n\
+    \                continue\n            d,size=self.tag[t]\n            if (off+d,size,w,off+8)==(tag,8,24,data)\
+    \ and self.discr(t,'None')==(int(niche) % (1<<64)):\n                options.append(n)\n\
+    \        opt=single(options,'borrowed optional command string')\n        require(all(re.fullmatch(IDENT,n)\
+    \ for n in (path,opt)),'field identifiers')\n        return self.platform(writer),path,opt,msg,key\n\
+    \ndef pcs(text):\n    return {int(n) for n in text.split(',') if n}\n\ndef render_guarded(types,symbol,row):\n\
+    \    require([j for j,_,_,_ in types.params]==[0,1,2],'three factory inputs')\n\
+    \    (_,receiver,r,_),(_,name,b,_),(_,flag,c,_)=types.params\n    require(receiver=='self'\
+    \ and types.kind[r]=='&' and types.name[b]=='&std::ffi::os_str::OsStr'\n   \
+    \         and types.name[c]=='bool' and all(re.fullmatch(IDENT,v) for v in (name,flag)),'borrowed\
+    \ factory inputs')\n    res=types.result\n    require(types.name[res].startswith('core::result::Result<'),'indirect\
+    \ Result')\n    _,writer,_,_=types.payload(res,'Ok')\n    _,error,offset,width=types.payload(res,'Err')\n\
+    \    require(types.name[error].endswith('io::error::Error') and width==8 and\n\
+    \            (types.tag[res],types.discr(res,'Err'),offset)==((row[11],row[12]),row[13],row[14]),\n\
+    \            'observed error discriminant and payload')\n    module,field,opt,msg,key=types.resource(types.args[r,0],writer,row)\n\
+    \    signature,n=re.subn(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn '+symbol+'(',types.signature,count=1)\n\
+    \    require(n==1,'callable name')\n    value='\\n'.join([signature+' {',\n\
+    \        '    use ::uucore::display::Quotable as _;',\n        '    if '+module+'::paths_refer_to_same_file(&self.'+field+',\
+    \ '+name+') {',\n        '        return Err(::std::io::Error::other(',\n  \
+    \      '            ::uucore::translate!(\"'+msg+'\", \"'+key+'\" => '+name+'.quote()),',\n\
+    \        '        ));',\n        '    }',\n        '    '+module+'::instantiate_current_writer(self.'+opt+'.as_deref(),\
+    \ &self.'+field+', '+name+', '+flag+')',\n        '}',''])\n    roles={i:'factory'\
+    \ for i in pcs(row[-2])}\n    roles.update((i,'reject') for i in pcs(row[-1]))\n\
+    \    return value,roles,{'guard':'if ','factory':module+'::instantiate_current_writer(','reject':'return\
+    \ Err('}\n\n\ndef render_indexed(s,types,f,symbol,prior,cache,factory):\n  \
+    \  (_,at,handler,callee,stride,name_data,fresh_off,slot,empty,file_tag,\n  \
+    \   exhausted,count_key,owner_size,hit_region,miss_region)=cache\n    require(all(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',k)\
+    \ for k in (exhausted,count_key)),'exhaustion diagnostic')\n    # The earlier\
+    \ checked-projection recovery accounts for the bounds panic\n    # and the borrowed\
+    \ success packet. Its unresolved edge must be this exact\n    # call with all\
+    \ four original argument lanes, including the output place.\n    parts=['let\
+    \ field = (&raw mut p_0[p_1]) as *mut FieldView;',\n           'MaybeUninit<[u8;\
+    \ '+str(slot)+']>, tag: u32',\n           '::core::result::Result::Ok(unsafe\
+    \ { &mut *((&raw mut (*field).tag) as *mut Field) })',\n           '\"unresolved\
+    \ machine effects at '+hex(at)+'\"']\n    require(all(part in prior for part\
+    \ in parts) and\n            re.search(r'\\(\\*field\\)\\.tag\\s*\\}\\s*(?:==|!=)\\\
+    s*'+str(empty)+r'u32\\b',prior),\n            'checked indexed projection and\
+    \ corresponding continuation')\n    require([j for j,_,_,_ in types.params]==[0,1,2],'indexed\
+    \ configuration ABI')\n    (_,receiver,seq,_),(_,index,word,index_param),(_,settings,cfg,cfg_param)=types.params\n\
+    \    require(receiver=='self' and types.kind[seq]=='&mut' and types.name[word]=='usize'\
+    \ and types.kind[cfg]=='&',\n            'mutable owner, index and shared settings')\n\
+    \    vector=types.args[seq,0];record=types.args[vector,0]\n    require(types.name[vector].startswith('alloc::vec::Vec<')\
+    \ and types.size[record]==stride,'indexed Vec element layout')\n    require(any(n=='len'\
+    \ and off==16 and w==8 for n,t,off,w in types.fields[vector]),'Vec length')\n\
+    \    path=single((n for n,t,off,w in types.fields[record] if types.name[t]=='std::ffi::os_str::OsString'\n\
+    \                 and w==24 and off+8==name_data),'indexed filename data and\
+    \ length')\n    fresh=single((n for n,t,off,w in types.fields[record] if off==fresh_off\
+    \ and w==1 and types.name[t]=='bool'),\n                 'indexed creation flag')\n\
+    \    field,option=single(((n,t) for n,t,off,w in types.fields[record] if off==slot\
+    \ and w==owner_size and\n                        types.name[t].startswith('core::option::Option<')\
+    \ and types.tag.get(t)==(0,4) and\n                        types.discr(t,'None')==empty),'empty\
+    \ writer slot')\n    writer=types.args[option,0]\n    require(types.size[writer]==owner_size\
+    \ and types.discr(writer,'File')==file_tag,'complete installed owner')\n   \
+    \ res=types.result\n    _,ptr,ptr_off,ptr_width=types.payload(res,'Ok')\n  \
+    \  _,box,box_off,box_width=types.payload(res,'Err')\n    require(types.kind[ptr]=='&mut'\
+    \ and types.args[ptr,0]==writer and (ptr_off,ptr_width)==(8,8)\n           \
+    \ and types.tag[res]==(0,8) and types.discr(res,'Ok')==0 and box_off==0 and\
+    \ box_width==16 and\n            types.name[box].startswith('alloc::boxed::Box<dyn\
+    \ '),'Result of exclusive slot or boxed residual')\n    module,input_field,command,msg,key=types.resource(types.args[cfg,0],writer,factory)\n\
+    \    kind,impl=single(((k,h) for g,k,h in s['declared_impl'] if g==f),'impl\
+    \ placement')\n    match=re.fullmatch(r'impl\\s+.+\\s+for\\s+('+IDENT+r'(?:::'+IDENT+r')*)',impl)\n\
+    \    require(kind=='trait' and match,'move receiver to explicit free-function\
+    \ argument')\n    require(all(re.fullmatch(IDENT,x) for x in (index,settings,path,fresh,field))\
+    \ and\n            'entries' not in (index,settings),'identifier bindings')\n\
+    \    require(types.ret.count('&mut ')==1 and \"'\" not in types.ret,'unique\
+    \ borrowed return')\n    ret=types.ret.replace('&mut ',\"&'a mut \")\n    signature=(\"\
+    fn \"+symbol+\"<'a>(entries: &'a mut \"+match[1]+\", \"+index_param+\", \"+cfg_param+\"\
+    ) -> \"+ret)\n    # The selected slot remains vacant after a failed acquisition.\
+    \ Searching\n    # for an occupied slot therefore excludes it without a second\
+    \ index check.\n    occupied_names = {index, settings, 'entries'}\n    def binding(preferred):\n\
+    \        name = preferred\n        while name in occupied_names:\n         \
+    \   name += '_'\n        occupied_names.add(name)\n        return name\n\n \
+    \   closed, filename, opened, installed, error, old = (\n        binding(name)\
+    \ for name in ('closed', 'filename', 'opened', 'writer', 'error', 'old')\n \
+    \   )\n    entry = f'entries[{index}]'\n    place = f'{entry}.{field}'\n   \
+    \ guard = f'while {place}.is_none()'\n    hit = f'Ok({place}.as_mut().unwrap())'\n\
+    \    miss = f'let {opened} = if '\n    body = f'''{signature} {{\n    use ::uucore::display::Quotable\
+    \ as _;\n    let mut {closed} = 0i32;\n    {guard} {{\n        let {filename}\
+    \ = &{entry}.{path};\n        {miss}{module}::paths_refer_to_same_file(&{settings}.{input_field},\
+    \ {filename}) {{\n            Err(::std::io::Error::other(::uucore::translate!(\"\
+    {msg}\", \"{key}\" => {filename}.quote())))\n        }} else {{\n          \
+    \  {module}::instantiate_current_writer({settings}.{command}.as_deref(), &{settings}.{input_field},\
+    \ {filename}, {entry}.{fresh})\n        }};\n        match {opened} {{\n   \
+    \         Ok({installed}) => {place} = Some({installed}),\n            Err({error})\
+    \ if {settings}.{command}.is_some() => return Err({error}.into()),\n       \
+    \     Err({error}) => {{\n                let Some({old}) = entries.iter_mut().find(|item|\
+    \ item.{field}.is_some()) else {{\n                    ::uucore::show_error!(\"\
+    {{}}\", ::uucore::translate!(\"{exhausted}\", \"{count_key}\" => {closed}));\n\
+    \                    return Err({error}.into());\n                }};\n    \
+    \            {old}.{field}.as_mut().unwrap().flush()?;\n                {old}.{field}\
+    \ = None;\n                {old}.{fresh} = false;\n                {closed}\
+    \ += 1;\n            }}\n        }}\n    }}\n    {hit}\n}}\n'''\n    roles =\
+    \ {pc: 'hit' for pc in pcs(hit_region)}\n    roles.update((pc, 'miss') for pc\
+    \ in pcs(miss_region))\n    return body, roles, {'guard': guard, 'hit': hit,\
+    \ 'miss': miss}\n\n\ndef render_unit_dispatch(s, types, f, symbol, row):\n \
+    \   _, tag_off, tag_width, tag, plain_off, wrapped_off, guard_off, width, absent,\
+    \ message = row\n    require(len(types.params) == 1, 'exclusive receiver')\n\
+    \    _, receiver, ref, spelling = types.params[0]\n    require(receiver == 'self'\
+    \ and types.kind[ref] == '&mut' and spelling == '&mut self', 'mutable method')\n\
+    \    ty = types.args[ref, 0]\n    impl = single((head for g,kind,head in s['declared_impl']\
+    \ if g == f and kind == 'trait'), 'trait implementation')\n    require(re.fullmatch(r'impl\
+    \ (?:std::io::|io::)?Write for .+', impl) and\n            re.search(r'\\bfn\\\
+    s+flush\\s*\\(', types.signature), 'Write flush signature')\n    res = types.result\n\
+    \    require(types.tag.get(res) == (0,8) and types.discr(res,'Ok') == 0 and\n\
+    \            types.name[types.payload(res,'Ok')[1]] == '()' and\n          \
+    \  types.name[types.payload(res,'Err')[1]].endswith('::io::error::Error'), 'io\
+    \ unit result')\n    variants = [v for (t,v) in types.variant if t == ty]\n\
+    \    require(len(variants) == 2 and types.tag[ty] == (tag_off,tag_width), 'two\
+    \ receiver variants')\n    plain = single((v for v in variants if types.value.get((ty,types.variant[ty,v][0]))\
+    \ == tag),\n                   'constant success variant')\n    wrapped = single((v\
+    \ for v in variants if v != plain), 'guarded success variant')\n    _, file_t,\
+    \ p, _ = types.payload(ty,plain)\n    _, child_t, q, _ = types.payload(ty,wrapped)\n\
+    \    require(types.name[file_t] == 'std::fs::File' and plain_off in (-1,p) and\
+    \ q == wrapped_off,\n            'borrowed variant receivers')\n    # The Unix\
+    \ writer adapter takes the mutable stdin of its owned Child. Its\n    # compiled\
+    \ body was followed through both the valid and the absent handles.\n    require(types.name[child_t]\
+    \ == 'uu_split::platform::unix::FilterWriter', 'known child writer adapter')\n\
+    \    child, delta = single(((t,d) for n,t,d,w in types.fields[child_t] if types.name[t]=='std::process::Child'),\n\
+    \                          'owned subprocess')\n    stdin, offset, nbytes =\
+    \ single(((t,d,w) for n,t,d,w in types.fields[child] if n == 'stdin'\n     \
+    \                               and 'Option<std::process::ChildStdin>' in types.name[t]),\
+    \ 'optional child stdin')\n    require((q + delta + offset,nbytes,absent) ==\
+    \ (guard_off,width,(1 << (8*width))-1)\n            and 'stdin' in message.lower(),\
+    \ 'absent descriptor panic')\n    require(all(re.fullmatch(IDENT,v) for v in\
+    \ variants), 'variant paths')\n    signature = re.sub(r'\\bfn\\s+'+IDENT+r'\\\
+    s*\\(', 'fn '+symbol+'(', types.signature, count=1)\n    owner = types.name[ty].split('::',1)\n\
+    \    require(len(owner) == 2 and re.fullmatch(IDENT+r'(?:::'+IDENT+r')*',owner[1]),\
+    \ 'enum path')\n    prefix = 'Self' if symbol == 'flush' else 'crate::'+owner[1]\n\
+    \    binding = 'self' if symbol == 'flush' else 'output'\n    if symbol != 'flush':\n\
+    \        signature = 'fn '+symbol+'(output: &mut '+prefix+') -> '+types.ret\n\
+    \    lines = [signature+' {','    match '+binding+' {',\n             '    \
+    \    '+prefix+'::'+plain+'(file) => ::std::io::Write::flush(file),',\n     \
+    \        '        '+prefix+'::'+wrapped+'(writer) => ::std::io::Write::flush(writer),','\
+    \    }','}', '']\n    return '\\n'.join(lines), {}, {'guard':'match '+binding+'\
+    \ {'}\n\n\ndef render_stream_copy(types,symbol,row):\n    (_,config_at,sep_at,iter_at,owner_at,owner_size,file_tag,count_at,left_at,capacity_at,\n\
+    \     opt_at,error_kind,niche,log_at,first_flag,exhaust,notice,arg,collision,path_arg,read_list,event_list)=row\n\
+    \    require(len(types.params)==3 and [j for j,n,t,spelling in types.params]==[0,1,2],\
+    \ 'stream ABI')\n    (_,receiver,ptr,_),(_,reader,rty,read_param),(_,block_size,word,_)=types.params\n\
+    \    require(receiver=='self' and types.kind[ptr]=='&mut' and types.name[word]=='usize'\n\
+    \            and re.fullmatch(r'mut\\s+'+re.escape(reader)+r'\\s*:\\s*impl\\\
+    s+(?:(?:std::)?io::)?Read',read_param)\n            and re.fullmatch(IDENT,reader)\
+    \ and re.fullmatch(IDENT,block_size), 'mutable reader and block size')\n   \
+    \ require(types.tag.get(types.result)==(0,8) and types.discr(types.result,'Ok')==0\
+    \ and\n            types.name[types.payload(types.result,'Ok')[1]]=='()' and\n\
+    \            types.name[types.payload(types.result,'Err')[1]].endswith('::io::error::Error'),\
+    \ 'io result')\n    record=types.args[ptr,0]\n    def field(t,offset,width=None):\n\
+    \        return single(((n,u) for n,u,d,w in types.fields[t] if d==offset and\
+    \ (width is None or w==width)),\n                      'unambiguous projected\
+    \ field')\n    config,ref=field(record,config_at,8); require(types.kind[ref]=='&','shared\
+    \ configuration')\n    cty=types.args[ref,0]\n    iterator,it=field(record,iter_at)\n\
+    \    flag,flag_type=field(it,first_flag,1)\n    require(types.name[flag_type]=='bool'\
+    \ and sum(types.name[u]=='&std::ffi::os_str::OsStr'\n            for n,u,d,w\
+    \ in types.fields[it])>=2,'stateful iterator over owned path names')\n    owner,writer=field(record,owner_at,owner_size)\n\
+    \    module=types.platform(writer)\n    require(types.discr(writer,'File')==file_tag,'write\
+    \ dispatch agrees with replacement type')\n    numbers=[field(record,o,8) for\
+    \ o in (count_at,left_at,capacity_at)]\n    require(all(types.name[t] in ('usize','u64')\
+    \ for _,t in numbers) and numbers[1][1]==numbers[2][1],\n            'unsigned\
+    \ count and budget')\n    count,remaining,capacity=[n for n,t in numbers]\n\
+    \    separator,byte=field(cty,sep_at,1); verbose,log_ty=field(cty,log_at,1)\n\
+    \    option,opt=field(cty,opt_at)\n    require(types.name[byte]=='u8' and types.name[log_ty]=='bool'\
+    \ and\n            types.name[opt].startswith('core::option::Option<alloc::string::String')\
+    \ and\n            types.tag[opt]==(0,8) and types.discr(opt,'None')==int(niche)%(1<<64),\
+    \ 'byte and optional filter')\n    accesses=set(map(int,read_list.split(',')))\n\
+    \    input_name=single((n for n,t,d,w in types.fields[cty] if types.name[t]=='std::ffi::os_str::OsString'\n\
+    \                       and any(d<=off<d+w for off in accesses)), 'borrowed\
+    \ input path')\n    require(any(opt_at<=off<opt_at+types.size[opt] for off in\
+    \ accesses), 'factory borrows same option')\n    require(error_kind==11, 'pinned\
+    \ ErrorKind::BrokenPipe')\n    require(all(re.fullmatch(r'[A-Za-z][\\w-]*',key)\
+    \ for key in (exhaust,notice,arg,collision,path_arg)),\n            'localization\
+    \ keys and arguments')\n    require(all(re.fullmatch(IDENT,n) for n in (config,iterator,owner,count,remaining,capacity,separator,verbose,\n\
+    \                                               option,input_name)), 'source\
+    \ field names')\n    locals_={'block','used','bytes','separator','piece','complete','filename','error'}\n\
+    \    require(reader not in locals_ and block_size not in locals_, 'unshadowed\
+    \ input bindings')\n    cfg='self.'+config+'.'; inner='self.'+owner\n    rem='self.'+remaining\n\
+    \    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(', 'fn '+symbol+'(', types.signature,count=1)\n\
+    \    lines=[signature+' {','    use ::uucore::display::Quotable as _;',\n  \
+    \         '    let mut block = vec![0u8; '+block_size+'];',\n           '  \
+    \  loop {','        let used = '+reader+'.read(&mut block)?;',\n           '\
+    \        let bytes = &block[..used];','        if bytes.is_empty() {','    \
+    \        return Ok(());','        }',\n           '        let separator = '+cfg+separator+';',\n\
+    \           '        for piece in bytes.split_inclusive(|&byte| byte == separator)\
+    \ {',\n           '            let complete = piece.last() == Some(&separator);',\n\
+    \           '            if '+rem+' == 0 {','                if complete {',\n\
+    \           '                    self.'+count+' += 1;','                }',\n\
+    \           '                let filename = self.'+iterator+'.next().ok_or_else(||\
+    \ {',\n           '                    ::std::io::Error::other(::uucore::translate!(\"\
+    '+exhaust+'\"))','                })?;',\n           '                if '+cfg+verbose+'\
+    \ {',\n           '                    writeln!(::std::io::stdout(), \"{}\"\
+    , ::uucore::translate!(\"'+notice+'\", \"'+arg+\n           '\" => filename.quote()))?;','\
+    \                }',\n           '                if '+module+'::paths_refer_to_same_file(&'+cfg+input_name+',\
+    \ &filename) {',\n           '                    return Err(::std::io::Error::other(::uucore::translate!(\"\
+    '+collision+'\", \"'+path_arg+\n           '\" => filename.quote())));','  \
+    \              }',\n           '                '+inner+' = '+module+'::instantiate_current_writer('+cfg+option+'.as_deref(),\
+    \ &'+cfg+\n           input_name+', &filename, true)?;',\n           '     \
+    \           '+rem+' = self.'+capacity+';','            }',\n           '   \
+    \         if let Err(error) = ::std::io::Write::write(&mut '+inner+', piece)\
+    \ {',\n           '                if error.kind() != ::std::io::ErrorKind::BrokenPipe\
+    \ || '+cfg+option+'.is_none() {',\n           '                    return Err(error);','\
+    \                }','            }',\n           '            if complete {','\
+    \                '+rem+' -= 1;','            }','        }','    }','}','']\n\
+    \    # The outer loop represents joins and stack/ABI bookkeeping shared by\n\
+    \    # the read, delimiter and trailing-slice paths.\n    events={}\n    for\
+    \ group in event_list.split('|'):\n        role,positions=group.split(':')\n\
+    \        for pc in pcs(positions): events[pc]=role\n    markers={'outer':'loop\
+    \ {','guard':'if '+rem+' == 0','scan':'for piece in bytes.','alloc':'let mut\
+    \ block',\n             'read':'let used','return':'return Ok(())','increment':'self.'+count+'\
+    \ +=',\n             'acquire':'let filename','drop':inner+' =','reset':rem+'\
+    \ = self.',\n             'write':'if let Err(error)','decrement':rem+' -='}\n\
+    \    return '\\n'.join(lines),events,markers\n\ndef field_paths(types, record,\
+    \ at, width, predicate, prefix='', seen=()):\n    found=[]\n    if record in\
+    \ seen or types.kind.get(record)!='struct':return found\n    for name,child,off,w\
+    \ in types.fields[record]:\n        if not re.fullmatch(IDENT,name) or not off<=at<=at+width<=off+w:continue\n\
+    \        path=prefix+name\n        if at==off and width==w and predicate(child):\n\
+    \            found.append((path,child))\n        found.extend(field_paths(types,child,at-off,width,predicate,path+'.',seen+(record,)))\n\
+    \    return found\n\ndef io_result_type(types, unit):\n    t=types.result\n\
+    \    ok=types.payload(t,'Ok');err=types.payload(t,'Err')\n    require(types.name[t].startswith('core::result::Result<')\
+    \ and types.tag[t]==(0,8) and\n            types.discr(t,'Ok')==0 and types.name[ok[1]]==('()'\
+    \ if unit else 'usize') and\n            types.name[err[1]].endswith('::io::error::Error')\
+    \ and err[3]==8,'I/O Result layout')\n    if not unit:\n        require(types.discr(t,'Err')==1\
+    \ and ok[2:]==(8,8) and err[2:]==(8,8),'count and error payload lanes')\n\n\
+    def restore_read_region(s,types,f,symbol,row):\n    _,source_at,file_at,grow_ref,grow_at,suppress_ref,suppress_at,kind,events=row\n\
+    \    io_result_type(types,False)\n    require(len(types.params)==2,'slice reader\
+    \ ABI')\n    (_,receiver,ref,_),(_,buf,slice_type,buf_param)=types.params\n\
+    \    require(receiver=='self' and types.kind[ref]=='&mut' and types.name[slice_type]=='&mut\
+    \ [u8]'\n            and re.fullmatch(IDENT,buf),'exclusive reader and byte\
+    \ buffer')\n    record=types.args[ref,0]\n    decl=single((head for g,k,head\
+    \ in s['declared_impl'] if g==f and k=='trait'),'Read implementation')\n   \
+    \ m=re.fullmatch(r'impl\\s+(?:(?:std::)?io::)?Read\\s+for\\s+('+IDENT+r'(?:::'+IDENT+r')*(?:<\\\
+    s*\\'_\\s*>)?)',decl)\n    require(m and re.search(r'\\bfn\\s+read\\s*\\(',types.signature),'Read\
+    \ method contract')\n    owner=m[1]\n    require(owner.split('<',1)[0].split('::')[-1]==types.name[record].rsplit('::',1)[-1],'receiver\
+    \ type')\n    if symbol=='read':\n        signature=types.signature;target='self'\n\
+    \    else:\n        target='input' if buf!='input' else 'reader'\n        signature='fn\
+    \ '+symbol+'('+target+': &mut '+owner+', '+buf_param+') -> '+types.ret\n   \
+    \ def all_file(t):\n        variants=[v for (tt,v) in types.variant if tt==t]\n\
+    \        return bool(variants) and all(len(types.fields[types.variant[t,v][1]])==1\
+    \ and\n                types.name[types.payload(t,v)[1]]=='std::fs::File' and\
+    \ types.payload(t,v)[2]==file_at\n                for v in variants)\n    source,t=single(((n,t)\
+    \ for n,t,off,w in types.fields[record] if off==source_at and\n            \
+    \         re.fullmatch(IDENT,n) and all_file(t)), 'read adapter over file payloads')\n\
+    \    def flag(outer,inner):\n        name,ref=single(((n,t) for n,t,off,w in\
+    \ types.fields[record] if off==outer and w==8 and\n                        \
+    \ types.kind[t]=='&' and re.fullmatch(IDENT,n)), 'borrowed settings')\n    \
+    \    path,_=single(field_paths(types,types.args[ref,0],inner,1,lambda child:types.name[child]=='bool'),\n\
+    \                      'boolean control field')\n        return target+'.'+name+'.'+path\n\
+    \    grow=flag(grow_ref,grow_at);ignore=flag(suppress_ref,suppress_at)\n   \
+    \ require(kind==35,'pinned Interrupted discriminant')\n    variants=[v for (tt,v)\
+    \ in types.variant if tt==t]\n    require(all(re.fullmatch(IDENT,x) for x in\
+    \ variants),'source variants')\n    path=types.name[t].split('::',1)\n    require(len(path)==2\
+    \ and types.name[record].split('::',1)[0]==path[0] and\n            re.fullmatch(IDENT+r'(?:::'+IDENT+r')*',path[1]),'module\
+    \ path to file enum')\n    require(buf not in ('file','filled','limit','amount','error'),'unshadowed\
+    \ argument')\n    # The private adapter's symbol was stripped. The complete\
+    \ variant projection\n    # invokes the observed File implementation and needs\
+    \ no guessed method name.\n    binding=' | '.join('crate::'+path[1]+'::'+v+'(file)'\
+    \ for v in variants)\n    lines=[signature+' {','    let ('+binding+') = &mut\
+    \ '+target+'.'+source+';',\n           '    let mut filled = 0;','    let limit\
+    \ = '+buf+'.len();','    loop {',\n           '        match file.read(&mut\
+    \ '+buf+'[filled..]) {',\n           '            Ok(0) => return Ok(filled),',\n\
+    \           '            Ok(amount) if '+grow+' => {',\n           '       \
+    \         filled += amount;','                if filled >= limit {',\n     \
+    \      '                    return Ok(limit);','                }','       \
+    \     }',\n           '            Ok(amount) => return Ok(amount),',\n    \
+    \       '            Err(error) if error.kind() == ::std::io::ErrorKind::Interrupted\
+    \ => continue,',\n           '            Err(_) if '+ignore+' => return Ok(filled),',\n\
+    \           '            Err(error) => {','                return Err(error);','\
+    \            }',\n           '        }','    }','}','']\n    roles={}\n   \
+    \ for group in events.split('|'):\n        role,positions=group.split(':')\n\
+    \        roles.update((pc,role) for pc in pcs(positions))\n    return '\\n'.join(lines),roles,{'guard':'loop\
+    \ {','read':'match file.read','success':'filled +=','error':'return Err(error);'}\n\
+    \ndef restore_single_report(types,symbol,row):\n    _,mode,key,bindings,format_sites,write_sites=row\n\
+    \    io_result_type(types,True)\n    require(len(types.params)==2 and types.params[0][1]=='self','shared\
+    \ receiver and writer')\n    (_,_,ref,_),(_,writer,_,spelling)=types.params\n\
+    \    require(types.kind[ref]=='&' and re.fullmatch(IDENT,writer) and\n     \
+    \       re.fullmatch(re.escape(writer)+r'\\s*:\\s*&mut\\s+impl\\s+(?:(?:std::)?io::)?Write',spelling),\n\
+    \            'generic writer reference')\n    record=types.args[ref,0]\n   \
+    \ bindings=[(k,int(at),int(w)) for k,at,w in (col.split(',') for col in bindings.split('|'))]\n\
+    \    require(all(re.fullmatch(r'[\\w-]+',k) for k in [key]+[k for k,at,w in\
+    \ bindings]),'catalogue names')\n    fields={(d,w):n for n,t,d,w in types.fields[record]\n\
+    \            if types.name[t] in ('u8','u16','u32','u64','usize') and re.fullmatch(IDENT,n)}\n\
+    \    if mode=='relative':\n        # A caller may hold the receiver inside a\
+    \ larger record. Use only\n        # offset-preserving layouts. Literal argument\
+    \ keys disambiguate a\n        # translation when multiple windows have the\
+    \ same machine widths.\n        bases=[d for d,w in fields if all((d+at,width)\
+    \ in fields for k,at,width in bindings)]\n        if len(bases)>1:\n       \
+    \     bases=[d for d in bases if all(set(k.lower().replace('-','_').split('_'))<=\n\
+    \                   set(fields[d+at,width].lower().split('_')) for k,at,width\
+    \ in bindings)]\n        base=single(bases,'unique typed projection of scalarized\
+    \ report arguments')\n    else:\n        require(mode=='receiver','borrowed\
+    \ field layout')\n        base=0\n    arguments=', '.join('\"'+k+'\" => self.'+fields[base+at,w]\
+    \ for k,at,w in bindings)\n    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\\
+    (', 'fn '+symbol+'(',types.signature,count=1)\n    message='::uucore::translate!(\"\
+    '+key+'\", '+arguments+')'\n    write='writeln!('+writer+', \"{}\", '+message+')'\n\
+    \    text='\\n'.join([signature+' {','    '+write,'}',''])\n    return text,{pc:'guard'\
+    \ for pc in pcs(format_sites)|pcs(write_sites)},{'guard':write}\n\n\ndef restore_report_lines(types,symbol,rows):\n\
+    \    io_result_type(types,True)\n    require(len(types.params)==2,'writer argument')\n\
+    \    (_,receiver,ref,_),(_,writer,arg,spelling)=types.params\n    require(receiver=='self'\
+    \ and types.kind[ref]=='&' and re.fullmatch(IDENT,writer) and\n            re.fullmatch(re.escape(writer)+r'\\\
+    s*:\\s*&mut\\s+impl\\s+(?:(?:std::)?io::)?Write',spelling),\n            'generic\
+    \ Write receiver')\n    record=types.args[ref,0]\n    rows=sorted(rows,key=lambda\
+    \ r:r[1])\n    require([r[1] for r in rows]==list(range(len(rows))) and len(rows)>1,'ordered\
+    \ reporting operations')\n    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn\
+    \ '+symbol+'(',types.signature,count=1)\n    lines=[signature+' {'];roles={};markers={}\n\
+    \    def field(at,width):\n        path,_=single(field_paths(types,record,at,width,lambda\
+    \ child:\n                      types.name[child] in ('u8','u16','u32','u64','usize')\
+    \ and types.size[child]==width),\n                      'unsigned formatting\
+    \ input')\n        return 'self.'+path\n    for _,pos,off,width,key,bindings,positions\
+    \ in rows:\n        require(re.fullmatch(r'[a-zA-Z][a-zA-Z0-9_-]*',key),'Fluent\
+    \ message identifier')\n        args=[]\n        for pair in bindings.split('|'):\n\
+    \            name,at,size=pair.split(',')\n            require(re.fullmatch(r'[a-zA-Z][a-zA-Z0-9_-]*',name),'Fluent\
+    \ argument name')\n            args.append('\"'+name+'\" => '+field(int(at),int(size)))\n\
+    \        translation='::uucore::translate!(\"'+key+'\", '+', '.join(args)+')'\n\
+    \        conditional=(off>=0)\n        require(conditional==(pos==len(rows)-1),'one\
+    \ trailing field guard')\n        role='line'+str(pos)\n        if conditional:\n\
+    \            guard='if '+field(off,width)+' != 0 {'\n            local='message'\
+    \ if writer!='message' else 'text'\n            assignment='let '+local+' =\
+    \ '+translation+';'\n            lines+=['    '+guard,'        '+assignment,'\
+    \        writeln!('+writer+', \"{'+local+'}\")?;','    }']\n            markers['guard']=guard;markers[role]=assignment\n\
+    \        else:\n            operation=('writeln!('+writer+', \"{}\", ::uucore::translate!(\\\
+    n'\n                       +'        \"'+key+'\",\\n        '+',\\n        '.join(args)+'\\\
+    n    ))?;')\n            lines.append('    '+operation);markers[role]=operation\n\
+    \        roles.update((pc,role) for pc in pcs(positions))\n    lines+=['   \
+    \ Ok(())','}','']\n    return '\\n'.join(lines),roles,markers\n\ndef place(s,f,symbol,new,roles,markers,rows,items,syntax):\n\
+    \    doc=syntax({'operation':'parse','source':new})\n    require(not doc.get('parse_error'),'complete\
+    \ Rust syntax')\n    target=single((ident for g,ident,scope,a,b in items if\
+    \ scope=='target'),'target identity')\n    item=single(doc['items'],'single\
+    \ callable')\n    require(item['name']==symbol,'callable placement')\n    placements=[(f,target,'target',item['start'],item['end'])]\n\
+    \    encoded=new.encode()\n    spans=[];anchors={}\n    for st in doc['statements']:\n\
+    \        a,b=st['start'],st['end']\n        ident='resource:'+str(a)+':'+str(b)\n\
+    \        spans.append((f,ident,a,b))\n        text=encoded[a:b].decode()\n \
+    \       for role,mark in markers.items():\n            if text.startswith(mark):\n\
+    \                require(role not in anchors,'ambiguous semantic anchor')\n\
+    \                anchors[role]=ident\n    require(set(anchors)==set(markers),'missing\
+    \ semantic anchor')\n    lookup={i:roles.get(pc,'guard') for g,i,pc,w,m in s['asm_inst']\
+    \ if g==f}\n    nodes=defaultdict(set)\n    for g,node,i in s['function_plan_origin']:\n\
+    \        if g==f and i in lookup:nodes[node].add(lookup[i])\n    carry=defaultdict(set)\n\
+    \    for g,node,st in s['function_plan_emit']:\n        if g==f:carry[st].update(nodes[node])\n\
+    \    for table in CHAIN:\n        out=defaultdict(set)\n        for g,new_st,old\
+    \ in s[table]:\n            if g==f and carry.get(old):out[new_st].update(carry[old])\n\
+    \        carry=out\n    origins={(f,anchors[role],old) for _,old,a,b in rows\
+    \ for role in carry.get(old,('guard',))}\n    return spans,placements,sorted(origins,key=repr)\n\
+    \n\ndef tagged_events(encoded):\n    outcome={}\n    for record in encoded.split('|'):\n\
+    \        role,positions=record.split(':')\n        outcome.update((n,role) for\
+    \ n in pcs(positions))\n    return outcome\n\ndef restore_tagged_factory(types,symbol,row):\n\
+    \    _,ok,file_tag,err,size,flags,reopen,reopen_key,collision,collision_key,positions=row\n\
+    \    require(len(types.params)==4,'option, two paths, and a creation flag')\n\
+    \    (_,opt,opt_ty,_),(_,input_name,path_ty,_),(_,filename,other,_),(_,fresh,bit,_)=types.params\n\
+    \    require(types.name[opt_ty]=='core::option::Option<&str>' and types.name[path_ty]=='&std::ffi::os_str::OsStr'\n\
+    \            and other==path_ty and types.name[bit]=='bool','factory call lanes')\n\
+    \    _,writer,offset,width=types.payload(types.result,'Ok')\n    _,error,d,w=types.payload(types.result,'Err')\n\
+    \    require((types.tag[types.result],types.discr(types.result,'Ok'),types.discr(types.result,'Err'),offset,width,d,w)\n\
+    \            ==((0,4),ok,err,4,size,8,8) and types.name[error].endswith('::io::error::Error'),\n\
+    \            'transported Result or error owner')\n    types.platform(writer)\n\
+    \    _,file,off,w=types.payload(writer,'File')\n    _,child,child_off,child_w=types.payload(writer,'Filter')\n\
+    \    require(types.discr(writer,'File')==file_tag and types.name[file]=='std::fs::File'\
+    \ and (off,w)==(4,4)\n            and (child_off,child_w)==(0,size) and types.size[child]==size,'transported\
+    \ file and child payloads')\n    prefix=types.name[writer].rsplit('::',1)[-1]\n\
+    \    factory=types.name[child].rsplit('::',1)[-1]\n    require(all(re.fullmatch(IDENT,k)\
+    \ for k in (prefix,factory,opt,input_name,filename,fresh)) and\n           \
+    \ not {opt,input_name,filename,fresh}&{'command','output'},'unshadowed bindings')\n\
+    \    require(all(re.fullmatch(r'[\\w-]+',v) for v in (reopen,reopen_key,collision,collision_key)),\n\
+    \            'catalogue literals')\n    chain=''\n    for flag in flags.split(','):\n\
+    \        require(flag in ('read','write','append','truncate','create','create_new'),'open\
+    \ setter')\n        chain+='.'+flag+'(true)'\n    lines=[re.sub(r'\\bfn\\s+'+IDENT+r'\\\
+    s*\\(', 'fn '+symbol+'(',types.signature,count=1)+' {',\n           '    use\
+    \ ::uucore::display::Quotable as _;',\n           '    if let Some(command)\
+    \ = '+opt+' {',\n           '        return Ok('+prefix+'::Filter('+factory+'::new(command,\
+    \ '+filename+')?));','    }',\n           '    if '+fresh+' {',\n          \
+    \ '        return Ok('+prefix+'::File(create_or_truncate_output_file('+input_name+',\
+    \ '+filename+')?));','    }',\n           '    let output = ::std::fs::OpenOptions::new()'+chain+'.open(::std::path::Path::new('+filename+'))',\n\
+    \           '        .map_err(|_| ::std::io::Error::other(::uucore::translate!(\"\
+    '+reopen+'\", \"'+reopen_key+'\" => '+filename+'.quote())))?;',\n          \
+    \ '    if input_and_output_refer_to_same_file('+input_name+', &output) {',\n\
+    \           '        return Err(::std::io::Error::other(::uucore::translate!(\"\
+    '+collision+'\", \"'+collision_key+'\" => '+filename+'.quote())));','    }',\n\
+    \           '    Ok('+prefix+'::File(output))','}','']\n    marks={'guard':'if\
+    \ let Some(command)','process':'return Ok('+prefix+'::Filter(',\n          \
+    \ 'create':'return Ok('+prefix+'::File(create_', 'options':'let output =','identity_error':'return\
+    \ Err(',\n           'reopen_error':'let output ='}\n    return '\\n'.join(lines),tagged_events(positions),marks\n\
+    \n\n\ndef restore_record_schedule(types,symbol,row):\n    (_,prefix_data,suffix_off,sep_off,log_off,option_off,kind,niche,exhaust,status,notice,key,\n\
+    \     keep_whole,count_missing,assert_nonzero,events)=row\n    require(len(types.params)==4,'configuration,\
+    \ reader and two sizes')\n    (_,cfg,ref,_),(_,reader,reader_ty,reader_param),(_,limit,size,_),(_,block,capacity,_)=types.params\n\
+    \    require(types.kind[ref]=='&' and types.kind[reader_ty]=='&mut' and re.fullmatch(\n\
+    \            re.escape(reader)+r'\\s*:\\s*&mut\\s+impl\\s+(?:(?:std::)?io::)?Read',reader_param)\n\
+    \            and types.name[size]==types.name[capacity]=='usize','borrowed input\
+    \ and unsigned limits')\n    rec=types.args[ref,0]\n    require(types.name[rec]=='uu_split::Settings'\
+    \ and types.name[types.result].startswith(\n            'core::result::Result<(),\
+    \ alloc::boxed::Box<dyn uucore::mods::error::UError'), 'fallible output naming\
+    \ API')\n    def field(off,name):\n        return single(((n,t) for n,t,d,w\
+    \ in types.fields[rec] if d==off and types.name[t]==name),'typed field '+name)\n\
+    \    prefix,_=field(prefix_data-8,'std::ffi::os_str::OsString')\n    suffix,suffix_ty=field(suffix_off,'uu_split::filenames::Suffix')\n\
+    \    sep,_=field(sep_off,'u8');verbose,_=field(log_off,'bool')\n    option,ot=field(option_off,'core::option::Option<alloc::string::String>')\n\
+    \    require(types.tag[ot]==(0,8) and types.discr(ot,'None')==int(niche)%(1<<64)\n\
+    \            and kind==11,'BrokenPipe guarded by an optional string')\n    require(all(re.fullmatch(IDENT,x)\
+    \ for x in (cfg,reader,limit,block,prefix,suffix,sep,verbose,option))\n    \
+    \        and not {cfg,reader,limit,block}&{'input','names','output','next_output','name','record','bytes','remaining',\n\
+    \                                              'separator','extent','piece','tail','error','needs_separator','needs_fresh_chunk'},'unambiguous\
+    \ bindings')\n    require(all(re.fullmatch(r'[\\w-]+',k) for k in (exhaust,notice,key))\
+    \ and 0<=status<256,'message keys and status')\n    module='crate::'+types.name[suffix_ty].split('::',1)[1].rsplit('::',1)[0]\n\
+    \    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn '+symbol+'(',types.signature,count=1)\n\
+    \    out=[signature+' {','    use ::std::io::{BufRead as _, Write as _};','\
+    \    use ::uucore::display::Quotable as _;',\n         '    let mut input =\
+    \ ::std::io::BufReader::with_capacity('+block+', '+reader+');',\n         '\
+    \    let mut names = '+module+'::FilenameIterator::new(&'+cfg+'.'+prefix+',\
+    \ &'+cfg+'.'+suffix+')?;',\n         '    let mut next_output = || -> ::uucore::error::UResult<_>\
+    \ {',\n         '        let name = names.next().ok_or_else(|| ::uucore::error::USimpleError::new(',\n\
+    \         '            '+str(status)+', ::uucore::translate!(\"'+exhaust+'\"\
+    ),','        ))?;',\n         '        if '+cfg+'.'+verbose+' {',\n        \
+    \ '            writeln!(::std::io::stdout(), \"{}\", ::uucore::translate!(\"\
+    '+notice+'\", \"'+key+'\" => name.quote()))?;',\n         '        }','    \
+    \    Ok('+cfg+'.instantiate_current_writer(&name, true)?)','    };',\n     \
+    \    '    let mut output = next_output()?;']\n    if assert_nonzero:out.append('\
+    \    debug_assert!('+limit+' > 0);')\n    out.extend(['    let separator = '+cfg+'.'+sep+';',\
+    \ '    let mut remaining = '+limit+';',\n                '    loop {','    \
+    \    let mut record = Vec::new();',\n                '        if input.read_until(separator,\
+    \ &mut record)? == 0 {',\n                '            return Ok(());','   \
+    \     }','        let mut bytes = record.as_slice();','        while !bytes.is_empty()\
+    \ {'])\n    conditions=[]\n    if keep_whole:conditions.append('bytes.len()\
+    \ > remaining')\n    if count_missing:\n        out.append('            let\
+    \ needs_separator = bytes.len() == remaining && bytes.last() != Some(&separator);')\n\
+    \        conditions.append('needs_separator')\n    guard='remaining == 0'\n\
+    \    if conditions:\n        out.append('            let needs_fresh_chunk =\
+    \ remaining < '+limit+' && ('+' || '.join(conditions)+');')\n        guard+='\
+    \ || needs_fresh_chunk'\n    out.extend(['            if '+guard+' {','    \
+    \            output = next_output()?;',\n                '                remaining\
+    \ = '+limit+';','            }',\n                '            let extent =\
+    \ remaining.min(bytes.len());',\n                '            let (piece, tail)\
+    \ = bytes.split_at(extent);',\n                '            if let Err(error)\
+    \ = output.write_all(piece) {',\n                '                if error.kind()\
+    \ != ::std::io::ErrorKind::BrokenPipe || '+cfg+'.'+option+'.is_none() {',\n\
+    \                '                    return Err(error.into());','         \
+    \       }','            }',\n                '            bytes = tail;',' \
+    \           remaining -= extent;','        }','    }','}',''])\n    markers={'guard':'loop\
+    \ {','buffer':'let mut input','constructor':'let mut names','acquire':'let mut\
+    \ output',\n             'rotate':'output = next_output','read':'if input.read_until','write':'if\
+    \ let Err(error)',\n             'write_error':'if error.kind()'}\n    return\
+    \ '\\n'.join(out),tagged_events(events),markers\n\n\ndef render_conditional_file_length(types,symbol,row,projection=None):\n\
+    \    _,tag_off,tag_size,active,field_off,kind,events=row\n    require(len(types.params)==1,'one\
+    \ exclusive enum receiver')\n    _,name,ref,_=types.params[0]\n    require(name=='self'\
+    \ and types.kind[ref]=='&mut','borrowed method receiver')\n    enum=types.args[ref,0]\n\
+    \    prefix='Self';subject='self'\n    if projection is not None:\n        found=[]\n\
+    \        def visit(t,offset,path,seen):\n            if types.kind[t]!='struct'\
+    \ or t in seen:return\n            for n,c,d,w in types.fields[t]:\n       \
+    \         if not re.fullmatch(IDENT,n) or not d<=offset<d+w:continue\n     \
+    \           field=path+'.'+n\n                if d==offset and types.tag.get(c)==(tag_off,tag_size):found.append((c,field))\n\
+    \                else:visit(c,offset-d,field,seen|{t})\n        visit(enum,projection,'self',set())\n\
+    \        enum,path=single(found,'borrowed enum at forwarded receiver')\n   \
+    \     prefix=local_record_type(types,enum);subject='&mut '+path\n    require(types.tag.get(enum)==(tag_off,tag_size),'enum\
+    \ tag at the tested offset')\n    io_result_type(types,True)\n    variant,payload=single(((name,v)\
+    \ for (t,name),(j,v) in types.variant.items()\n                            if\
+    \ t==enum and types.value.get((t,j))==active),'active enum variant')\n    require(re.fullmatch(IDENT,variant),'variant\
+    \ identifier')\n    fields=types.fields[payload]\n    field=single((n for n,t,off,w\
+    \ in fields if off==field_off and types.name[t]=='std::fs::File'),\n       \
+    \          'projected file field')\n    if re.fullmatch(r'__\\d+',field):\n\
+    \        index=int(field[2:])\n        require({n for n,t,d,w in fields}=={'__'+str(i)\
+    \ for i in range(len(fields))},'complete tuple variant')\n        bindings=['file'\
+    \ if i==index else '_' for i in range(len(fields))]\n        pattern=prefix+'::'+variant+'('+',\
+    \ '.join(bindings)+')'\n    else:\n        require(re.fullmatch(IDENT,field),'named\
+    \ file field')\n        pattern=prefix+'::'+variant+' { '+field+': file, ..\
+    \ }'\n    predicate={0o100000:'is_file',0o040000:'is_dir',0o120000:'is_symlink'}.get(kind)\n\
+    \    require(predicate,'portable file-kind predicate')\n    signature=re.sub(r'\\\
+    bfn\\s+'+IDENT+r'\\s*\\(', 'fn '+symbol+'(', types.signature,count=1)\n    resize='match\
+    \ file.set_len(position)'\n    body=[signature+' {',\n          '    let '+pattern+'\
+    \ = '+subject+' else { return Ok(()); };',\n          '    let position = ::std::io::Seek::stream_position(file)?;',\n\
+    \          '    '+resize+' {',\n          '        Err(error) if file.metadata().is_ok_and(|meta|\
+    \ meta.'+predicate+'()) => Err(error),',\n          '        _ => Ok(()),','\
+    \    }','}','']\n    return '\\n'.join(body),tagged_events(events),{\n     \
+    \   'guard':'let '+pattern,'position':'let position =','resize':resize,'metadata':resize}\n\
+    \ndef render_resource_collection(s,types,f,symbol,row):\n    (_,data,suffix_offset,option_offset,absent,create,stride,name_at,owner_at,width,empty,flag_at,\n\
+    \     result_niche,message,status,events)=row\n    require(len(types.params)==3,'count,\
+    \ shared configuration and selection flag')\n    (_,count,word,_),(_,cfg,ref,_),(_,lazy,bit,_)=types.params\n\
+    \    require(types.name[word] in ('usize','u64') and types.kind[ref]=='&' and\
+    \ types.name[bit]=='bool',\n            'counted acquisition inputs')\n    config=types.args[ref,0]\n\
+    \    prefix=single((n for n,t,d,w in types.fields[config] if d+8==data and w==24\
+    \ and\n                   types.name[t]=='std::ffi::os_str::OsString'),'owning\
+    \ prefix')\n    suffix,st=single(((n,t) for n,t,d,w in types.fields[config]\
+    \ if d==suffix_offset and\n                     types.name[t]=='uu_split::filenames::Suffix'),'suffix\
+    \ naming API')\n    option=single((n for n,t,d,w in types.fields[config] if\
+    \ d==option_offset and\n                   types.name[t]=='core::option::Option<alloc::string::String>'\
+    \ and types.tag[t]==(0,8)\n                   and types.discr(t,'None')==int(absent)%(1<<64)),'optional\
+    \ filter guard')\n    result=types.result\n    _,vec,ok_at,ok_width=types.payload(result,'Ok')\n\
+    \    _,error,err_at,err_width=types.payload(result,'Err')\n    require(types.name[result].startswith('core::result::Result<')\
+    \ and types.name[vec].startswith('alloc::vec::Vec<')\n            and types.name[error].startswith('alloc::boxed::Box<dyn\
+    \ uucore::mods::error::UError')\n            and types.tag[result]==(0,8) and\
+    \ types.discr(result,'Err')==int(result_niche)\n            and (ok_at,ok_width,err_at,err_width)==(0,24,8,16),'complete\
+    \ vector or boxed residual')\n    record=types.args[vec,0]\n    require(types.kind[record]=='struct'\
+    \ and types.size[record]==stride and len(types.fields[record])==3,\n       \
+    \     'three fully initialized element fields')\n    name=single((n for n,t,d,w\
+    \ in types.fields[record] if d==name_at and w==24 and\n                 types.name[t]=='std::ffi::os_str::OsString'),'moved\
+    \ filename')\n    owner,slot=single(((n,t) for n,t,d,w in types.fields[record]\
+    \ if d==owner_at and w==width and\n                      types.name[t].startswith('core::option::Option<')\
+    \ and types.tag[t]==(0,4) and\n                      types.discr(t,'None')==empty),'moved\
+    \ optional owner')\n    writer=types.args[slot,0]\n    types.platform(writer)\n\
+    \    require(types.size[writer]==width and types.name[config]=='uu_split::Settings','checked\
+    \ resource factory API')\n    fresh=single((n for n,t,d,w in types.fields[record]\
+    \ if d==flag_at and types.name[t]=='bool'),'initialized flag')\n    require(all(re.fullmatch(IDENT,v)\
+    \ for v in (name,owner,fresh,count,cfg,lazy,prefix,suffix,option)) and\n   \
+    \         not {count,cfg,lazy}&{'names','files','filename','writer','error'},'unambiguous\
+    \ local bindings')\n    require(re.fullmatch(r'[A-Za-z][\\w-]*',message) and\
+    \ 0<=status<256 and create in (0,1),'constructor arguments')\n    impl=single((head\
+    \ for g,k,head in s['declared_impl'] if g==f and k=='trait'),'trait owner')\n\
+    \    match=re.fullmatch(r'impl\\s+.+\\s+for\\s+('+IDENT+r'(?:::'+IDENT+r')*)',impl)\n\
+    \    require(match and types.ret.count('Self')==1,'concrete return owner')\n\
+    \    sig=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(', 'fn '+symbol+'(', types.signature,count=1)\n\
+    \    sig=re.sub(r'\\bSelf\\b',match[1],sig)\n    local='crate::'+types.name[record].split('::',1)[1]\n\
+    \    module='crate::'+types.name[st].split('::',1)[1].rsplit('::',1)[0]\n  \
+    \  require(re.fullmatch(r'(?:'+IDENT+r'::)+'+IDENT,local),'element path')\n\
+    \    call=cfg+'.instantiate_current_writer(&filename, '+('true' if create else\
+    \ 'false')+')'\n    body=[sig+' {',\n          '    let mut names = '+module+'::FilenameIterator::new(&'+cfg+'.'+prefix+',\
+    \ &'+cfg+'.'+suffix+')',\n          '        .map_err(|error| ::std::io::Error::other(format!(\"\
+    {error}\")))?;',\n          '    let mut files = Vec::new();','    for _ in\
+    \ 0..'+count+' {',\n          '        let filename = names.next().ok_or_else(||\
+    \ {',\n          '            ::uucore::error::USimpleError::new('+str(status)+',\
+    \ ::uucore::translate!(\"'+message+'\"))',\n          '        })?;','     \
+    \   let writer = if '+lazy+' {','            None','        } else {',\n   \
+    \       '            match '+call+' {','                Ok(value) => Some(value),',\n\
+    \          '                Err(error) if '+cfg+'.'+option+'.is_some() => return\
+    \ Err(error.into()),',\n          '                Err(_) => None,','      \
+    \      }','        };',\n          '        files.push('+local+' {',\n     \
+    \     '            '+('filename' if name=='filename' else name+': filename')+',',\n\
+    \          '            '+('writer' if owner=='writer' else owner+': writer')+',',\n\
+    \          '            '+fresh+': true,','        });','    }','    Ok(files)','}','']\n\
+    \    # A return inside a match arm has no statement handle of its own.\n   \
+    \ # Its guard and residual both belong to the match statement.\n    marks={'guard':'for\
+    \ _ in','constructor':'let mut names','next':'let filename','open':'let writer',\n\
+    \           'error':'match '+call,'exhaust':'::uucore::error::USimpleError::new(','push':'files.push('}\n\
+    \    return '\\n'.join(body),tagged_events(events),marks\n\n\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    s=snapshot\n    out={t:[] for t in ('resource_rust','resource_spans','resource_items','resource_origins','resource_notes')}\n\
+    \    for f,symbol,text in s['builder_rust']:\n        rows=[r for r in s['builder_spans']\
+    \ if r[0]==f]\n        items=[r for r in s['builder_items'] if r[0]==f]\n  \
+    \      links=[(f,i,i) for _,i,_,_ in rows]\n        matches=[r for r in s['guarded_resource_call']\
+    \ if r[0]==f and r[1]==f]\n        caches=[r for r in s['indexed_resource_retry']\
+    \ if r[0]==f]\n        acquisition=[r for r in s['direct_resource_acquisition']\
+    \ if r[0]==f]\n        unit = [r for r in s['guarded_unit_dispatch'] if r[0]\
+    \ == f]\n        streams=[r for r in s['delimited_stream_partition'] if r[0]==f]\n\
+    \        reads=[r for r in s['accumulating_slice_read'] if r[0]==f]\n      \
+    \  reports=[r for r in s['field_report_line'] if r[0]==f]\n        standalone=[r\
+    \ for r in s['single_field_report'] if r[0]==f]\n        tagged_io_factory=[r\
+    \ for r in s['tagged_io_factory'] if r[0]==f]\n        schedules=[r for r in\
+    \ s[\"bounded_record_schedule\"] if r[0]==f]\n        lengths=[r for r in s['conditional_file_length']\
+    \ if r[0]==f]\n        collections=[r for r in s['constructed_resource_collection']\
+    \ if r[0]==f]\n        environment_record_rows=[r for r in s['environment_record']\
+    \ if r[0]==f]\n        positional_byte_vector_rows=[r for r in s['positional_byte_vector']\
+    \ if r[0]==f]\n        root_threshold_values_rows=[r for r in s['root_threshold_values']\
+    \ if r[0]==f]\n        drained_block_writes_rows=[r for r in s['drained_block_writes']\
+    \ if r[0]==f]\n        periodic_weak_atomic_rows=[r for r in s['periodic_weak_atomic']\
+    \ if r[0]==f]\n        scoped_process_owner_rows=[row for row in s['scoped_process_owner']\
+    \ if row[0]==f]\n        guarded_path_report_rows=[row for row in s['guarded_path_report']\
+    \ if row[0]==f]\n        padded_chunk_read_rows=[row for row in s['padded_chunk_read']\
+    \ if row[0]==f]\n        buffered_group_write_rows=[row for row in s['buffered_group_write']\
+    \ if row[0]==f]\n        returned_constant_bytes_rows=[row for row in s['returned_constant_bytes']\
+    \ if row[0]==f and not any(g==f for g,j,n,t,text in s['declared_param'])]\n\
+    \        settings_file_owner_rows=[row for row in s['settings_file_owner'] if\
+    \ row[0]==f]\n        resource_owner_flow_rows=[r for r in s['resource_owner_flow']\
+    \ if r[0]==f]\n        stat_pair_comparison_rows=[r for r in s['stat_pair_comparison']\
+    \ if r[0]==f]\n        byte_owners=[r for r in s['byte_owner_transfer'] if r[0]==f]\n\
+    \        positioned_paths=[r for r in s['positioned_path_owner'] if r[0]==f]\n\
+    \        display_iterators=[r for r in s['borrowed_display_iteration'] if r[0]==f]\n\
+    \        borrowed_factories=[r for r in s['borrowed_scalar_factory'] if r[0]==f]\n\
+    \        slice_relays=[r for r in s['stream_slice_relay'] if r[0]==f]\n    \
+    \    partitions=[r for r in s['returned_record_partition'] if r[0]==f]\n   \
+    \     flag_outputs=[r for r in s['literal_boolean_outputs'] if r[0]==f]\n  \
+    \      counters=[r for r in s['observed_counter_update'] if r[0]==f]\n     \
+    \   reserved=[r for r in s['reserved_vector_record'] if r[0]==f]\n        aligned=[r\
+    \ for r in s['aligned_byte_owner'] if r[0]==f]\n        chunks=[r for r in s['counted_chunk_read']\
+    \ if r[0]==f]\n        option_unit=[r for r in s['guarded_option_unit'] if r[0]==f]\n\
+    \        forwarded=[r for r in s['delegated_file_length'] if r[0]==f]\n    \
+    \    filters=[r for r in s['filtered_option_error'] if r[0]==f]\n        advances=[r\
+    \ for r in s['standalone_resource_step'] if r[0]==f]\n        effect_facts=[(kind,row)\
+    \ for kind in ('environment_branch', 'file_range_advice', 'selected_file_length',\
+    \ 'root_division_predicate', 'borrowed_write_plan', 'immediate_member_sum')\
+    \ for row in s[kind] if row[0]==f]\n        if positioned_paths or display_iterators\
+    \ or borrowed_factories or slice_relays or byte_owners or effect_facts or resource_owner_flow_rows\
+    \ or stat_pair_comparison_rows or partitions or flag_outputs or counters or\
+    \ reserved or scoped_process_owner_rows or guarded_path_report_rows or padded_chunk_read_rows\
+    \ or buffered_group_write_rows or returned_constant_bytes_rows or settings_file_owner_rows\
+    \ or aligned or chunks or option_unit or forwarded or environment_record_rows\
+    \ or positional_byte_vector_rows or root_threshold_values_rows or drained_block_writes_rows\
+    \ or periodic_weak_atomic_rows or filters or advances or lengths or collections\
+    \ or schedules or tagged_io_factory or matches or caches or unit or streams\
+    \ or reads or reports or standalone or acquisition:\n            try:\n    \
+    \            types=Types(s,f,implicit_unit=bool(flag_outputs or any(k in ('environment_branch','immediate_member_sum')\
+    \ for k,_ in effect_facts)))\n                if effect_facts:\n           \
+    \         kind,selected_effect=single(effect_facts,'one proven root effect')\n\
+    \                    if kind=='environment_branch':\n                      \
+    \  rendered,roles,markers=render_environment_branch(s,types,f,symbol,selected_effect)\n\
+    \                    elif kind=='file_range_advice':\n                     \
+    \   rendered,roles,markers=render_file_advice(types,symbol,selected_effect)\n\
+    \                    elif kind=='selected_file_length':\n                  \
+    \      rendered,roles,markers=render_selected_file_length(types,symbol,selected_effect)\n\
+    \                    elif kind=='root_division_predicate':\n               \
+    \         rendered,roles,markers=render_root_division(types,symbol,selected_effect,s['asm_inst'])\n\
+    \                    elif kind=='borrowed_write_plan':\n                   \
+    \     rendered,roles,markers=render_borrowed_write(types,symbol,selected_effect)\n\
+    \                    elif kind=='immediate_member_sum':\n                  \
+    \      rendered,roles,markers=render_immediate_member_sum(types,symbol,selected_effect)\n\
+    \                elif resource_owner_flow_rows:\n                    rendered,roles,markers=render_resource_owner_flow(types,symbol,resource_owner_flow_rows)\n\
+    \                elif positioned_paths:\n                    rendered,roles,markers=render_positioned_path(types,symbol,single(positioned_paths,'positioned\
+    \ file owner'))\n                elif display_iterators:\n                 \
+    \   rendered,roles,markers=render_borrowed_display_iteration(s,types,symbol,single(display_iterators,'one\
+    \ display iterator'))\n                elif borrowed_factories:\n          \
+    \          rendered,roles,markers=render_borrowed_scalar_factory(types,symbol,borrowed_factories)\n\
+    \                elif slice_relays:\n                    rendered,roles,markers=render_stream_slice_relay(s,types,symbol,single(slice_relays,'one\
+    \ delegated stream operation'))\n                elif byte_owners:\n       \
+    \             rendered,roles,markers=render_byte_owner(types,symbol,single(byte_owners,'one\
+    \ owned byte recipe'))\n                elif stat_pair_comparison_rows:\n  \
+    \                  rendered,roles,markers=render_stat_pair_comparison(types,symbol,single(stat_pair_comparison_rows,'stat_pair_comparison'))\n\
+    \                elif partitions:\n                    rendered,roles,markers=render_returned_records(types,symbol,single(partitions,'one\
+    \ record partition'))\n                elif flag_outputs:\n                \
+    \    rendered,roles,markers=render_literal_flags(types,symbol,single(flag_outputs,'string\
+    \ classification'))\n                elif counters:\n                    rendered,roles,markers=render_counter_update(types,symbol,single(counters,'counter\
+    \ dispatch'))\n                elif reserved:\n                    rendered,roles,markers=render_reserved_vector(types,symbol,single(reserved,'one\
+    \ reserved vector'))\n                elif scoped_process_owner_rows:\n    \
+    \                rendered,roles,markers=render_scoped_process(types,symbol,single(scoped_process_owner_rows,'scoped\
+    \ process owner'))\n                elif guarded_path_report_rows:\n       \
+    \             rendered,roles,markers=render_guarded_path_report(types,symbol,single(guarded_path_report_rows,'guarded\
+    \ path report'))\n                elif padded_chunk_read_rows:\n           \
+    \         rendered,roles,markers=render_padded_chunks(types,symbol,single(padded_chunk_read_rows,'padded\
+    \ chunk read'))\n                elif buffered_group_write_rows:\n         \
+    \           rendered,roles,markers=render_grouped_input_write(types,symbol,single(buffered_group_write_rows,'buffered\
+    \ group write'))\n                elif returned_constant_bytes_rows:\n     \
+    \               rendered,roles,markers=render_returned_constants(types,symbol,single(returned_constant_bytes_rows,'returned\
+    \ constant bytes'))\n                elif settings_file_owner_rows:\n      \
+    \              rendered,roles,markers=render_settings_file(types,symbol,single(settings_file_owner_rows,'settings\
+    \ file owner'))\n                elif aligned:\n                    rendered,roles,markers=render_aligned_byte_owner(s,types,f,symbol,single(aligned,'one\
+    \ aligned owner'))\n                elif chunks:\n                    rendered,roles,markers=render_counted_chunk_read(s,types,f,symbol,single(chunks,'one\
+    \ chunk iterator'))\n                elif option_unit:\n                   \
+    \ rendered,roles,markers=render_guarded_option_unit(s,types,f,symbol,single(option_unit,'one\
+    \ presence check'))\n                elif forwarded:\n                    _,offset,*child,site=single(forwarded,'one\
+    \ delegated file operation')\n                    rendered,roles,markers=render_conditional_file_length(types,symbol,(f,*child,'position:'+str(site)),offset)\n\
+    \                elif periodic_weak_atomic_rows:\n                    rendered,roles,markers=render_periodic_weak_atomic(types,symbol,single(periodic_weak_atomic_rows,'unique\
+    \ periodic_weak_atomic observation'))\n                elif drained_block_writes_rows:\n\
+    \                    rendered,roles,markers=render_drained_block_writes(types,symbol,single(drained_block_writes_rows,'unique\
+    \ drained_block_writes observation'))\n                elif root_threshold_values_rows:\n\
+    \                    rendered,roles,markers=render_root_threshold_values(types,symbol,single(root_threshold_values_rows,'unique\
+    \ root_threshold_values observation'))\n                elif positional_byte_vector_rows:\n\
+    \                    rendered,roles,markers=render_positional_byte_vector(types,symbol,single(positional_byte_vector_rows,'unique\
+    \ positional_byte_vector observation'))\n                elif environment_record_rows:\n\
+    \                    rendered,roles,markers=render_environment_record(types,symbol,single(environment_record_rows,'unique\
+    \ environment_record observation'))\n                elif filters:\n       \
+    \             rendered,roles,markers=restore_error_predicate(types,symbol,single(filters,'one\
+    \ filtered error'))\n                elif advances:\n                    rendered,roles,markers=restore_iterator_resource(types,symbol,single(advances,'one\
+    \ iterator resource'))\n                elif lengths:\n                    rendered,roles,markers=render_conditional_file_length(types,symbol,single(lengths,'one\
+    \ file length update'))\n                elif collections:\n               \
+    \     rendered,roles,markers=render_resource_collection(s,types,f,symbol,single(collections,'one\
+    \ resource collection'))\n                elif schedules:\n                \
+    \    rendered,roles,markers=restore_record_schedule(types,symbol,single(schedules,\"\
+    one record schedule\"))\n                elif tagged_io_factory:\n         \
+    \           rendered,roles,markers=restore_tagged_factory(types,symbol,single(tagged_io_factory,'one\
+    \ tagged factory'))\n                elif reads:\n                    rendered,roles,markers=restore_read_region(s,types,f,symbol,single(reads,'one\
+    \ accumulating read'))\n                elif standalone:\n                 \
+    \   rendered,roles,markers=restore_single_report(types,symbol,single(standalone,'one\
+    \ report'))\n                elif reports:\n                    rendered,roles,markers=restore_report_lines(types,symbol,reports)\n\
+    \                elif streams:\n                    rendered,roles,markers=render_stream_copy(types,symbol,single(streams,'one\
+    \ stream partition'))\n                elif unit:\n                    rendered,roles,markers=render_unit_dispatch(s,types,f,symbol,single(unit,'one\
+    \ guarded dispatch'))\n                elif acquisition:\n                 \
+    \   rendered,roles,markers=restore_direct_acquisition(s,types,f,symbol,single(acquisition,'unique\
+    \ retry loop'))\n                elif caches:\n                    cache=single(caches,'unique\
+    \ indexed acquisition')\n                    child=single((r for r in s['guarded_resource_call']\
+    \ if r[0]==f and r[1]==cache[3]),\n                                 'guarded\
+    \ nested factory')\n                    rendered,roles,markers=render_indexed(s,types,f,symbol,text,cache,child)\n\
+    \                else:\n                    rendered,roles,markers=render_guarded(types,symbol,single(matches,'unique\
+    \ resource guard'))\n                new_rows,new_items,new_links=place(s,f,symbol,rendered,roles,markers,rows,items,rust_syntax)\n\
+    \                text,rows,items,links=rendered,new_rows,new_items,new_links\n\
+    \                if effect_facts:\n                    out['resource_notes'].append((f,'reconstruction',{'environment_branch':\
+    \ 'Traced both environment operations and their panic paths through the borrowed\
+    \ key and optional saved value.', 'file_range_advice': 'Recovered the borrowed\
+    \ descriptor and both unsigned extents, kernel advice and return of the observed\
+    \ OS error.', 'selected_file_length': 'Recovered distinct projected enum payloads\
+    \ forwarding the same position, file-length and metadata operations.', 'root_division_predicate':\
+    \ 'Proved the complete counted unsigned division recurrence, its return on exhaustion\
+    \ and zero-denominator panic.', 'borrowed_write_plan': 'Followed successful\
+    \ and failed writes through the guarded flush, suppression policy and stateful\
+    \ error reporting.', 'immediate_member_sum': 'Proved the exclusive unsigned\
+    \ field update, including whether overflow traps before the store.'}[kind]))\n\
+    \                elif resource_owner_flow_rows:\n                    out['resource_notes'].append((f,'ownership','Followed\
+    \ iterator advancement, localized output, resource transfers and owned residuals\
+    \ through construction or bounded stream writes.'))\n                elif stat_pair_comparison_rows:\n\
+    \                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ two ordered lookup operations, the standard-input selection, both error conversions\
+    \ and equality of the observed POSIX fields.'))\n                elif positioned_paths:\n\
+    \                    out['resource_notes'].append((f,'ownership','Followed option\
+    \ flags, quoted file opening, checked relative positioning and descriptor cleanup\
+    \ into the owned record.'))\n                elif display_iterators:\n     \
+    \               out['resource_notes'].append((f,'ownership','Traced the optional\
+    \ owned OS string around its borrowed prefix, displayed counter, and suffix\
+    \ with the first and exhausted transitions.'))\n                elif borrowed_factories:\n\
+    \                    out['resource_notes'].append((f,'borrowing','Recovered\
+    \ borrowed OS-string views, numeric constructor arguments, and the localized\
+    \ boxed error.'))\n                elif slice_relays:\n                    out['resource_notes'].append((f,'borrowing','Each\
+    \ enum arm delegates the entire slice to its borrowed stream and propagates\
+    \ the complete result.'))\n                elif byte_owners:\n             \
+    \       out['resource_notes'].append((f,'ownership','Recovered byte-vector capacity,\
+    \ initialization and failure paths from allocation and copy effects.'))\n  \
+    \              elif partitions:\n                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ the delimiter, padding, counter updates and the lengths and capacities of\
+    \ separately owned records.'))\n                elif flag_outputs:\n       \
+    \             out['resource_notes'].append((f,'borrowing','Recovered two exclusive\
+    \ flag writes from whole-slice comparisons.'))\n                elif counters:\n\
+    \                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ variant-specific field updates, arithmetic overflow and the repeated-division\
+    \ capacity check.'))\n                elif reserved:\n                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ a checked reserve from a borrowed size field and the success and failure transfers\
+    \ of the input owner.'))\n                elif scoped_process_owner_rows:\n\
+    \                    out[\"resource_notes\"].append((f,\"ownership\",'Recovered\
+    \ the saved environment, both child command arguments, piped input, cleanup\
+    \ on either spawn outcome and movement of the owned child.'))\n            \
+    \    elif guarded_path_report_rows:\n                    out[\"resource_notes\"\
+    ].append((f,\"ownership\",'Recovered the guarded stderr write, filename display,\
+    \ owned error, exit status and persistent receiver flag from the two flag paths.'))\n\
+    \                elif padded_chunk_read_rows:\n                    out[\"resource_notes\"\
+    ].append((f,\"ownership\",'Recovered the capped read window, short-read padding,\
+    \ EOF and error exits, and distinct record counters and advanced byte position.'))\n\
+    \                elif buffered_group_write_rows:\n                    out[\"\
+    resource_notes\"].append((f,\"ownership\",'Recovered the partial-block buffer\
+    \ and mutation order, chunk writes, repeat flag, interrupted and failed writes,\
+    \ and transferred statistics.'))\n                elif returned_constant_bytes_rows:\n\
+    \                    out[\"resource_notes\"].append((f,\"ownership\",'Reconstructed\
+    \ a complete typed record initializer from the initialized return bytes, active\
+    \ enum variants and recursively declared fields.'))\n                elif settings_file_owner_rows:\n\
+    \                    out[\"resource_notes\"].append((f,\"ownership\",'Traced\
+    \ open options from configuration fields, file length and position, localized\
+    \ failures and transfer or cleanup of the owned descriptor.'))\n           \
+    \     elif aligned or chunks or option_unit or forwarded:\n                \
+    \    description=('Aligned byte owner and fallible size and capacity checks'\
+    \ if aligned else\n                                 'Counted slice chunks, nested\
+    \ file reads and early exits' if chunks else\n                             \
+    \    'Borrowed option with proven unit return and panic diagnostic' if option_unit\
+    \ else\n                                 'Projected file operation and file-kind-dependent\
+    \ error propagation')\n                    out['resource_notes'].append((f,'ownership',description))\n\
+    \                elif periodic_weak_atomic_rows:\n                    out['resource_notes'].append((f,'ownership',\"\
+    Recovered a detached thread's weak ownership, checked upgrade, duration capture,\
+    \ sleep, atomic store and release from both sides of the thread entry.\"))\n\
+    \                elif drained_block_writes_rows:\n                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ owned byte-vector draining, short-write and interrupted-write retries, transported\
+    \ errors and block statistics.'))\n                elif root_threshold_values_rows:\n\
+    \                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ the two complete unsigned threshold domains and the static string returned\
+    \ throughout each interval.'))\n                elif positional_byte_vector_rows:\n\
+    \                    out['resource_notes'].append((f,'ownership','Recovered\
+    \ the width recurrence, repeated division and the padded byte owner from the\
+    \ returned vector.'))\n                elif environment_record_rows:\n     \
+    \               out['resource_notes'].append((f,'ownership','Recovered the read,\
+    \ update and independent transfer of both owned environment fields.'))\n   \
+    \             elif lengths:\n                    out['resource_notes'].append((f,'resource\
+    \ borrowing','Recovered the enum projection, stream position, length update\
+    \ and file-kind-dependent error return.'))\n                elif collections:\n\
+    \                    out['resource_notes'].append((f,'resource acquisition','Recovered\
+    \ the counted loop, fallible filename iterator and movement of each optional\
+    \ resource into its record.'))\n                else:\n                    out['resource_notes'].append((f,'resource\
+    \ borrowing','Recovered the read-until delimiter, output budget, short writes\
+    \ and owned error paths.' if schedules else 'Recovered the conditional process\
+    \ and file owners, open flags and two path diagnostics.' if tagged_io_factory\
+    \ else 'Recovered typed suffix reads, guarded accumulation and error ownership.'\
+    \ if reads else 'Recovered localized reporting, ordered writes and residual\
+    \ propagation.' if reports or standalone else 'Recovered delimited read/write\
+    \ regions, writer replacement and counter updates.' if streams else 'Recovered\
+    \ borrowed writer dispatch and its guarded flush.' if unit else 'Recovered exclusive\
+    \ cache borrowing and resource retries.' if caches or acquisition else 'Recovered\
+    \ both argument slices, the optional command, creation flag and localized error.'))\n\
+    \            except (Missing,KeyError,IndexError,TypeError,ValueError) as error:\n\
+    \                out['resource_notes'].append((f,'resource borrowing','Incomplete\
+    \ typed resource projection: '+str(error)))\n        out['resource_rust'].append((f,symbol,text))\n\
+    \        out['resource_spans'].extend(rows)\n        out['resource_items'].extend(items)\n\
+    \        out['resource_origins'].extend(links)\n    return out\n\n\ndef restore_direct_acquisition(s,types,f,symbol,row):\n\
+    \    (_,stride,name_data,fresh_offset,slot,empty,file_tag,limit_key,count_key,owner_size,\n\
+    \     check_key,check_arg,input_data,opt_tag,opt_data,opt_niche,ok_tag,wrapped_file,err_tag,\n\
+    \     process_size,reopen_flags,reopen_key,reopen_arg,identity_key,identity_arg,create_flags,\n\
+    \     replace_flags,separator,env_key,program_key,shell_arg,default_program,opens,flushes,logs)=row\n\
+    \    def ident(v):return re.fullmatch(IDENT,v)\n    def quote(v):\n        require(all(32<=ord(x)<127\
+    \ for x in v),'printable literal')\n        return '\"'+v.replace(chr(92),chr(92)*2).replace('\"\
+    ',chr(92)+'\"')+'\"'\n    def options(bits):\n        allowed=('read','write','append','truncate','create','create_new')\n\
+    \        values=bits.split(',')\n        require(len(values)==len(set(values))\
+    \ and all(n in allowed for n in values),'open option flags')\n        return\
+    \ '::std::fs::OpenOptions::new()'+''.join('.'+flag+'(true)' for flag in values)\n\
+    \    require(len(types.params)==3,'exclusive collection, index and shared configuration')\n\
+    \    (_,receiver,ref,_),(_,index,word,index_decl),(_,cfg,config,config_decl)=types.params\n\
+    \    require(receiver=='self' and types.kind[ref]=='&mut' and types.kind[config]=='&'\n\
+    \            and types.name[word]=='usize','argument owners')\n    vec=types.args[ref,0];elem=types.args[vec,0]\n\
+    \    require(types.name[vec].startswith('alloc::vec::Vec<') and types.size[elem]==stride,'Vec\
+    \ element stride')\n    def field(record,off,w,ty):\n        return single((n\
+    \ for n,t,d,width in types.fields[record]\n             if (off,w,ty)==(d,width,types.name[t])\
+    \ and ident(n)),'declared field at offset')\n    filename=field(elem,name_data-8,24,'std::ffi::os_str::OsString')\n\
+    \    fresh=field(elem,fresh_offset,1,'bool')\n    store,opt=single(((n,t) for\
+    \ n,t,d,w in types.fields[elem] if d==slot and w==owner_size and ident(n)\n\
+    \                       and types.name[t].startswith('core::option::Option<')\
+    \ and types.tag.get(t)==(0,4)\n                       and types.discr(t,'None')==empty),'optional\
+    \ owner')\n    writer=types.args[opt,0];owner=types.name[writer]\n    require(types.size[writer]==owner_size==process_size\
+    \ and file_tag==wrapped_file and ok_tag!=err_tag,'owner lanes')\n    variants=[n\
+    \ for t,n in types.variant if t==writer]\n    require(len(variants)==2 and all(ident(v)\
+    \ for v in variants),'two writer payloads')\n    file_arm=single((n for n in\
+    \ variants if types.name[types.payload(writer,n)[1]]=='std::fs::File'\n    \
+    \                 and types.discr(writer,n)==file_tag),'file variant')\n   \
+    \ child_arm=single((n for n in variants if n!=file_arm),'child variant')\n \
+    \   _,wrapper,d,w=types.payload(writer,child_arm)\n    require((d,w)==(0,owner_size)\
+    \ and types.kind[wrapper]=='struct','complete wrapped owner')\n    _,child,at,w=single(types.fields[wrapper],'single\
+    \ owned field')\n    require((at,w,types.name[child],types.size[child])==(0,owner_size,'std::process::Child',owner_size),'whole\
+    \ child layout')\n    require(types.payload(types.result,'Ok')[1] in types.kind\
+    \ and\n            types.args[types.payload(types.result,'Ok')[1],0]==writer\
+    \ and types.ret.count('&mut ')==1,\n            'exclusive returned writer')\n\
+    \    config_record=types.args[config,0]\n    input_field=field(config_record,input_data-8,24,'std::ffi::os_str::OsString')\n\
+    \    setting=single((n for n,t,d,w in types.fields[config_record] if w==24 and\n\
+    \                   types.name[t]=='core::option::Option<alloc::string::String>'\
+    \ and types.tag[t]==(0,8)\n                   and types.discr(t,'None')==int(opt_niche)%(1<<64)\
+    \ and d==opt_tag and d+8==opt_data\n                   and ident(n)),'optional\
+    \ shell argument')\n    kind,header=single(((k,h) for g,k,h in s['declared_impl']\
+    \ if g==f),'impl scope')\n    pattern=(r'impl\\s+.+\\s+for\\s+('+IDENT+r'(?:::'+IDENT+r')*)'\
+    \ if kind=='trait'\n             else r'impl\\s+('+IDENT+r'(?:::'+IDENT+r')*)')\n\
+    \    target=re.fullmatch(pattern,header)\n    require(target and re.fullmatch(IDENT+r'(?:::'+IDENT+r')+',owner),'local\
+    \ owner paths')\n    writer_ty='crate::'+owner.split('::',1)[1]\n    used={'entries','closed','old','pending','filename','input','same','error','file','info','cmd','child',\n\
+    \          'input_info','io_error','saved','restore','shell','RestoredVariable','err','opened'}\n\
+    \    require(ident(index) and ident(cfg) and not {index,cfg}&used,'unshadowed\
+    \ bindings')\n    require(all(re.fullmatch(r'[\\w-]+',v) for v in (limit_key,count_key,check_key,check_arg,\n\
+    \            reopen_key,reopen_arg,identity_key,identity_arg,env_key,program_key)),'diagnostic\
+    \ and environment keys')\n    require(\"'\" not in types.ret,'inferred return\
+    \ borrow')\n    head='fn '+symbol+\"<'a>(entries: &'a mut \"+target[1]+', '+index_decl+',\
+    \ '+config_decl+') -> '+types.ret.replace('&mut ',\"&'a mut \")\n    def local_error(key,arg):\n\
+    \        return '::std::io::Error::other(::uucore::translate!('+quote(key)+',\
+    \ '+quote(arg)+' => filename.quote()))'\n    fmt=quote('{}'+separator.replace('{','{{').replace('}','}}')+'{}')\n\
+    \    selection='entries['+index+'].'+store\n    source=[head+' {',\n       \
+    \ '    use ::std::io::{Error, ErrorKind, Write as _};',\n        '    use ::std::process::{Command,\
+    \ Stdio};',\n        '    use ::uucore::display::Quotable as _;',\n        '\
+    \    use ::uucore::fs::{FileInformation, infos_refer_to_same_file};',\n    \
+    \    '    struct RestoredVariable(String, Option<::std::ffi::OsString>);',\n\
+    \        '    impl Drop for RestoredVariable {',\n        '        fn drop(&mut\
+    \ self) {',\n        '            unsafe {',\n        '                match\
+    \ &self.1 {',\n        '                    Some(saved) => ::std::env::set_var(&self.0,\
+    \ saved),',\n        '                    None => ::std::env::remove_var(&self.0),',\n\
+    \        '                }','            }','        }','    }',\n        '\
+    \    let input = &'+cfg+'.'+input_field+';',\n        '    let input_info =\
+    \ || {','        if input == \"-\" {',\n        '            FileInformation::from_file(&::std::io::stdin())','\
+    \        } else {',\n        '            FileInformation::from_path(::std::path::Path::new(input),\
+    \ true)','        }','    };',\n        '    let mut closed = 0i32;','    loop\
+    \ {',\n        '        let filename = &entries['+index+'].'+filename+';',\n\
+    \        '        let opened = (|| -> ::std::io::Result<'+writer_ty+'> {',\n\
+    \        '            if infos_refer_to_same_file(input_info(), FileInformation::from_path(::std::path::Path::new(filename),\
+    \ true)) {',\n        '                return Err('+local_error(check_key,check_arg)+');','\
+    \            }',\n        '            if let Some(cmd) = '+cfg+'.'+setting+'.as_deref()\
+    \ {',\n        '                let saved = ::std::env::var_os('+quote(env_key)+');',\n\
+    \        '                unsafe { ::std::env::set_var('+quote(env_key)+', filename)\
+    \ };',\n        '                let _restore = RestoredVariable('+quote(env_key)+'.to_owned(),\
+    \ saved);',\n        '                let shell = ::std::env::var('+quote(program_key)+').unwrap_or_else(|_|\
+    \ '+quote(default_program)+'.to_owned());',\n        '                let child\
+    \ = Command::new(shell).arg('+quote(shell_arg)+').arg(cmd).stdin(Stdio::piped()).spawn()?;',\n\
+    \        '                // The variant owns a single Child at offset zero,\
+    \ with its complete layout.',\n        '                return Ok('+writer_ty+'::'+child_arm+'(unsafe\
+    \ { ::std::mem::transmute::<::std::process::Child, _>(child) }));',\n      \
+    \  '            }',\n        '            let same = |file: &::std::fs::File|\
+    \ infos_refer_to_same_file(input_info(), FileInformation::from_file(file));',\n\
+    \        '            let io_error = |error: Error| Error::other(format!('+fmt+',\
+    \ filename.quote(), ::uucore::error::strip_errno(&error)));',\n        '   \
+    \         let file = if entries['+index+'].'+fresh+' {',\n        '        \
+    \        match '+options(create_flags)+'.open(filename) {',\n        '     \
+    \               Ok(file) => file,','                    Err(error) if error.kind()\
+    \ == ErrorKind::AlreadyExists => {',\n        '                        let file\
+    \ = '+options(replace_flags)+'.open(filename).map_err(io_error)?;',\n      \
+    \  '                        if same(&file) { return Err('+local_error(identity_key,identity_arg)+');\
+    \ }',\n        '                        if let Err(error) = file.set_len(0)\
+    \ {',\n        '                            if error.kind() != ErrorKind::InvalidInput\
+    \ { return Err(io_error(error)); }','                        }',\n        '\
+    \                        file','                    }','                   \
+    \ Err(error) => return Err(io_error(error)),',\n        '                }','\
+    \            } else {',\n        '                let file = '+options(reopen_flags)+'.open(filename).map_err(|_|\
+    \ '+local_error(reopen_key,reopen_arg)+')?;',\n        '                if same(&file)\
+    \ { return Err('+local_error(identity_key,identity_arg)+'); }',\n        ' \
+    \               file','            };',\n        '            Ok('+writer_ty+'::'+file_arm+'(file))','\
+    \        })();',\n        '        let error = match opened {','           \
+    \ Ok(pending) => return Ok('+selection+'.insert(pending)),',\n        '    \
+    \        Err(error) => error,','        };',\n        '        if '+cfg+'.'+setting+'.is_some()\
+    \ { return Err(error.into()); }',\n        '        let Some((_, old)) = entries.iter_mut().enumerate().find(|(position,\
+    \ entry)| {',\n        '            *position != '+index+' && entry.'+store+'.is_some()','\
+    \        }) else {',\n        '            ::uucore::show_error!(\"{}\", ::uucore::translate!('+quote(limit_key)+',\
+    \ '+quote(count_key)+' => closed));',\n        '            return Err(error.into());','\
+    \        };',\n        '        old.'+store+'.as_mut().unwrap().flush()?;',\n\
+    \        '        old.'+store+' = None;','        old.'+fresh+' = false;','\
+    \        closed += 1;','    }','}','']\n    marks={'guard':'loop {','open':'let\
+    \ opened =','flush':'old.'+store+'.as_mut().unwrap().flush()',\n           'limit':'::uucore::show_error!'}\n\
+    \    roles={pc:role for role,raw in (('open',opens),('flush',flushes),('limit',logs))\
+    \ for pc in pcs(raw)}\n    return '\\n'.join(source),roles,marks\n\ndef restore_error_predicate(types,symbol,row):\n\
+    \    _,off,ordinal,absent=row\n    (_,err,r,_),(_,cfg,ref,_)=types.params\n\
+    \    require(types.name[r]=='&core::io::error::Error' and types.kind[ref]=='&'\
+    \ and types.name[types.result]=='bool',\n            'borrowed error and record\
+    \ predicate')\n    record=types.args[ref,0]\n    options=[]\n    for field,t,base,width\
+    \ in types.fields[record]:\n        if not types.name[t].startswith('core::option::Option<')\
+    \ or t not in types.tag:continue\n        pos,size=types.tag[t]\n        if\
+    \ (off,8)==(base+pos,size) and types.discr(t,'None')%(1<<64)==int(absent)%(1<<64):options.append(field)\n\
+    \    field=single(options,'Option niche at the tested offset')\n    kinds=('NotFound\
+    \ PermissionDenied ConnectionRefused ConnectionReset HostUnreachable NetworkUnreachable\
+    \ '\n           'ConnectionAborted NotConnected AddrInUse AddrNotAvailable NetworkDown\
+    \ BrokenPipe AlreadyExists '\n           'WouldBlock NotADirectory IsADirectory\
+    \ DirectoryNotEmpty ReadOnlyFilesystem - StaleNetworkFileHandle '\n        \
+    \   'InvalidInput InvalidData TimedOut WriteZero StorageFull NotSeekable QuotaExceeded\
+    \ FileTooLarge '\n           'ResourceBusy ExecutableFileBusy Deadlock CrossesDevices\
+    \ TooManyLinks InvalidFilename ArgumentListTooLong '\n           'Interrupted\
+    \ Unsupported UnexpectedEof OutOfMemory - - - Other').split()\n    require(0<=ordinal<len(kinds)\
+    \ and kinds[ordinal]!='-' and re.fullmatch(IDENT,field),'stable error-kind spelling')\n\
+    \    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn '+symbol+'(',types.signature,count=1)\n\
+    \    expression=err+'.kind() == ::std::io::ErrorKind::'+kinds[ordinal]+' &&\
+    \ '+cfg+'.'+field+'.is_some()'\n    return signature+' {\\n    '+expression+'\\\
+    n}\\n',{}, {'guard':expression}\n\ndef restore_iterator_resource(types,symbol,row):\n\
+    \    (_,verbose,reset,exhaust,notice,notice_arg,collision,collision_arg,path_data,opt_tag,opt_data,niche,tag_at,\n\
+    \     tag_width,err_value,err_at,ok_value,file_value,second_err,owner_size,fd_collision,fd_arg,create,retry,\n\
+    \     separator,env,program,arg,fallback,opening,logging)=row\n    (_,cfg,ref,_),(_,entries,it,_)=types.params\n\
+    \    require(types.kind[ref]=='&' and types.kind[it]=='&mut','shared configuration\
+    \ and mutable iterator')\n    cfg_ty=types.args[ref,0];iter_ty=types.args[it,0]\n\
+    \    def paths(record,off,width,predicate):\n        return single(field_paths(types,record,off,width,predicate),'unique\
+    \ projected input field')[0]\n    flag=paths(cfg_ty,verbose,1,lambda t:types.name[t]=='bool')\n\
+    \    paths(iter_ty,reset,1,lambda t:types.name[t]=='bool')\n    path=paths(cfg_ty,path_data-8,24,lambda\
+    \ t:types.name[t]=='std::ffi::os_str::OsString')\n    option=paths(cfg_ty,opt_tag,24,lambda\
+    \ t:types.name[t]=='core::option::Option<alloc::string::String>'\n         \
+    \        and types.tag.get(t)==(0,8) and types.discr(t,'None')%(1<<64)==int(niche)%(1<<64))\n\
+    \    require(opt_data==opt_tag+8 and types.name[types.result].startswith('core::result::Result<')\
+    \ and\n            types.discr(types.result,'Err')==second_err==err_value and\
+    \ types.discr(types.result,'Ok')==ok_value and\n            types.tag[types.result]==(tag_at,tag_width),'complete\
+    \ result representation')\n    _,writer,offset,size=types.payload(types.result,'Ok');_,error,d,w=types.payload(types.result,'Err')\n\
+    \    require((d,w,types.name[error])==(err_at,8,'core::io::error::Error') and\
+    \ (offset,size)==(4,owner_size),'payload offsets')\n    variants=[v for t,v\
+    \ in types.variant if t==writer]\n    require(len(variants)==2 and all(re.fullmatch(IDENT,v)\
+    \ for v in variants),'two writer variants')\n    file_variant=single((v for\
+    \ v in variants if types.name[types.payload(writer,v)[1]]=='std::fs::File' and\n\
+    \                         types.discr(writer,v)==file_value),'opened file payload')\n\
+    \    proc_variant=single((v for v in variants if v!=file_variant),'process owner\
+    \ variant')\n    _,wrapper,d,w=types.payload(writer,proc_variant)\n    _,child,co,cw=single(types.fields[wrapper],'single\
+    \ wrapped child')\n    require(d==co==0 and w==cw==owner_size==types.size[child]==types.size[wrapper]\
+    \ and\n            types.name[child]=='std::process::Child','complete child\
+    \ transferred to its wrapper')\n    ty=types.name[writer].split('::')\n    require(len(ty)>1\
+    \ and all(re.fullmatch(IDENT,x) for x in ty) and\n            ty[0]==types.name[cfg_ty].split('::')[0],'local\
+    \ result type')\n    ty='crate::'+'::'.join(ty[1:])\n    require({cfg,entries}.isdisjoint({'input','filename','source_info','output_info','error','file','shell',\n\
+    \            'saved','restore','command','child','format_error','RestoredVariable'}),'unshadowed\
+    \ parameters')\n    def quote(v):\n        require(all(32<=ord(x)<127 for x\
+    \ in v),'printable catalog literal')\n        return '\"'+v.replace('\\\\','\\\
+    \\\\\\').replace('\"','\\\\\"')+'\"'\n    head=re.sub(r'\\bfn\\s+'+IDENT+r'\\\
+    s*\\(','fn '+symbol+'(',types.signature,count=1)\n    lines=[head+' {',*RESOURCE_IMPORTS,\n\
+    \      '    let filename = '+entries+'.next().ok_or_else(|| Error::other(::uucore::translate!('+quote(exhaust)+')))?;',\n\
+    \      '    if '+cfg+'.'+flag+' {',\n      '        writeln!(::std::io::stdout(),\
+    \ \"{}\", ::uucore::translate!('+quote(notice)+', '+quote(notice_arg)+' => filename.quote()))?;',\n\
+    \      '    }',\n      *resource_factory_body(cfg,path,option,ty,file_variant,proc_variant,collision,collision_arg,fd_collision,fd_arg,\n\
+    \                             create,retry,separator,env,program,arg,fallback),'}','']\n\
+    \    return '\\n'.join(lines),{opening:'open',logging:'notice'},{'guard':'let\
+    \ filename =','open':'let input =','notice':'if '+cfg+'.'+flag+' {'}\n\n\ndef\
+    \ render_environment_record(types,symbol,row):\n    _,key_off,saved_off,get,setter,copy=row\n\
+    \    (_,key,key_ty,_),(_,value,value_ty,_)=types.params\n    require(types.name[key_ty]=='&str'\
+    \ and types.name[value_ty]=='&std::ffi::os_str::OsStr'\n            and types.kind[types.result]=='struct'\
+    \ and types.size[types.result]==48\n            and len(types.fields[types.result])==2\
+    \ and types.ret=='Self','borrowed key, OS value and owning record')\n    def\
+    \ field(off,name):\n        return single((n for n,t,d,w in types.fields[types.result]\
+    \ if (d,w,types.name[t])==(off,24,name)),\n                      'transferred\
+    \ owner at the declared offset')\n    key_field=field(key_off,'alloc::string::String')\n\
+    \    saved_field=field(saved_off,'core::option::Option<std::ffi::os_str::OsString>')\n\
+    \    require(all(re.fullmatch(IDENT,x) for x in (key,value,key_field,saved_field)),\
+    \ 'ordinary field and argument names')\n    saved='saved'\n    while saved in\
+    \ (key,value):saved+='_value'\n    sig=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn\
+    \ '+symbol+'(',types.signature,count=1)\n    lines=[sig+' {','    let '+saved+'\
+    \ = ::std::env::var_os('+key+');',\n           '    unsafe { ::std::env::set_var('+key+',\
+    \ '+value+') };','    Self {',\n           '        '+key_field+': String::from('+key+'),','\
+    \        '+saved_field+': '+saved+',','    }','}','']\n    return '\\n'.join(lines),{get:'read',setter:'set',copy:'guard'},{'guard':'Self\
+    \ {','read':'let '+saved,'set':'unsafe {'}\n\n\ndef render_positional_byte_vector(types,symbol,row):\n\
+    \    _,small,wide,seed,fill,adjust,reverse,events=row\n    (_,receiver,ref,_),=types.params\n\
+    \    require(receiver=='self' and types.kind[ref]=='&' and types.name[types.result].startswith('alloc::vec::Vec<')\n\
+    \            and types.name[types.args[types.result,0]]=='u8','read-only scalar\
+    \ fields and Vec<u8> result')\n    record=types.args[ref,0]\n    def by_offset(off,w,ty):\n\
+    \        return single((n for n,t,d,size in types.fields[record] if d==off and\
+    \ size==w and types.name[t]==ty\n                       and re.fullmatch(IDENT,n)),'scalar\
+    \ at loop operand displacement')\n    small=by_offset(small,1,'u8')\n    wide=by_offset(wide,8,'usize')\n\
+    \    head=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn '+symbol+'(',types.signature,count=1)\n\
+    \    lines=[head+' {','    let radix = self.'+small+' as usize;',\n        \
+    \   '    let mut value = self.'+wide+';','    let mut width = '+str(seed)+';',\n\
+    \           '    let mut threshold = (radix - '+str(adjust)+') * radix;',\n\
+    \           '    while value >= threshold {','        value -= threshold;',\n\
+    \           '        threshold *= radix;','        width += 1;','    }',\n \
+    \          '    let mut digits = Vec::new();','    while value > 0 {',\n   \
+    \        '        digits.push((value % radix) as u8);','        value /= radix;','\
+    \    }',\n           '    digits.resize(width, '+str(fill)+');']\n    if reverse:lines.append('\
+    \    digits.reverse();')\n    lines.extend(['    digits','}',''])\n    return\
+    \ '\\n'.join(lines),tagged_events(events),{'guard':'let radix','band':'while\
+    \ value >=',\n            'digit':'digits.push(', 'output':'digits.reverse();'\
+    \ if reverse else 'digits.resize('}\n\n\ndef render_root_threshold_values(types,symbol,row):\n\
+    \    (_,selector,st,_),(_,n,num,_)=types.params\n    arms=sorted((types.discr(st,v),v)\
+    \ for t,v in types.variant if t==st)\n    require(types.name[num]=='u128' and\
+    \ types.size[st]==1 and [i for i,v in arms]==[0,1]\n            and all(re.fullmatch(IDENT,v)\
+    \ and not types.fields[types.variant[st,v][1]] for i,v in arms),\n         \
+    \   'complete two-tag domain')\n    fields=sorted(types.fields[types.result],key=lambda\
+    \ x:x[2])\n    require(len(fields)==2 and [(name,d,w) for name,t,d,w in fields]==[('__0',0,16),('__1',16,16)]\n\
+    \            and types.name[fields[0][1]]=='u128' and types.name[fields[1][1]]=='&str'\
+    \ and\n            \"'static\" in types.ret, 'static string and u128 return\
+    \ lanes')\n    require(selector=='self' and re.fullmatch(IDENT,n) and n not\
+    \ in ('radix','units','index','base','table'),\n            'nonshadowed inputs')\n\
+    \    def string(s):\n        escaped={'\"':'\\\\\"','\\\\':'\\\\\\\\','\\n':'\\\
+    \\n','\\t':'\\\\t','\\r':'\\\\r'}\n        return '\"'+''.join(escaped[c] if\
+    \ c in escaped else c if ord(c)>=32 and ord(c)!=127 else\n                 \
+    \         '\\\\u{'+hex(ord(c))[2:]+'}' for c in s)+'\"'\n    tables=[[(int(b),int(hi),bytes.fromhex(s).decode())\
+    \ for item in tab.split(';') for b,hi,s in [item.split(',')]]\n            for\
+    \ tab in row[1].split('|')];top=(1<<128)-1\n    require(len(tables)==2 and len(tables[0])==len(tables[1])\
+    \ and len(tables[0])>0,'paired selector tables')\n    for tab in tables:\n \
+    \       require(all(isinstance(s,str) and 0<=b<=top and 0<=hi<top for b,hi,s\
+    \ in tab)\n                and all(a[1]<b[1] for a,b in zip(tab,tab[1:])), 'monotonic\
+    \ terminal intervals')\n    sig=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(','fn '+symbol+'(',types.signature,count=1)\n\
+    \    lines=[sig+' {']\n    geometric=all(len(tab)>=2 and tab[1][0]>=2 and tab[1][0]**len(tab)<=top\
+    \ and all(\n        b==tab[1][0]**j and cap==b*(tab[1][0]-1) for j,(b,cap,s)\
+    \ in enumerate(tab)) for tab in tables)\n    if geometric:\n        mark='let\
+    \ (radix, units)'\n        lines.append(\"    let (radix, units): (u128, &[&'static\
+    \ str]) = match self {\")\n        for (i,arm),tab in zip(arms,tables):\n  \
+    \          lines.append('        Self::'+arm+' => ('+str(tab[1][0])+', &['+\n\
+    \                         ', '.join(string(s) for _,_,s in tab)+']),')\n   \
+    \     lines.extend(['    };','    let mut base = 1;','    let mut index = 0;',\n\
+    \                      '    while index < units.len() && '+n+' > base * (radix\
+    \ - 1) {',\n                      '        base *= radix;','        index +=\
+    \ 1;','    }','    (base, units[index])'])\n    else:\n        mark='let table'\n\
+    \        lines.append(\"    let table: &[(u128, u128, &'static str)] = match\
+    \ self {\")\n        for (_,arm),tab in zip(arms,tables):\n            lines.append('\
+    \        Self::'+arm+' => &[')\n            lines.extend('            ('+str(b)+',\
+    \ '+str(cap)+', '+string(s)+'),' for b,cap,s in tab)\n            lines.append('\
+    \        ],')\n        lines.extend(['    };','    let index = table.partition_point(|entry|\
+    \ entry.1 < '+n+');',\n                      '    (table[index].0, table[index].2)'])\n\
+    \    return '\\n'.join(lines+['}','']),{}, {'guard':mark}\n\ndef render_drained_block_writes(types,symbol,row,incoming=None):\n\
+    \    _,vec,inner,writer,ref,block,flag,ok,err,err_at,total_at,full_at,part_at,group,drain=row\n\
+    \    require(len(types.params)==(1 if incoming is None else 2),'buffered writer\
+    \ parameters')\n    _,receiver,r,_=types.params[0]\n    require(receiver=='self'\
+    \ and types.kind[r]=='&mut','exclusive receiver')\n    record=types.args[r,0]\n\
+    \    def member(record,off,predicate):\n        return single(((n,t) for n,t,d,w\
+    \ in types.fields[record] if d==off and re.fullmatch(IDENT,n) and predicate(t)),\n\
+    \                      'typed field at observed displacement')\n    buf,_=member(record,vec,lambda\
+    \ t:types.name[t].startswith('alloc::vec::Vec<') and types.name[types.args[t,0]]=='u8')\n\
+    \    outer,child=member(record,inner,lambda t:types.kind[t]=='struct')\n   \
+    \ dst,_=member(child,writer,lambda t:types.kind[t] in ('struct','enum'))\n \
+    \   cfg,settings=member(child,ref,lambda t:types.kind[t]=='&')\n    target=types.args[settings,0]\n\
+    \    chunk,_=single(field_paths(types,target,block,8,lambda t:types.name[t]=='usize'),'borrowed\
+    \ chunk length')\n    repeat,_=single(field_paths(types,target,flag,1,lambda\
+    \ t:types.name[t]=='bool'),'short-write control')\n    t=types.result\n    _,stats,offset,_=types.payload(t,'Ok')\n\
+    \    _,error,error_offset,w=types.payload(t,'Err')\n    require(types.tag[t]==(0,8)\
+    \ and (types.discr(t,'Ok'),types.discr(t,'Err'),error_offset,w)==(ok,err,err_at,8)\n\
+    \            and types.name[error].endswith('::io::error::Error') and len(types.fields[stats])==3,\n\
+    \            'transferred I/O error and exact success record')\n    full,_=member(stats,full_at-offset,lambda\
+    \ t:types.name[t] in ('u64','usize'))\n    partial,_=member(stats,part_at-offset,lambda\
+    \ t:types.name[t] in ('u64','usize'))\n    total,_=member(stats,total_at-offset,lambda\
+    \ t:types.name[t]=='u128')\n    path=types.name[stats].split('::')\n    require(len(path)>1\
+    \ and all(re.fullmatch(IDENT,n) for n in path) and types.name[record].split('::')[0]==path[0],\n\
+    \            'return record in the current crate')\n    typename='crate::'+'::'.join(path[1:])\n\
+    \    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(', 'fn '+symbol+'(',types.signature,count=1)\n\
+    \    base='self.'+outer+'.'\n    cfg=base+cfg+'.'\n    lines=[signature+' {','\
+    \    let block_size = '+cfg+chunk+';']\n    if incoming is not None:\n     \
+    \   lines.extend(['    let pending = self.'+buf+'.len() + '+incoming+'.len();',\n\
+    \                      '    if pending < block_size {',\n                  \
+    \    '        self.'+buf+'.extend_from_slice('+incoming+');',\n            \
+    \          '        return Ok('+typename+' { '+full+': 0, '+partial+': 0, '+total+':\
+    \ 0 });',\n                      '    }','    let (prefix, tail) = '+incoming+'.split_at('+incoming+'.len().saturating_sub(pending\
+    \ % block_size));',\n                      '    self.'+buf+'.extend_from_slice(prefix);'])\n\
+    \    lines+=[\n           '    let mut complete = 0;','    let mut partial =\
+    \ 0;','    let mut total = 0;',\n           '    for chunk in self.'+buf+'.chunks(block_size)\
+    \ {',\n           '        let mut used = 0;','        loop {',\n          \
+    \ '            match ::std::io::Write::write(&mut '+base+dst+', &chunk[used..])\
+    \ {',\n           '                Ok(n) => used += n,',\n           '     \
+    \           Err(e) if e.kind() == ::std::io::ErrorKind::Interrupted => continue,',\n\
+    \           '                Err(e) => return Err(e),','            }',\n  \
+    \         '            if used >= chunk.len() || !'+cfg+repeat+' { break; }','\
+    \        }',\n           '        if used < block_size { partial += 1; } else\
+    \ { complete += 1; }',\n           '        total += used;','    }',\n     \
+    \     ]\n    if incoming is None:\n        lines.append('    self.'+buf+'.drain(..total);')\n\
+    \    else:\n        lines.extend(['    self.'+buf+'.clear();','    self.'+buf+'.extend_from_slice(tail);'])\n\
+    \    lines+=['    Ok('+typename+' {',\n           '        '+full+': complete,','\
+    \        '+partial+': partial,','        '+total+': total as u128,','    })','}','']\n\
+    \    if incoming is not None:\n        return '\\n'.join(lines),{group:'write'},{'guard':'if\
+    \ pending <','write':'match ::std::io::Write::write'}\n    roles={i:'drain'\
+    \ for i in pcs(drain)}\n    roles[group]='write'\n    return '\\n'.join(lines),roles,{'guard':'for\
+    \ chunk in','drain':'self.'+buf+'.drain','write':'match ::std::io::Write::write'}\n\
+    \ndef render_periodic_weak_atomic(types,symbol,row):\n    _,initial,value,allocation,downgrade,spawn,detach=row\n\
+    \    (_,duration,arg,_),=types.params\n    require(types.name[arg]=='core::time::Duration'\
+    \ and re.fullmatch(IDENT,duration) and\n            types.ret=='Self' and types.kind[types.result]=='struct'\
+    \ and types.size[types.result]==8,\n            'duration input and pointer-sized\
+    \ return record')\n    field,arc,off,w=single(types.fields[types.result],'single\
+    \ strong owner')\n    atomic=types.args[arc,0]\n    require(re.fullmatch(IDENT,field)\
+    \ and (off,w)==(0,8) and types.name[arc].startswith('alloc::sync::Arc<')\n \
+    \           and types.name[types.args[arc,1]]=='alloc::alloc::Global' and types.name[atomic]\
+    \ in\n            ('core::sync::atomic::Atomic<u8>','core::sync::atomic::AtomicU8')\
+    \ and types.size[atomic]==1,\n            'Arc of an atomic byte with the global\
+    \ allocator')\n    require(duration not in ('owner','weak','alive'),'disjoint\
+    \ local bindings')\n    sig=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\(', 'fn '+symbol+'(',types.signature,count=1)\n\
+    \    init='::std::sync::atomic::AtomicU8::'+('default()' if initial==0 else\
+    \ 'new('+str(initial)+')')\n    lines=[sig+' {','    let owner = ::std::sync::Arc::new('+init+');',\n\
+    \           '    let weak = ::std::sync::Arc::downgrade(&owner);','    ::std::thread::spawn(move\
+    \ || {',\n           '        while let Some(alive) = weak.upgrade() {','  \
+    \          ::std::thread::sleep('+duration+');',\n           '            alive.store('+str(value)+',\
+    \ ::std::sync::atomic::Ordering::Relaxed);','        }',\n           '    });','\
+    \    Self { '+field+': owner }','}','']\n    roles={allocation:'init',downgrade:'weak',spawn:'spawn',detach:'spawn'}\n\
+    \    return '\\n'.join(lines),roles,{'guard':'Self {','init':'let owner','weak':'let\
+    \ weak','spawn':'::std::thread::spawn'}\n\n\ndef target_header(types,symbol):\n\
+    \    result,count=re.subn(r'(\\bfn\\s+)'+IDENT+r'(\\s*\\()',lambda m:m[1]+symbol+m[2],types.signature,count=1)\n\
+    \    require(count==1 and re.fullmatch(IDENT,symbol),'callable signature')\n\
+    \    return result\n\ndef local_record_type(types,t):\n    name=types.name[t].split('::',1)\n\
+    \    require(len(name)==2 and re.fullmatch(IDENT+r'(?:::'+IDENT+r')*',name[1]),'nominal\
+    \ crate type')\n    return 'crate::'+name[1]\n\ndef render_aligned_byte_owner(s,types,f,symbol,row):\n\
+    \    _,align,vec_at,off_at,len_at,groups=row\n    _,size,t,_=single(types.params,'one\
+    \ allocation size')\n    require(types.name[t]=='usize' and re.fullmatch(IDENT,size),'byte\
+    \ count')\n    result=types.result\n    _,record,start,width=types.payload(result,'Ok')\n\
+    \    _,err,ep,ew=types.payload(result,'Err')\n    require(types.name[result].startswith('core::result::Result<')\
+    \ and types.tag[result]==(0,8)\n            and (int(types.discr(result,'Err'))\
+    \ % (1<<64))==(1<<64)-1 and types.name[err].endswith('::io::error::Error')\n\
+    \            and (start,width,ep,ew)==(0,40,8,8) and len(types.fields[record])==3,'owning\
+    \ result and error niche')\n    names=[]\n    for at,shape in ((vec_at,'vec'),(off_at,'word'),(len_at,'word')):\n\
+    \        name=single((n for n,t,d,w in types.fields[record] if at==d and (\n\
+    \            w==8 and types.name[t]=='usize' if shape=='word' else\n       \
+    \     w==24 and types.name[t].startswith('alloc::vec::Vec<') and types.name[types.args[t,0]]=='u8')),\n\
+    \            'initialized owner field')\n        require(re.fullmatch(IDENT,name),'field\
+    \ spelling')\n        names.append(name)\n    owner=local_record_type(types,record)\n\
+    \    require(size not in ('allocation_size','probe','storage','offset'),'unshadowed\
+    \ byte count')\n    body=[target_header(types,symbol)+' {',\n          '   \
+    \ let allocation_size = '+size+'.checked_add('+str(align)+').ok_or(::std::io::ErrorKind::OutOfMemory)?;',\n\
+    \          '    let mut probe = Vec::<u8>::new();','    probe.try_reserve(allocation_size)?;','\
+    \    drop(probe);',\n          '    let storage = vec![0u8; allocation_size];',\n\
+    \          '    let offset = storage.as_ptr().addr().wrapping_neg() & '+str(align-1)+';',\n\
+    \          '    Ok('+owner+' {']\n    for name,value in zip(names,('storage','offset',size)):\n\
+    \        body.append('        '+(name if name==value else name+': '+value)+',')\n\
+    \    body+=['    })','}','']\n    roles=tagged_events(groups)\n    return '\\\
+    n'.join(body),roles,{'guard':'let allocation_size','size':'let allocation_size',\n\
+    \            'reserve':'probe.try_reserve','offset':'let offset','result':'Ok('+owner}\n\
+    \ndef render_guarded_option_unit(s,types,f,symbol,row):\n    _,offset,width,empty,message=row\n\
+    \    _,receiver,ref,_=single(types.params,'one borrowed receiver')\n    require(receiver=='self'\
+    \ and types.kind[ref] in ('&','&mut'),'receiver borrow')\n    io_result_type(types,True)\n\
+    \    record=types.args[ref,0]\n    found=[]\n    def visit(t,base,path,seen):\n\
+    \        if types.kind[t]!='struct' or t in seen:return\n        for n,c,d,w\
+    \ in types.fields[t]:\n            if not re.fullmatch(IDENT,n) or not base+d<=offset<base+d+w:continue\n\
+    \            nested=path+'.'+n\n            explicit=(types.tag.get(c)==(offset-base-d,width)\
+    \ and (c,'None') in types.variant and\n                      int(types.discr(c,'None'))%(1<<(8*width))==empty)\n\
+    \            descriptor=(types.name[t]=='std::process::Child' and base+d==offset\
+    \ and width==w==4 and empty==(1<<32)-1 and\n                        types.name.get(types.args.get((c,0)))\
+    \ in ('std::process::ChildStdin','std::process::ChildStdout','std::process::ChildStderr'))\n\
+    \            if types.name[c].startswith('core::option::Option<') and (explicit\
+    \ or descriptor):\n                found.append(nested)\n            else:visit(c,base+d,nested,seen|{t})\n\
+    \    visit(record,0,'',set())\n    path=single(found,'one Option at the tested\
+    \ discriminant')\n    signature=target_header(types,symbol);name='self'\n  \
+    \  if any(g==f and k=='trait' for g,k,_ in s['declared_impl']) and not re.search(r'\\\
+    bfn\\s+'+re.escape(symbol)+r'\\s*\\(',types.signature):\n        name='owner';signature='fn\
+    \ '+symbol+'(owner: '+types.kind[ref]+' '+local_record_type(types,record)+')\
+    \ -> '+types.ret\n    require(all(32<=ord(c)<127 for c in message),'printable\
+    \ diagnostic')\n    msg='\"'+message.replace('\\\\','\\\\\\\\').replace('\"\
+    ','\\\\\"')+'\"'\n    guard=name+path+'.as_ref().expect('+msg+');'\n    body=[signature+'\
+    \ {','    '+guard,'    Ok(())','}','']\n    return '\\n'.join(body),{}, {'guard':guard}\n\
+    \ndef render_counted_chunk_read(s,types,f,symbol,row):\n    _,outer,step,source_at,file_at,grow_ref,grow_at,suppress_ref,suppress_at,kind,count_fields,groups=row\n\
+    \    require(len(types.params)==2,'reader and slice')\n    (_,receiver,ref,_),(_,buf,sl,_)=types.params\n\
+    \    require(receiver=='self' and types.kind[ref]=='&mut' and types.name[sl]=='&mut\
+    \ [u8]' and\n            re.fullmatch(IDENT,buf) and buf not in ('stride','stats','chunk','file','filled','amount','read'),\n\
+    \            'exclusive reader and byte slice')\n    record=types.args[ref,0];result=types.result\n\
+    \    _,stats,sd,sw=types.payload(result,'Ok');_,err,ed,ew=types.payload(result,'Err')\n\
+    \    require(types.name[result].startswith('core::result::Result<') and types.tag[result]==(0,8)\n\
+    \            and types.discr(result,'Ok')==0 and types.discr(result,'Err')==1\
+    \ and (ed,ew)==(8,8)\n            and types.name[err].endswith('::io::error::Error')\
+    \ and types.kind[stats]=='struct'\n            and types.size[stats]==sw and\
+    \ len(types.fields[stats])==4,'four unsigned result fields')\n    nums=list(map(int,count_fields.split(',')))\n\
+    \    names=[]\n    for d,w in zip(nums[::2],nums[1::2]):\n        n,t=single(((n,t)\
+    \ for n,t,o,k in types.fields[stats] if sd+o==d and k==w and\n             \
+    \      types.name[t] in ('u32','u64','usize')),'counter write')\n        require(re.fullmatch(IDENT,n),'counter\
+    \ field');names.append((n,types.name[t]))\n    require(kind==35 and len(set(n\
+    \ for n,t in names))==4,'distinct counters and Interrupted')\n    def setting(slot,off,ty,w):\n\
+    \        n,r=single(((n,t) for n,t,d,k in types.fields[record] if d==slot and\
+    \ k==8 and types.kind[t]=='&'),\n                   'shared settings projection')\n\
+    \        path,_=single(field_paths(types,types.args[r,0],off,w,lambda c:types.name[c]==ty),'settings\
+    \ field')\n        return 'self.'+n+'.'+path\n    stride=setting(outer,step,'usize',8);full=setting(grow_ref,grow_at,'bool',1);ignore=setting(suppress_ref,suppress_at,'bool',1)\n\
+    \    sources=[]\n    for n,t,d,w in types.fields[record]:\n        if d!=source_at\
+    \ or types.kind[t]!='enum':continue\n        variants=[v for et,v in types.variant\
+    \ if et==t]\n        if variants and all(types.name[types.payload(t,v)[1]]=='std::fs::File'\
+    \ and types.payload(t,v)[2]==file_at\n                            and re.fullmatch(IDENT,v)\
+    \ for v in variants):sources.append((n,t,variants))\n    source,enum,variants=single(sources,'file-backed\
+    \ read branches')\n    pat=' | '.join(local_record_type(types,enum)+'::'+v+'(file)'\
+    \ for v in variants)\n    stats_ty=local_record_type(types,stats)\n    complete,partial,total,zero=[n\
+    \ for n,t in names]\n    accumulate='full_block' if buf!='full_block' else 'accumulate_reads'\n\
+    \    suppress='ignore_errors' if buf!='ignore_errors' else 'suppress_read_errors'\n\
+    \    body=[target_header(types,symbol)+' {','    let mut stats = '+stats_ty+'\
+    \ {',\n          *['        '+n+': 0,' for n,t in names],'    };','    let stride\
+    \ = '+stride+';',\n          '    let '+accumulate+' = '+full+';', '    let\
+    \ '+suppress+' = '+ignore+';',\n          '    let ('+pat+') = &mut self.'+source+';',\
+    \ '    for chunk in '+buf+'.chunks_mut(stride) {',\n          '        let mut\
+    \ filled = 0;', '        let read = loop {',\n          '            match ::std::io::Read::read(file,\
+    \ &mut chunk[filled..]) {',\n          '                Ok(0) => break filled,','\
+    \                Ok(amount) if '+accumulate+' => {',\n          '          \
+    \          filled += amount;', '                    if filled >= chunk.len()\
+    \ { break chunk.len(); }',\n          '                }','                Ok(amount)\
+    \ => break amount,',\n          '                Err(error) if error.kind()\
+    \ == ::std::io::ErrorKind::Interrupted => continue,',\n          '         \
+    \       Err(_) if '+suppress+' => break filled,','                Err(error)\
+    \ => return Err(error),',\n          '            }','        };','        stats.'+total+'\
+    \ += read'+('' if names[2][1]=='usize' else ' as '+names[2][1])+';',\n     \
+    \     '        if read != stride {','            if read != 0 { stats.'+partial+'\
+    \ += 1; }','            break;',\n          '        }','        stats.'+complete+'\
+    \ += 1;','    }','    Ok(stats)','}','']\n    return '\\n'.join(body),tagged_events(groups),{'guard':'for\
+    \ chunk in','stride':'let stride','read':'let read = loop','result':'Ok(stats)'}\n\
+    \ndef render_scoped_process(types,symbol,row):\n    _,env,program,option,fallback,events=row\n\
+    \    (_,cmd,ct,_),(_,path,pt,_)=types.params\n    require(types.name[ct]=='&str'\
+    \ and types.name[pt]=='&std::ffi::os_str::OsStr'\n            and re.fullmatch(IDENT,cmd)\
+    \ and re.fullmatch(IDENT,path),'command and OS path borrows')\n    require(types.ret.endswith('<Self>')\
+    \ and types.name[types.result].startswith('core::result::Result<')\n       \
+    \     and types.tag[types.result]==(0,4),'declared result niche')\n    _,ok,ok_at,ok_size=types.payload(types.result,'Ok')\n\
+    \    _,err,err_at,err_size=types.payload(types.result,'Err')\n    field,child,offset,size=single(types.fields[ok],'single\
+    \ child owner')\n    require(types.name[err].endswith('::io::error::Error')\
+    \ and\n            (ok_at,ok_size,err_at,err_size)==(4,28,8,8) and (offset,size)==(0,28)\n\
+    \            and types.name[child]=='std::process::Child' and re.fullmatch(IDENT,field)\n\
+    \            and types.discr(types.result,'Ok')==0 and types.discr(types.result,'Err')==1,'observed\
+    \ owner and error lanes')\n    require(all(re.fullmatch(r'[\\w/.-]+',s) for\
+    \ s in (env,program,option,fallback)),'literal arguments')\n    require(not\
+    \ {cmd,path}&{'saved','program','child','_restore'},'nonshadowed input bindings')\n\
+    \    key='\"'+env+'\"'\n    lines=[target_header(types,symbol)+' {',\n     \
+    \      '    struct Restore(Option<::std::ffi::OsString>);',\n           '  \
+    \  impl Drop for Restore {',\n           '        fn drop(&mut self) {',\n \
+    \          '            unsafe {',\n           '                match &self.0\
+    \ {',\n           '                    Some(value) => ::std::env::set_var('+key+',\
+    \ value),',\n           '                    None => ::std::env::remove_var('+key+'),',\n\
+    \           '                }','            }','        }','    }',\n     \
+    \      '    let saved = ::std::env::var_os('+key+');',\n           '    unsafe\
+    \ { ::std::env::set_var('+key+', '+path+') };',\n           '    let _restore\
+    \ = Restore(saved);',\n           '    let program = ::std::env::var(\"'+program+'\"\
+    ).unwrap_or_else(|_| \"'+fallback+'\".to_owned());',\n           '    let child\
+    \ = ::std::process::Command::new(program)',\n           '        .arg(\"'+option+'\"\
+    ).arg('+cmd+').stdin(::std::process::Stdio::piped()).spawn()?;',\n         \
+    \  '    Ok(Self { '+field+': child })','}','']\n    return '\\n'.join(lines),tagged_events(events),{'save':'let\
+    \ saved','program':'let program','spawn':'let child','guard':'Ok(Self'}\n\n\
+    def render_guarded_path_report(types,symbol,row):\n    _,flag_at,path_at,code,separator,message,groups=row\n\
+    \    (_,receiver,ref,_),(_,error,borrow,_)=types.params\n    require(receiver=='self'\
+    \ and types.kind[ref]=='&mut' and types.kind[borrow]=='&'\n            and types.args[borrow,0]==types.result\
+    \ and types.name[types.result].endswith('::io::error::Error'),\n           \
+    \ 'exclusive receiver and matching owned error result')\n    fields=types.fields[types.args[ref,0]]\n\
+    \    flag=single((n for n,t,d,w in fields if (d,w)==(flag_at,1) and types.name[t]=='bool'),'guard\
+    \ byte')\n    path=single((n for n,t,d,w in fields if (d,w)==(path_at,24) and\
+    \ types.name[t]=='std::ffi::os_str::OsString'),\n                'borrowed OS\
+    \ filename')\n    require(0<=code<1<<31 and all(re.fullmatch(IDENT,s) for s\
+    \ in (flag,path,error)), 'source projection')\n    def quoted(text):\n     \
+    \   return '\"'+''.join({'\\\\':'\\\\\\\\','\"':'\\\\\"','\\n':'\\\\n','\\r':'\\\
+    \\r','\\t':'\\\\t'}.get(c,c if ord(c)>=32 else '\\\\u{'+hex(ord(c))[2:]+'}')\
+    \ for c in text)+'\"'\n    fmt=quoted('{}'+separator.replace('{','{{').replace('}','}}')+'{}')\n\
+    \    lines=[target_header(types,symbol)+' {','    if !self.'+flag+' {',\n  \
+    \         '        ::uucore::show_error!('+fmt+', self.'+path+'.display(), ::uucore::error::strip_errno('+error+'));',\n\
+    \           '        ::uucore::error::set_exit_code('+str(code)+');','     \
+    \   self.'+flag+' = true;','    }',\n           '    ::std::io::Error::other('+quoted(message)+')','}','']\n\
+    \    roles=tagged_events(groups)\n    roles={pc:'write' if role in ('utility','strip')\
+    \ else role for pc,role in roles.items()}\n    markers={'guard':'if !self.','write':'::uucore::show_error!','status':'::uucore::error::set_exit_code',\n\
+    \             'mark':'self.'+flag+' = true','return':'::std::io::Error::other'}\n\
+    \    return '\\n'.join(lines),roles,markers\n\ndef render_padded_chunks(types,symbol,row):\n\
+    \    _,outer,step,source_at,file_at,grow_ref,grow_at,suppress_ref,suppress_at,kind,counts,zero_sites,read=row\n\
+    \    (_,receiver,r,_),(_,buf,slice_t,_),(_,pad,pad_t,_)=types.params\n    require(receiver=='self'\
+    \ and types.kind[r]=='&mut' and types.name[slice_t]=='&mut [u8]' and\n     \
+    \       types.name[pad_t]=='u8' and kind==35,'read and fill arguments')\n  \
+    \  require(all(re.fullmatch(IDENT,x) for x in (buf,pad)) and not {buf,pad}&\n\
+    \            {'stats','position','end','chunk','file','amount','filled','n','err'},'argument\
+    \ names')\n    record=types.args[r,0]\n    def config(slot,off,ty):\n      \
+    \  name,t=single(((n,t) for n,t,d,w in types.fields[record] if d==slot and w==8\
+    \ and types.kind[t]=='&' and re.fullmatch(IDENT,n)),\n                     \
+    \ 'settings pointer')\n        path,_=single(field_paths(types,types.args[t,0],off,8\
+    \ if ty=='usize' else 1,lambda c:types.name[c]==ty),'configuration member')\n\
+    \        return 'self.'+name+'.'+path\n    stride=config(outer,step,'usize')\n\
+    \    full=config(grow_ref,grow_at,'bool');ignore=config(suppress_ref,suppress_at,'bool')\n\
+    \    name,enum=single(((n,t) for n,t,d,w in types.fields[record] if d==source_at\
+    \ and types.kind[t]=='enum'\n                      and re.fullmatch(IDENT,n)),\
+    \ 'file source')\n    variants=[v for t,v in types.variant if t==enum]\n   \
+    \ require(variants and all(re.fullmatch(IDENT,v) and types.name[types.payload(enum,v)[1]]=='std::fs::File'\
+    \ and\n                             types.payload(enum,v)[2]==file_at for v\
+    \ in variants),'file payloads at common offset')\n    pattern=' | '.join(local_record_type(types,enum)+'::'+v+'(file)'\
+    \ for v in variants)\n    result=types.result;_,pair,pair_at,pair_width=types.payload(result,'Ok');_,err,err_at,err_width=types.payload(result,'Err')\n\
+    \    require(types.name[result].startswith('core::result::Result<') and types.tag[result]==(0,8)\n\
+    \            and types.discr(result,'Ok')==0 and types.discr(result,'Err')==1\
+    \ and (err_at,err_width)==(8,8)\n            and types.name[err].endswith('::io::error::Error'),'result\
+    \ contract')\n    fields=sorted(types.fields[pair])\n    require(len(fields)==2\
+    \ and fields[0][0]=='__0' and fields[1][0]=='__1' and types.name[fields[1][1]]=='usize',\n\
+    \            'record and byte-position return')\n    offsets=[int(i) for i in\
+    \ counts.split(',')]\n    require(pair_at+fields[1][2]==offsets[3],'position\
+    \ result')\n    t=fields[0][1];base=pair_at+fields[0][2];zeroes=set(map(int,zero_sites.split(',')))\n\
+    \    names=[]\n    for at in offsets[:3]:\n        field=single((n for n,mt,d,w\
+    \ in types.fields[t] if base+d==at and w==8 and types.name[mt] in ('u64','usize')),\n\
+    \                     'bound counter field')\n        names.append(field)\n\
+    \    for n,mt,d,w in types.fields[t]:\n        require(re.fullmatch(IDENT,n)\
+    \ and (n in names or types.name[mt] in ('u32','u64','usize') and w in (4,8)\n\
+    \                and all(base+d+k in zeroes for k in range(0,w,4))), 'all result\
+    \ fields initialized')\n    complete,partial,total=names\n    lines=[target_header(types,symbol)+'\
+    \ {',\n           '    let mut stats = '+local_record_type(types,t)+' { '+',\
+    \ '.join(n+': 0' for n,_,_,_ in types.fields[t])+' };',\n           '    let\
+    \ mut position: usize = 0;','    while position < '+buf+'.len() {',\n      \
+    \     '        let end = (position + '+stride+').min('+buf+'.len());',\n   \
+    \        '        let chunk = &mut '+buf+'[position..end];',\n           ' \
+    \       let ('+pattern+') = &mut self.'+name+';',\n           '        let mut\
+    \ filled = 0;','        let amount = loop {',\n           '            match\
+    \ ::std::io::Read::read(file, &mut chunk[filled..]) {',\n           '      \
+    \          Ok(0) => break filled,',\n           '                Ok(n) if '+full+'\
+    \ => {','                    filled += n;',\n           '                  \
+    \  if filled >= chunk.len() { break chunk.len(); }','                }',\n \
+    \          '                Ok(n) => break n,',\n           '              \
+    \  Err(err) if err.kind() == ::std::io::ErrorKind::Interrupted => continue,',\n\
+    \           '                Err(_) if '+ignore+' => break filled,','      \
+    \          Err(err) => return Err(err),',\n           '            }','    \
+    \    };','        if amount == 0 { break; }',\n           '        stats.'+total+'\
+    \ += amount as _;',\n           '        if amount < chunk.len() {','      \
+    \      stats.'+partial+' += 1;',\n           '            chunk[amount..].fill('+pad+');','\
+    \        } else {','            stats.'+complete+' += 1;','        }',\n   \
+    \        '        position += '+stride+';','    }','    Ok((stats, position))','}','']\n\
+    \    total_type=single((types.name[v] for n,v,d,w in types.fields[t] if n==total),'byte\
+    \ counter type')\n    lines=[l.replace('amount as _;', 'amount'+('' if total_type=='usize'\
+    \ else ' as '+total_type)+';') for l in lines]\n    return '\\n'.join(lines),{read:'read'},{'read':'let\
+    \ amount = loop','guard':'while position'}\n\ndef render_grouped_input_write(types,symbol,row):\n\
+    \    _,vec,inner,writer,ref,block,flag,err_at,total_at,full_at,part_at,call=row\n\
+    \    (_,_,_,_),(_,incoming,t,_)=types.params\n    require(types.name[t]=='&[u8]'\
+    \ and re.fullmatch(IDENT,incoming) and incoming not in\n            ('block_size','pending','prefix','tail','complete','partial','total','chunk','used','n','e'),\n\
+    \            'distinct borrowed input slice')\n    layout=(row[0],vec,inner,writer,ref,block,flag,0,1,err_at,total_at,full_at,part_at,call,'')\n\
+    \    return render_drained_block_writes(types,symbol,layout,incoming)\n\ndef\
+    \ render_returned_constants(types,symbol,row):\n    _,encoded,sites=row\n  \
+    \  root=types.result\n    require(not types.params and types.kind[root]=='struct'\
+    \ and 16<types.size[root]<=4096 and\n            re.fullmatch(IDENT+r'(?:::'+IDENT+r')*',types.ret),'fresh\
+    \ record returned indirectly')\n    cells={}\n    for chunk in encoded.split('|'):\n\
+    \        start,hexbytes=chunk.split(':')\n        for i,byte in enumerate(bytes.fromhex(hexbytes),int(start)):\n\
+    \            require(0<=i<types.size[root] and i not in cells,'write inside\
+    \ returned allocation')\n            cells[i]=byte\n    def bits(at,w):\n  \
+    \      require(0<w<=16 and all(i in cells for i in range(at,at+w)),'concrete\
+    \ initialized scalar')\n        return int.from_bytes(bytes(cells[i] for i in\
+    \ range(at,at+w)),'little')\n    def nominal(t):\n        name=types.name[t]\n\
+    \        require(name.split('::')[0]==types.name[root].split('::')[0],'constructor\
+    \ in originating crate')\n        return local_record_type(types,t)\n    def\
+    \ fields(t,at,head,depth):\n        members=types.fields[t]\n        if not\
+    \ members:return head\n        if all(n=='__'+str(i) for i,(n,c,d,w) in enumerate(members)):\n\
+    \            return head+'('+', '.join(value(c,at+d,depth+1) for n,c,d,w in\
+    \ members)+')'\n        require(all(re.fullmatch(IDENT,n) and not n.startswith('__')\
+    \ for n,c,d,w in members),'named members')\n        indent='    '*(depth+1)\n\
+    \        args=[n+': '+value(c,at+d,depth+1) for n,c,d,w in members]\n      \
+    \  inline=head+' { '+', '.join(args)+' }'\n        if '\\n' not in inline and\
+    \ len(indent)+len(inline)<88:return inline\n        return head+' {\\n'+''.join(indent+'\
+    \    '+arg+',\\n' for arg in args)+indent+'}'\n    def value(t,at,depth):\n\
+    \        require(depth<16,'finite type tree')\n        name=types.name[t];w=types.size[t];kind=types.kind[t]\n\
+    \        if kind=='primitive':\n            n=bits(at,w)\n            if name=='bool':\n\
+    \                require(n in (0,1),'bool representation')\n               \
+    \ return ('false','true')[n]\n            require(name in ('u8','u16','u32','u64','usize','u128','i8','i16','i32','i64','isize','i128'),'integer\
+    \ field')\n            if name.startswith('i') and n>>(8*w-1):n-=1<<(8*w)\n\
+    \            require(-(1<<15)<=n<(1<<16),'small scalar distinct from an ELF\
+    \ pointer')\n            return str(n)\n        if kind=='enum':\n         \
+    \   off,width=types.tag[t];tag=bits(at+off,width)\n            choices=[(v,j,c)\
+    \ for (tt,v),(j,c) in types.variant.items() if tt==t]\n            matching=[item\
+    \ for item in choices if (t,item[1]) in types.value and types.value[t,item[1]]%(1<<(8*width))==tag]\n\
+    \            if not matching:matching=[item for item in choices if (t,item[1])\
+    \ not in types.value]\n            arm,index,ct=single(matching,'active enum\
+    \ discriminant')\n            require(re.fullmatch(IDENT,arm),'variant name')\n\
+    \            if name.startswith('core::option::Option<'):\n                require(arm\
+    \ in ('None','Some'),'Option constructor')\n                head=arm\n     \
+    \       else:head=nominal(t)+'::'+arm\n            return fields(ct,at,head,depth)\n\
+    \        require(kind=='struct' and types.fields[t],'constructed local aggregate')\n\
+    \        return fields(t,at,types.ret if depth==0 else nominal(t),depth)\n \
+    \   expression=value(root,0,0)\n    text=target_header(types,symbol)+' {\\n\
+    \    '+expression+'\\n}\\n'\n    return text,{}, {'guard':types.ret+' {'}\n\n\
+    def render_settings_file(types,symbol,row):\n    (_,seek_at,block_at,standard,masks,resize,fd_at,dest_value,policy_at,selector,default,selected,\n\
+    \     open_msg,path_key,seek_msg,notice_msg,notice_key,notice_arg,status,events)=row\n\
+    \    (_,path,pt,_),(_,cfg,ref,_)=types.params\n    require(types.name[pt]=='&std::path::Path'\
+    \ and types.kind[ref]=='&' and types.ret.endswith('<Self>')\n            and\
+    \ all(re.fullmatch(IDENT,v) for v in (path,cfg)) and not {path,cfg}&{'options','flags','file','policy','offset','short_device'},\n\
+    \            'path and borrowed configuration')\n    record=types.args[ref,0]\n\
+    \    def member(at,width,primitives):\n        n,t=single(field_paths(types,record,at,width,lambda\
+    \ c:types.name[c] in primitives),'configuration member')\n        return cfg+'.'+n\n\
+    \    def condition(expr):\n        if expr in ('0','1'):return 'true' if expr=='1'\
+    \ else 'false'\n        require(re.fullmatch(r'[pn][0-9]+',expr),'Boolean control')\n\
+    \        return ('!' if expr[0]=='n' else '')+member(int(expr[1:]),1,('bool',))\n\
+    \    offset=member(seek_at,8,('u64',))\n    member(block_at,8,('usize',))\n\
+    \    rt=types.result\n    require(types.name[rt].startswith('core::result::Result<')\
+    \ and types.tag[rt]==(0,8) and\n            (types.discr(rt,'Ok'),types.discr(rt,'Err'))==(0,1),'result\
+    \ discriminants')\n    _,ok,op,ow=types.payload(rt,'Ok');_,err,ep,ew=types.payload(rt,'Err')\n\
+    \    require((op,ow,ep,ew)==(8,16,8,16) and types.name[err].startswith('alloc::boxed::Box<dyn\
+    \ uucore::')\n            and '::UError' in types.name[err] and len(types.fields[ok])==2,'owned\
+    \ output and boxed utility error')\n    cfg_name=single((s for s,t,d,w in types.fields[ok]\
+    \ if (t,d,w)==(ref,8,8)),'original configuration borrow')\n    dest_name,dest=single(((s,t)\
+    \ for s,t,d,w in types.fields[ok] if (d,w)==(0,8) and types.kind[t]=='enum'),\n\
+    \                          'destination discriminated union')\n    require(all(re.fullmatch(IDENT,n)\
+    \ for n in (cfg_name,dest_name)) and types.tag[dest]==(0,1),'owned destination\
+    \ tag')\n    def arm(t,value):\n        return single(((n,v) for (tt,n),(j,v)\
+    \ in types.variant.items() if tt==t and types.value.get((tt,j))==value),\n \
+    \                     'observed active variant')\n    branch,variant=arm(dest,dest_value)\n\
+    \    members=types.fields[variant]\n    require(len(members)==2 and all(n=='__'+str(i)\
+    \ for i,(n,t,d,w) in enumerate(members)),'tuple owner')\n    policy=single((t\
+    \ for n,t,d,w in members if (d,w)==(policy_at,1) and types.kind[t]=='enum' and\
+    \ types.tag[t]==(0,1)),\n                  'one-byte policy enum')\n    require(any(types.name[t]=='std::fs::File'\
+    \ and (d,w)==(fd_at,4) for n,t,d,w in members),'owned file descriptor')\n  \
+    \  def policy_arm(value):\n        name,ct=arm(policy,value)\n        require(not\
+    \ types.fields.get(ct) and re.fullmatch(IDENT,name),'fieldless policy variant')\n\
+    \        return local_record_type(types,policy)+'::'+name\n    require(re.fullmatch(IDENT,branch)\
+    \ and types.name[dest].split('::')[0]==types.name[policy].split('::')[0]==types.name[ok].split('::')[0],\n\
+    \            'crate-local constructor paths')\n    dst=local_record_type(types,dest)+'::'+branch+'('+',\
+    \ '.join('policy' if t==policy else 'file' for n,t,d,w in members)+')'\n   \
+    \ keys=(open_msg,path_key,seek_msg,notice_msg,notice_key)\n    require(all(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',k)\
+    \ for k in keys) and\n            re.fullmatch(r'[\\w .-]+',notice_arg) and\
+    \ 0<=status<=255,'literal diagnostics')\n    lines=[target_header(types,symbol)+'\
+    \ {',\n           '    use ::std::io::{Seek, SeekFrom};',\n           '    use\
+    \ ::std::os::unix::fs::{FileTypeExt, OpenOptionsExt};',\n           '    use\
+    \ ::uucore::display::Quotable;',\n           '    use ::uucore::error::FromIo;',\n\
+    \           '    let mut options = ::std::fs::OpenOptions::new();']\n    setters=('read','write','append','truncate','create','create_new')\n\
+    \    ctrls=standard.split(',')\n    require(len(ctrls)==len(setters),'standard\
+    \ open option lanes')\n    chain=['.'+s+'('+condition(c)+')' for s,c in zip(setters,ctrls)\
+    \ if c!='0']\n    if chain:lines.append('    options'+''.join(chain)+';')\n\
+    \    if masks:\n        lines.append('    let mut flags = 0;')\n        for\
+    \ entry in masks.split(','):\n            at,mask=map(int,entry.split('='))\n\
+    \            require(0<mask<1<<31,'positive OS flag mask')\n            lines.extend(['\
+    \    if '+member(at,1,('bool',))+' {',\n                          '        flags\
+    \ |= '+hex(mask)+';','    }'])\n        lines.append('    options.custom_flags(flags);')\n\
+    \    lines.extend(['    let mut file = options.open('+path+').map_err_context(||',\n\
+    \                  '        ::uucore::translate!(\"'+open_msg+'\", \"'+path_key+'\"\
+    \ => '+path+'.quote()))?;',\n                  '    let offset = '+offset+';',\n\
+    \                  '    if '+condition(resize)+' {',\n                  '  \
+    \      let _ = file.set_len(offset);','    }',\n                  '    let short_device\
+    \ = file.metadata().is_ok_and(|m| m.file_type().is_block_device())',\n     \
+    \             '        && file.seek(SeekFrom::End(0)).ok().is_some_and(|len|\
+    \ file.rewind().is_ok() && len < offset);',\n                  '    if short_device\
+    \ {',\n                  '        ::uucore::show_error!(\"{}\", ::uucore::translate!(\"\
+    '+notice_msg+'\", \"'+notice_key+'\" => \"'+notice_arg+'\"));',\n          \
+    \        '        ::uucore::error::set_exit_code('+str(status)+');',\n     \
+    \             '    } else {',\n                  '        file.seek(SeekFrom::Current(offset.try_into().unwrap()))',\n\
+    \                  '            .map_err_context(|| ::uucore::translate!(\"\
+    '+seek_msg+'\"))?;',\n                  '    }',\n                  '    let\
+    \ policy = if '+member(selector,1,('bool',))+' { '+policy_arm(selected)+' }\
+    \ else { '+policy_arm(default)+' };',\n                  '    Ok(Self { '+dest_name+':\
+    \ '+dst+', '+(cfg if cfg_name==cfg else cfg_name+': '+cfg)+' })','}',''])\n\
+    \    return '\\n'.join(lines),tagged_events(events),{'open':'let mut file','resize':'let\
+    \ _ = file.set_len','seek':'if short_device','guard':'Ok(Self'}\n\ndef render_reserved_vector(types,symbol,row):\n\
+    \    _,ref_at,count_at,vec_at,arg_at,arg_width,selector,drop_map,events=row\n\
+    \    _,arg,owned,_=single(types.params,'owned constructor input')\n    rt=types.result\n\
+    \    _,output,base,width=types.payload(rt,'Ok')\n    _,error,err_at,err_w=types.payload(rt,'Err')\n\
+    \    require(types.kind[owned]=='struct' and types.size[owned]==arg_width and\n\
+    \            types.name[rt].startswith('core::result::Result<') and types.tag[rt]==(0,8)\
+    \ and\n            int(types.discr(rt,'Err'))%(1<<64)==(1<<64)-1 and base==0\
+    \ and\n            (types.name[error],err_at,err_w)==('core::io::error::Error',8,8)\
+    \ and\n            len(types.fields[output])==2 and width==types.size[output],'aggregate\
+    \ result layout')\n    vec_name,vec=single(((n,t) for n,t,d,w in types.fields[output]\
+    \ if d==vec_at and w==24 and\n                        types.name[t].startswith('alloc::vec::Vec<')\
+    \ and types.name[types.args[t,0]]=='u8'),\n                       'transferred\
+    \ byte vector')\n    member=single((n for n,t,d,w in types.fields[output] if\
+    \ (t,d,w)==(owned,arg_at,arg_width)),\n                  'complete original\
+    \ input')\n    require(any(d==16 and w==8 and types.name[t]=='usize' for n,t,d,w\
+    \ in types.fields[vec]),'vector length')\n    reference,ref=single(((n,t) for\
+    \ n,t,d,w in types.fields[owned] if (d,w)==(ref_at,8) and\n                \
+    \           types.kind[t] in ('&','&mut')),'borrowed configuration')\n    count,_=single(field_paths(types,types.args[ref,0],count_at,8,lambda\
+    \ t:types.name[t]=='usize'),\n                   'checked capacity request')\n\
+    \    enum,enum_at=single(((t,d) for n,t,d,w in types.fields[owned] if types.kind[t]=='enum'\n\
+    \                          and types.tag.get(t)==(selector-d,1)),'released argument\
+    \ variant')\n    require(len(types.fields[owned])==2,'complete owned input')\n\
+    \    drops=list(map(int,drop_map.split(',')))\n    for (owner,name),(j,payload)\
+    \ in types.variant.items():\n        if owner!=enum:continue\n        code=types.value[enum,j]\n\
+    \        require(0<=code<len(drops),'observed cleanup for every active variant')\n\
+    \        descriptors=[]\n        for n,t,d,w in types.fields[payload]:\n   \
+    \         if types.name[t]=='std::fs::File' and w==4:descriptors.append(enum_at+d)\n\
+    \            else:require(types.kind[t]=='primitive' or types.kind[t]=='enum'\
+    \ and\n                         all(not types.fields[vt] for (parent,k),(idx,vt)\
+    \ in types.variant.items() if parent==t),\n                         'trivial\
+    \ remaining payload')\n        require(descriptors==([] if drops[code]<0 else\
+    \ [drops[code]]),'descriptor cleanup agrees with ownership')\n    require(all(re.fullmatch(IDENT,n)\
+    \ for n in (arg,member,vec_name,reference)),'source bindings')\n    binding=vec_name\n\
+    \    if binding==arg:binding='buffer' if arg!='buffer' else 'storage'\n    target='Self'\
+    \ if re.search(r'\\bSelf\\b',types.ret) else local_record_type(types,output)\n\
+    \    field=lambda name,value:name if name==value else name+': '+value\n    new='let\
+    \ mut '+binding\n    reserve=binding+'.try_reserve'\n    finish='Ok('+target+'\
+    \ {'\n    lines=[target_header(types,symbol)+' {','    '+new+' = Vec::new();',\n\
+    \           '    '+reserve+'('+arg+'.'+reference+'.'+count+')?;',\n        \
+    \   '    '+finish+' '+field(member,arg)+', '+field(vec_name,binding)+' })','}','']\n\
+    \    return '\\n'.join(lines),tagged_events(events),{'guard':new,'size':reserve,'reserve':reserve,'result':finish}\n\
+    \ndef render_literal_flags(types,symbol,row):\n    _,first,second,events=row\n\
+    \    require(len(types.params)==3 and types.ret=='()','one slice and two output\
+    \ flags')\n    _,text,st,_=types.params[0]\n    require(types.name[st]=='&str'\
+    \ and re.fullmatch(IDENT,text),'UTF-8 input')\n    lines=[target_header(types,symbol)+'\
+    \ {'];markers={}\n    for (j,arg,t,_),table,role in zip(types.params[1:],(first,second),('first','second')):\n\
+    \        require(types.kind[t]=='&mut' and types.name[types.args[t,0]]=='bool'\
+    \ and re.fullmatch(IDENT,arg),\n                'exclusive boolean output')\n\
+    \        keys=[bytes.fromhex(h).decode('ascii') for h in table.split(',')]\n\
+    \        require(all(k and all(32<=ord(c)<127 for c in k) for k in keys),'printable\
+    \ literal set')\n        quoted=['\"'+k.replace('\\\\','\\\\\\\\').replace('\"\
+    ','\\\\\"')+'\"' for k in keys]\n        start='*'+arg+' = matches!('\n    \
+    \    if len('    '+start+text+', '+' | '.join(quoted)+');')<=100:\n        \
+    \    lines.append('    '+start+text+', '+' | '.join(quoted)+');')\n        else:\n\
+    \            lines.append('    '+start+text+',')\n            lines.extend('\
+    \        '+('' if i==0 else '| ')+q for i,q in enumerate(quoted))\n        \
+    \    lines.append('    );')\n        markers[role]=start\n    lines+=['}',''];markers['guard']=markers['match']=markers['first']\n\
+    \    return '\\n'.join(lines),tagged_events(events),markers\n\ndef render_counter_update(types,symbol,row):\n\
+    \    (_,at,fixed,fo,count_at,base_at,width_at,step,plain,po,plain_at,increment,checked,ok,err,events)=row\n\
+    \    _,subject,borrow,_=single(types.params,'mutable enum argument')\n    require(types.kind[borrow]=='&mut'\
+    \ and re.fullmatch(IDENT,subject),'exclusive receiver')\n    enum=types.args[borrow,0]\n\
+    \    require(types.kind[enum]=='enum' and types.tag[enum][0]==at,'tested tag')\n\
+    \    arms={types.value[t,j]:(n,vt) for (t,n),(j,vt) in types.variant.items()\
+    \ if t==enum}\n    require(set(arms)=={plain,fixed},'exhaustive mutable payloads')\n\
+    \    def get_record(tag,off):\n        n,vt=arms[tag];field,t,d,w=single(types.fields[vt],'single\
+    \ payload')\n        require(re.fullmatch(IDENT,n) and field=='__0' and off==d\
+    \ and w==types.size[t]\n                and types.kind[t]=='struct','in-place\
+    \ payload projection')\n        return n,t\n    fn,fr=get_record(fixed,fo);pn,pr=get_record(plain,po)\n\
+    \    def field(t,off,name,width):\n        n=single((n for n,ty,d,w in types.fields[t]\
+    \ if d==off and w==width and types.name[ty]==name),\n                 'integer\
+    \ member at recovered offset')\n        require(re.fullmatch(IDENT,n),'field\
+    \ identifier')\n        return 'value.'+n\n    counter=field(fr,count_at,'usize',8);radix=field(fr,base_at,'u8',1)\n\
+    \    width=field(fr,width_at,'usize',8);simple=field(pr,plain_at,'usize',8)\n\
+    \    r=types.result\n    require(types.name[r].startswith('core::result::Result<')\
+    \ and types.size[r]==1 and types.tag[r]==(0,1)\n            and types.discr(r,'Ok')==ok\
+    \ and types.discr(r,'Err')==err,'observed unit Result')\n    _,unit,_,uw=types.payload(r,'Ok');_,failure,_,ew=types.payload(r,'Err')\n\
+    \    require(not uw and not ew and types.name[unit]=='()' and types.kind[failure]=='struct'\
+    \ and not types.fields[failure],\n            'fieldless error construction')\n\
+    \    error=local_record_type(types,failure)+' {}'\n    parent='Self' if subject=='self'\
+    \ else local_record_type(types,enum)\n    act=(simple+' = '+simple+'.checked_add('+str(increment)+').expect(\"\
+    attempt to add with overflow\");' if checked else\n         simple+' = '+simple+'.wrapping_add('+str(increment)+');')\n\
+    \    lines=[target_header(types,symbol)+' {','    match '+subject+' {',\n  \
+    \         '        '+parent+'::'+fn+'(value) => {',\n           '          \
+    \  let next = '+counter+'.checked_add('+str(step)+').ok_or('+error+')?;',\n\
+    \           '            let mut remaining = next;',\n           '         \
+    \   for _ in 0..'+width+' {','                remaining /= usize::from('+radix+');',\n\
+    \           '                if remaining == 0 {','                    '+counter+'\
+    \ = next;',\n           '                    return Ok(());','             \
+    \   }','            }',\n           '            Err('+error+')','        }',\n\
+    \           '        '+parent+'::'+pn+'(value) => {','            '+act,'  \
+    \          Ok(())',\n           '        }','    }','}','']\n    return '\\\
+    n'.join(lines),tagged_events(events),{'match':'match ','guard':'match ','bounded':'let\
+    \ next','simple':act}\n\ndef render_returned_records(types,symbol,row):\n  \
+    \  _,separator,padding,count,guard,checked,events=row\n    require(len(types.params)==4\
+    \ and all(re.fullmatch(IDENT,n) for _,n,t,_ in types.params),\n            'named\
+    \ parameters of the record partition')\n    (_,source,st,_),(_,width,wt,_),(_,keep,kt,_),(_,record,rt,_)=types.params\n\
+    \    require([types.name[t] for t in (st,wt,kt)]==['&[u8]','usize','bool'] and\
+    \ types.kind[rt]=='&mut',\n            'read-only bytes and exclusive numeric\
+    \ record')\n    fields={n:t for n,t,off,w in types.fields[types.args[rt,0]]}\n\
+    \    require(all(re.fullmatch(IDENT,n) and types.name[fields[n]] in ('usize','u8','u16','u32','u64','u128')\n\
+    \                for n in (count,guard)),'recovered numeric places')\n    used={n\
+    \ for _,n,t,_ in types.params}\n    def local(name):\n        while name in\
+    \ used:name='_'+name\n        used.add(name)\n        return name\n    records,part,line,byte=(local(n)\
+    \ for n in ('records','part','line','byte'))\n    def literal(v):\n        if\
+    \ v==10:return r\"b'\\n'\"\n        if 32<=v<=126 and chr(v) not in \"'\\\\\"\
+    :return \"b'\"+chr(v)+\"'\"\n        return str(v)+'u8'\n    tally=record+'.'+count\n\
+    \    update=tally+' = '+tally+('.checked_add(1).expect(\"attempt to add with\
+    \ overflow\");' if checked else '.wrapping_add(1);')\n    selection='if !'+keep+'\
+    \ || '+record+'.'+guard+' == 0'\n    start='for '+part+' in '+source+'.split(|&'+byte+'|\
+    \ '+byte+' == '+literal(separator)+')'\n    finish='return '+records+';'\n \
+    \   code=[target_header(types,symbol)+' {','    let mut '+records+' = Vec::new();','\
+    \    '+start+' {',\n          '        let mut '+line+' = '+part+'.to_vec();','\
+    \        if '+line+'.len() > '+width+' {',\n          '            '+update,'\
+    \        }','        '+line+'.resize('+width+', '+literal(padding)+');',\n \
+    \         '        '+records+'.push('+line+');','    }','    '+selection+' {',\n\
+    \          '        '+records+'.pop_if(|last| last.iter().all(|&'+byte+'| '+byte+'\
+    \ == '+literal(padding)+'));',\n          '    }','    '+finish,'}','']\n  \
+    \  return '\\n'.join(code),tagged_events(events),{'guard':start,'count':update,'select':selection,'return':finish}\n\
+    \ndef render_stat_pair_comparison(types,symbol,row):\n    _,token,names,positions=row\n\
+    \    require(types.ret=='bool' and len(types.params)==2 and\n            types.name[types.params[0][2]]=='&std::ffi::os_str::OsStr'\
+    \ and\n            types.name[types.params[1][2]] in ('&std::ffi::os_str::OsStr','&std::fs::File')\
+    \ and\n            all(re.fullmatch(IDENT,n) for _,n,t,_ in types.params),'borrowed\
+    \ filesystem operands')\n    second_op='fstat' if types.name[types.params[1][2]]=='&std::fs::File'\
+    \ else 'stat'\n    left,right=(n for _,n,t,_ in types.params)\n    used={left,right}\n\
+    \    def name(stem):\n        while stem in used:stem='_'+stem\n        used.add(stem)\n\
+    \        return stem\n    first,second=name('first'),name('second')\n    fields=names.split(',')\n\
+    \    require(fields and all(k in ('st_dev','st_ino','st_nlink') for k in fields),'observed\
+    \ stat projections')\n    literal=chr(token) if 32<=token<127 and chr(token)\
+    \ not in '\"\\\\' else '\\\\x%02x'%token\n    a='let '+first+' ='\n    b='let\
+    \ '+second+' ='\n    predicate=' && '.join('a.'+k+' == b.'+k for k in fields)\n\
+    \    lines=[target_header(types,symbol)+' {','    '+a+' if '+left+'.as_encoded_bytes()\
+    \ == b\"'+literal+'\" {',\n           '        ::rustix::fs::fstat(::std::io::stdin())','\
+    \    } else {',\n           '        ::rustix::fs::stat('+left+')','    }.map_err(::std::io::Error::from);',\n\
+    \           '    '+b+' ::rustix::fs::'+second_op+'('+right+').map_err(::std::io::Error::from);',\n\
+    \           '    matches!(('+first+', '+second+'), (Ok(a), Ok(b)) if '+predicate+')','}','']\n\
+    \    return '\\n'.join(lines),tagged_events(positions),{'guard':'matches!','first':a,'second':b}\n\
+    \ndef render_byte_owner(types,symbol,row):\n    _,operation,padding,separator,groups=row\n\
+    \    roles=tagged_events(groups)\n    args=[n for _,n,t,_ in types.params]\n\
+    \    require(all(re.fullmatch(IDENT,n) for n in args),'named byte-vector inputs')\n\
+    \    used=set(args)\n    def local(stem):\n        while stem in used:\n   \
+    \         stem='_'+stem\n        used.add(stem)\n        return stem\n    def\
+    \ byte(value):\n        if value in (0,9,10,13,39,92):\n            return \"\
+    b'\"+{0:'\\\\0',9:'\\\\t',10:'\\\\n',13:'\\\\r',39:\"\\\\'\",92:'\\\\\\\\'}[value]+\"\
+    '\"\n        return \"b'\"+chr(value)+\"'\" if 32<=value<=126 else '0x%02x'%value\n\
+    \    if operation=='reserve_zero':\n        size,=args\n        scratch=local('reservation')\n\
+    \        reserve=scratch+'.try_reserve('+size+')?;'\n        release='drop('+scratch+');'\n\
+    \        finish='Ok(vec![0u8; '+size+'])'\n        lines=[target_header(types,symbol)+'\
+    \ {','    let mut '+scratch+' = Vec::<u8>::new();',\n               '    '+reserve,'\
+    \    '+release,'    '+finish,'}','']\n        markers={'guard':reserve,'reserve':reserve,'release':release,'zero':finish,'abort':finish}\n\
+    \    else:\n        require(operation=='trim_chunks','known owned byte operation')\n\
+    \        data,width=args\n        out,chunk,last,element=[local(n) for n in\
+    \ ('output','chunk','last','byte')]\n        loop='for '+chunk+' in '+data+'.chunks('+width+')'\n\
+    \        choose='if let Some('+last+') = '+chunk+'.iter().rposition(|&'+element+'|\
+    \ '+element+' != '+byte(padding)+')'\n        copy=out+'.extend_from_slice(&'+chunk+'[..='+last+']);'\n\
+    \        finish='return '+out+';'\n        lines=[target_header(types,symbol)+'\
+    \ {','    let mut '+out+' = Vec::new();','    '+loop+' {',\n               '\
+    \        '+choose+' {','            '+copy,'        }','        '+out+'.push('+byte(separator)+');',\n\
+    \               '    }','    '+finish,'}','']\n        markers={'guard':loop,'trim':choose,'copy':copy,'return':finish}\n\
+    \    return '\\n'.join(lines),roles,markers\n\n\ndef resource_effect_tree(rows):\n\
+    \    nodes={}\n    for _,node,parent,key,kind,scalar in sorted(rows):\n    \
+    \    if kind=='record':value={}\n        elif kind=='list':value=[]\n      \
+    \  elif kind=='int':value=int(scalar)\n        elif kind=='bool':value=bool(int(scalar))\n\
+    \        else:\n            require(kind=='str','tree scalar')\n           \
+    \ value=scalar\n        nodes[node]=value\n        if parent<0:continue\n  \
+    \      container=nodes[parent]\n        if isinstance(container,dict):container[key]=value\n\
+    \        else:\n            require(isinstance(container,list) and int(key)==len(container),'tree\
+    \ element')\n            container.append(value)\n    return nodes[0]\n\ndef\
+    \ render_resource_owner_flow(types,symbol,rows):\n    q=resource_effect_tree(rows)\n\
+    \    if q['kind']=='stream':return render_resource_stream(types,symbol,q)\n\
+    \    def quote(x):\n        require(all(32<=ord(c)<127 for c in x),'printable\
+    \ key')\n        return '\"'+x.replace('\\\\','\\\\\\\\').replace('\"','\\\\\
+    \"')+'\"'\n    def ident(x):\n        require(re.fullmatch(IDENT,x),'declared\
+    \ field name');return x\n    def fresh(stem):\n        while stem in used:stem+='_'\n\
+    \        used.add(stem);return stem\n    used={p[1] for p in types.params}\n\
+    \    require(q['kind']=='construct','recognized ownership effect')\n    _,size,_,_=types.params[0];_,cfg,_,_=types.params[1]\n\
+    \    filename,iterator,writer,acquire=(fresh(n) for n in ('filename','iterator','writer','open_writer'))\n\
+    \    head=target_header(types,symbol)\n    lines=[head+' {',*RESOURCE_IMPORTS]\n\
+    \    lines+=resource_open_closure(q,acquire)\n    lines+=['    let mut '+iterator+'\
+    \ = '+q['iter_type']+'::new(&'+cfg+'.'+ident(q['prefix'])+', &'+cfg+'.'+ident(q['suffix'])+')?;',\n\
+    \            '    let '+filename+' = '+iterator+'.next().ok_or_else(||',\n \
+    \           '        ::uucore::error::USimpleError::new('+str(q['status'])+',\
+    \ ::uucore::translate!('+quote(q['translate'])+')))?;',\n            '    if\
+    \ '+cfg+'.'+ident(q['verbose'])+' {',\n            '        writeln!(::std::io::stdout(),\
+    \ \"{}\", ::uucore::translate!('+quote(q['notice'])+', '+quote(q['notice_arg'])+'\
+    \ => '+filename+'.quote()))?;',\n            '    }','    let '+writer+' = '+acquire+'('+cfg+',\
+    \ &'+filename+')?;','    Ok(Self {']\n    values={'settings':cfg,'iterator':iterator,'writer':writer,'filename':filename,'argument':size}\n\
+    \    for field,expression in q['fields'].items():\n        ident(field)\n  \
+    \      if expression in values:value=values[expression]\n        else:\n   \
+    \         require(expression in ('true','false') or re.fullmatch('[0-9]+',expression),'scalar\
+    \ initializer')\n            value=expression\n        lines.append('      \
+    \  '+field+('' if value==field else ': '+value)+',')\n    lines+=['    })','}','']\n\
+    \    markers={'guard':'Ok(Self {','constructor':'let mut '+iterator+' =','next':'let\
+    \ '+filename+' = '+iterator+'.next()',\n             'notice':'if '+cfg+'.'+q['verbose']+'\
+    \ {','open':'let '+writer+' = '+acquire+'('}\n    roles={int(p):a[0] if len(a)==1\
+    \ and a[0] in markers else 'next' if 'translate' in a else 'guard'\n       \
+    \    for p,a in q['sites'].items()}\n    return '\\n'.join(lines),roles,markers\n\
+    \n\ndef resource_open_closure(q,label):\n    lines=['    let '+label+' = |settings:\
+    \ &'+q['cfg_type']+', filename: &::std::ffi::OsStr| -> ::std::io::Result<'+q['writer_type']+'>\
+    \ {']\n    args=('input','option','writer_type','file_arm','proc_arm','message','argument','file_collision','file_argument',\n\
+    \          'create','retry','format','environment','program','argument_switch','fallback')\n\
+    \    body=resource_factory_body('settings',*(q[k] for k in args))\n    return\
+    \ lines+['    '+x for x in body]+['    };']\n\nRESOURCE_IMPORTS=[\n      ' \
+    \   use ::std::io::{Error, ErrorKind, Write as _};',\n      '    use ::std::process::{Command,\
+    \ Stdio};',\n      '    use ::uucore::display::Quotable as _;',\n      '   \
+    \ use ::uucore::fs::{FileInformation, infos_refer_to_same_file};']\n\n\ndef\
+    \ resource_factory_body(cfg,path,option,ty,file_variant,proc_variant,collision,collision_arg,fd_collision,fd_arg,\n\
+    \                          create,retry,separator,env,program,arg,fallback):\n\
+    \    def quote(v):\n        require(all(32<=ord(x)<127 for x in v),'printable\
+    \ catalog literal')\n        return '\"'+v.replace('\\\\','\\\\\\\\').replace('\"\
+    ','\\\\\"')+'\"'\n    def message(key,value):\n        return 'Error::other(::uucore::translate!('+quote(key)+',\
+    \ '+quote(value)+' => filename.quote()))'\n    def flags(raw):\n        opts=raw.split(',')\n\
+    \        require(len(set(opts))==len(opts) and all(x in ('read','write','append','truncate','create','create_new')\n\
+    \                for x in opts),'native open flags')\n        return '::std::fs::OpenOptions::new()'+''.join('.'+x+'(true)'\
+    \ for x in opts)\n    fmt=quote('{}'+separator.replace('{','{{').replace('}','}}')+'{}')\n\
+    \    # The register and opened-file identity paths can report different catalog\
+    \ entries.\n    return [\n      '    let input = &'+cfg+'.'+path+';',\n    \
+    \  '    let source_info = || if input == \"-\" { FileInformation::from_file(&::std::io::stdin())\
+    \ }',\n      '        else { FileInformation::from_path(::std::path::Path::new(input),\
+    \ true) };',\n      '    if infos_refer_to_same_file(source_info(), FileInformation::from_path(::std::path::Path::new(&filename),\
+    \ true)) {',\n      '        return Err('+message(collision,collision_arg)+');','\
+    \    }',\n      '    if let Some(command) = '+cfg+'.'+option+'.as_deref() {',\n\
+    \      '        struct RestoredVariable(Option<::std::ffi::OsString>);',\n \
+    \     '        impl Drop for RestoredVariable {',\n      '            fn drop(&mut\
+    \ self) {',\n      '                unsafe { match &self.0 {',\n      '    \
+    \                Some(value) => ::std::env::set_var('+quote(env)+', value),',\n\
+    \      '                    None => ::std::env::remove_var('+quote(env)+'),',\n\
+    \      '                } }','            }','        }',\n      '        let\
+    \ saved = ::std::env::var_os('+quote(env)+');',\n      '        unsafe { ::std::env::set_var('+quote(env)+',\
+    \ &filename) };',\n      '        let _restore = RestoredVariable(saved);',\n\
+    \      '        let shell = ::std::env::var('+quote(program)+').unwrap_or_else(|_|\
+    \ '+quote(fallback)+'.to_owned());',\n      '        let child = Command::new(shell).arg('+quote(arg)+').arg(command).stdin(Stdio::piped()).spawn()?;',\n\
+    \      '        return Ok('+ty+'::'+proc_variant+'(unsafe { ::std::mem::transmute::<::std::process::Child,\
+    \ _>(child) }));',\n      '    }',\n      '    let format_error = |error: Error|\
+    \ Error::other(format!('+fmt+', filename.quote(), ::uucore::error::strip_errno(&error)));',\n\
+    \      '    let file = match '+flags(create)+'.open(&filename) {',\n      '\
+    \        Ok(file) => file,',\n      '        Err(error) if error.kind() == ErrorKind::AlreadyExists\
+    \ => {',\n      '            let file = '+flags(retry)+'.open(&filename).map_err(format_error)?;',\n\
+    \      '            if infos_refer_to_same_file(source_info(), FileInformation::from_file(&file))\
+    \ {',\n      '                return Err('+message(fd_collision,fd_arg)+');','\
+    \            }',\n      '            if let Err(error) = file.set_len(0) {',\n\
+    \      '                if error.kind() != ErrorKind::InvalidInput { return\
+    \ Err(format_error(error)); }',\n      '            }','            file','\
+    \        }',\n      '        Err(error) => return Err(format_error(error)),','\
+    \    };',\n      '    Ok('+ty+'::'+file_variant+'(file))']\n\ndef render_resource_stream(types,symbol,q):\n\
+    \    _,reader,_,_=types.params[1];_,extent,_,_=types.params[2]\n    require(reader!=extent\
+    \ and {reader,extent}.isdisjoint({'block','bytes','length','limit','part','written','n','error',\n\
+    \                'report','filename','open_writer','ignore_error','settings','state'}),'unshadowed\
+    \ stream arguments')\n    for key in ('cfg_field','writer','iterator','path','reported','option','capacity','completed','remaining','verbose'):\n\
+    \        require(re.fullmatch(IDENT,q[key]),'declared projection')\n    def\
+    \ quote(x):\n        return '\"'+''.join({'\\\\':'\\\\\\\\','\"':'\\\\\"','\\\
+    n':'\\\\n','\\r':'\\\\r','\\t':'\\\\t'}.get(c,c if ord(c)>=32 else '\\\\u{'+format(ord(c),'x')+'}')\
+    \ for c in x)+'\"'\n    cfg='self.'+q['cfg_field'];wr='self.'+q['writer'];rem='self.'+q['remaining']\n\
+    \    show='state.'+q['reported']\n    lines=[target_header(types,symbol)+' {',*RESOURCE_IMPORTS]\n\
+    \    lines+=resource_open_closure(q,'open_writer')\n    lines+=['    let report\
+    \ = |state: &mut Self, error: &Error| {',\n            '        if !'+show+'\
+    \ {',\n            '            ::uucore::show_error!('+quote('{}'+q['join'].replace('{','{{').replace('}','}}')+'{}')+',\
+    \ state.'+q['path']+'.display(), ::uucore::error::strip_errno(error));',\n \
+    \           '            ::uucore::error::set_exit_code('+str(q['exit_code'])+');','\
+    \            '+show+' = true;','        }',\n            '        Error::other('+quote(q['returned'])+')','\
+    \    };',\n            '    let ignore_error = |error: &Error, settings: &'+q['cfg_type']+'|\
+    \ {',\n            '        error.kind() == ErrorKind::BrokenPipe && settings.'+q['option']+'.is_some()','\
+    \    };',\n            '    let mut block = vec![0u8; '+extent+'];','    loop\
+    \ {',\n            '        let length = '+reader+'.read(&mut block)?;','  \
+    \      let mut bytes = &block[..length];',\n            '        if bytes.is_empty()\
+    \ { return Ok(()); }','        while !bytes.is_empty() {','            if '+rem+'\
+    \ == 0 {']\n    if q['checked_rotate']:\n        lines+=['                if\
+    \ let Err(error) = '+wr+'.flush() {','                    return Err(report(self,\
+    \ &error));','                }']\n    else:lines+=['                let _ =\
+    \ '+wr+'.flush();']\n    lines+=['                self.'+q['completed']+' +=\
+    \ 1;', '                '+rem+' = self.'+q['capacity']+';',\n            ' \
+    \               let filename = self.'+q['iterator']+'.next().ok_or_else(|| Error::other(::uucore::translate!('+quote(q['translate'])+')))?;',\n\
+    \            '                if '+cfg+'.'+q['verbose']+' {',\n            '\
+    \                    writeln!(::std::io::stdout(), \"{}\", ::uucore::translate!('+quote(q['notice'])+',\
+    \ '+quote(q['notice_arg'])+' => filename.quote()))?;',\n            '      \
+    \          }','                '+wr+' = open_writer('+cfg+', &filename)?;',\n\
+    \            '                self.'+q['path']+' = filename;','            \
+    \    self.'+q['reported']+' = false;','            }',\n            '      \
+    \      let limit = bytes.len().min('+rem+' as usize);','            let part\
+    \ = &bytes[..limit];',\n            '            let '+('mut ' if q['checked_write']\
+    \ else '')+'written = match '+wr+'.write(part) {',\n            '          \
+    \      Ok(n) => n,','                Err(error) if ignore_error(&error, '+cfg+')\
+    \ => limit,',\n            '                Err(error) => return Err(report(self,\
+    \ &error)),','            };']\n    if q['checked_write']:\n        lines+=['\
+    \            if let Err(error) = '+wr+'.flush() {',\n                '     \
+    \           if ignore_error(&error, '+cfg+') { written = limit; }',\n      \
+    \          '                else { return Err(report(self, &error)); }','  \
+    \          }']\n    else:lines+=['            let _ = '+wr+'.flush();']\n  \
+    \  require(q['remaining_type'] in ('usize','u64'),'word-sized remaining count')\n\
+    \    lines+=['            '+rem+' -= written'+(' as u64' if q['remaining_type']=='u64'\
+    \ else '')+';',\n            '            if written < limit { break; }',' \
+    \           bytes = &bytes[limit..];','        }','    }','}','']\n    role_map={'read':'read','piece':'piece','write':'piece','write_flush':'piece','ignore':'piece',\n\
+    \              'report':'report','next':'next','notice':'notice','open':'open','close':'open','rotate_flush':'rotate','translate':'next'}\n\
+    \    markers={'guard':'loop {','read':'let length =','piece':'let limit =','report':'let\
+    \ report =','rotate':'if '+rem+' == 0 {',\n             'next':'let filename\
+    \ = self.'+q['iterator'],'notice':'if '+cfg+'.'+q['verbose']+' {','open':wr+'\
+    \ = open_writer('}\n    roles={}\n    for p,group in q['sites'].items():\n \
+    \       candidates={role_map[k] for k in group if k in role_map}\n        roles[int(p)]=next(iter(candidates))\
+    \ if len(candidates)==1 else 'piece' if 'piece' in candidates else 'guard'\n\
+    \    return '\\n'.join(lines),roles,markers\n\ndef render_environment_branch(s,types,f,symbol,row):\n\
+    \    _,tag,niche,key_lane,value_lane,remove,set_site=row\n    _,arg,ref,_=single(types.params,'single\
+    \ receiver')\n    require(arg=='self' and types.kind[ref] in ('&','&mut') and\
+    \ types.ret=='()','borrowed unit method')\n    record=types.args[ref,0]\n  \
+    \  string_types={'alloc::string::String','std::ffi::os_str::OsString'}\n   \
+    \ key=single((n for n,t,o,w in types.fields[record] if o+8==key_lane and w==24\
+    \ and types.name[t] in string_types),\n               'borrowed key data and\
+    \ length')\n    saved=single((n for n,t,o,w in types.fields[record] if types.name[t].startswith('core::option::Option<')\n\
+    \                  and w==24 and types.name[types.args[t,0]] in string_types\
+    \ and o+8==value_lane\n                  and (tag-o,8)==types.tag[t] and int(types.discr(t,'None'))%(1<<64)==int(niche)%(1<<64)),\n\
+    \                 'borrowed optional environment value')\n    require(all(re.fullmatch(IDENT,n)\
+    \ for n in (key,saved)),'declared field identifiers')\n    head=target_header(types,symbol)\n\
+    \    owner='self'\n    if any(g==f and k=='trait' for g,k,_ in s['declared_impl'])\
+    \ and head!=types.signature:\n        owner='owner'\n        head='fn '+symbol+'(owner:\
+    \ '+types.kind[ref]+' '+local_record_type(types,record)+')'\n    guard='if let\
+    \ Some(value) = &'+owner+'.'+saved\n    setter='::std::env::set_var(&'+owner+'.'+key+',\
+    \ value);'\n    remover='::std::env::remove_var(&'+owner+'.'+key+');'\n    lines=[head+'\
+    \ {','    '+guard+' {','        unsafe { '+setter+' }','    } else {',\n   \
+    \        '        unsafe { '+remover+' }','    }','}','']\n    return '\\n'.join(lines),{set_site:'set',remove:'remove'},{'guard':guard,'set':setter,'remove':remover}\n\
+    \ndef tuple_field_pattern(types,enum,prefix,variant,index,bind):\n    fields=types.fields[types.variant[enum,variant][1]]\n\
+    \    require(re.fullmatch(IDENT,variant) and index in {n for n,t,o,w in fields},'active\
+    \ enum field')\n    if re.fullmatch('__[0-9]+',index):\n        require({n for\
+    \ n,t,o,w in fields}=={'__'+str(i) for i in range(len(fields))},'tuple variant\
+    \ layout')\n        pattern='('+', '.join(bind if n==int(index[2:]) else '_'\
+    \ for n in range(len(fields)))+')'\n    else:\n        require(re.fullmatch(IDENT,index),'named\
+    \ field')\n        pattern=' { '+index+': '+bind+', .. }'\n    return prefix+'::'+variant+pattern\n\
+    \ndef render_file_advice(types,symbol,row):\n    _,tag,width,test,equal,field,advice,error,site=row\n\
+    \    io_result_type(types,True)\n    (_,receiver,ref,_),(_,offset,o,_),(_,length,l,_)=types.params\n\
+    \    require(receiver=='self' and types.kind[ref] in ('&','&mut') and\n    \
+    \        types.name[l]==types.name[o]=='u64','file range method')\n    enum=types.args[ref,0]\n\
+    \    require(types.tag[enum]==(tag,width),'file selector offset')\n    modulus=1<<(width*8)\n\
+    \    active=[]\n    for (t,n),(j,p) in types.variant.items():\n        if t!=enum:continue\n\
+    \        disc=types.value.get((t,j))\n        require(disc is not None,'explicit\
+    \ discriminants')\n        if (int(disc)%modulus==int(test)%modulus)==bool(equal):\n\
+    \            active.append((n,p))\n    variant,payload=single(active,'one file\
+    \ projection')\n    member=single((n for n,t,d,w in types.fields[payload] if\
+    \ d==field and types.name[t]=='std::fs::File'),\n                  'borrowed\
+    \ file at descriptor call')\n    bind='file'\n    while bind in (offset,length):bind+='_'\n\
+    \    pattern=tuple_field_pattern(types,enum,'Self',variant,member,bind)\n  \
+    \  advice_name=('Normal','Random','Sequential','WillNeed','DontNeed','NoReuse')[advice]\n\
+    \    guard='let '+pattern+' = self else'\n    args=bind+', '+offset+', ::core::num::NonZeroU64::new('+length+'),'\n\
+    \    call='::rustix::fs::fadvise('\n    lines=[target_header(types,symbol)+'\
+    \ {','    '+guard+' {',\n           '        return Err(::std::io::Error::from_raw_os_error('+str(error)+'));','\
+    \    };',\n           '    '+call+args,'        ::rustix::fs::Advice::'+advice_name+').map_err(::std::io::Error::from)','}','']\n\
+    \    return '\\n'.join(lines),{site:'advice'},{'guard':guard,'advice':call}\n\
+    \ndef render_selected_file_length(types,symbol,row):\n    _,tag,width,comp,*routes=row\n\
+    \    io_result_type(types,True)\n    _,receiver,ref,_=single(types.params,'exclusive\
+    \ file owner')\n    require(receiver=='self' and types.kind[ref]=='&mut','method\
+    \ receiver')\n    owner=types.args[ref,0]\n    require(types.tag[owner]==(tag,width),'outer\
+    \ discriminant')\n    outer={n:(idx,p) for (t,n),(idx,p) in types.variant.items()\
+    \ if t==owner}\n    require(len(outer)==2,'two enum alternatives')\n    m=(1<<(8*width))-1\n\
+    \    selected=single((n for n,(j,p) in outer.items() if (types.value.get((owner,j),None)\
+    \ is not None)\n                     and int(types.value[owner,j])&m==int(comp)&m),'explicit\
+    \ discriminant arm')\n    dest=None;kind=None;file_pattern=None;arms=[];markers={};roles={}\n\
+    \    native_module=types.name[owner].rsplit('::',1)[0]\n    for step,outer_name\
+    \ in enumerate((selected,next(n for n in outer if n!=selected))):\n        base,inner_tag,inner_w,active,fd_off,mode,site=routes[step*7:step*7+7]\n\
+    \        v=outer[outer_name][1]\n        n,t,d,w=single((field for field in\
+    \ types.fields[v] if field[2]<=base<field[2]+field[3]),'enclosing payload')\n\
+    \        outer_pattern=tuple_field_pattern(types,owner,'Self',outer_name,n,'value')\n\
+    \        paths=[]\n        def project(at,j,chain,seen):\n            if j==base\
+    \ and types.tag.get(at)==(inner_tag,inner_w):\n                paths.append((at,chain))\n\
+    \            if types.kind[at]!='struct' or at in seen:return\n            for\
+    \ member,child,off,size in types.fields[at]:\n                if j+off<=base<j+off+size\
+    \ and re.fullmatch(IDENT,member):\n                    project(child,j+off,chain+[(at,member)],seen|{at})\n\
+    \        project(t,d,[],set())\n        inner,chain=single(paths,'validated\
+    \ path to inner enum')\n        require(dest in (None,inner) and kind in (None,mode),'common\
+    \ terminal effect')\n        dest=inner;kind=mode\n        prefix=local_record_type(types,dest)\n\
+    \        var,p=single(((name,p) for (ty,name),(idx,p) in types.variant.items()\n\
+    \                      if ty==inner and types.value.get((ty,idx))==active),'active\
+    \ file arm')\n        member=single((name for name,child,off,w in types.fields[p]\n\
+    \                       if off==fd_off and types.name[child]=='std::fs::File'),'borrowed\
+    \ file')\n        pattern=tuple_field_pattern(types,inner,prefix,var,member,'file')\n\
+    \        require(file_pattern in (None,pattern),'same inner file projection')\n\
+    \        file_pattern=pattern\n        accessible=all(types.name[parent].rsplit('::',1)[0]==native_module\
+    \ for parent,_ in chain)\n        if not chain:expr='value'\n        elif accessible:expr='&mut\
+    \ value'+''.join('.'+part for _,part in chain)\n        else:\n            #\
+    \ A private intervening field may have no source-visible accessor.\n       \
+    \     # Borrow exactly the validated nested enum within the live payload.\n\
+    \            require(base>=d and base-d+types.size[inner]<=w,'projection within\
+    \ initialized variant')\n            expr='unsafe { &mut *::core::ptr::from_mut(value).cast::<u8>().add('+str(base-d)+').cast::<'+prefix+'>()\
+    \ }'\n        arms.append('        '+outer_pattern+' => '+expr+',')\n      \
+    \  roles[site]='resize'\n    pred={0o100000:'is_file',0o040000:'is_dir',0o120000:'is_symlink'}.get(kind)\n\
+    \    require(pred,'portable metadata predicate')\n    guard='let owner = match\
+    \ self'\n    lines=[target_header(types,symbol)+' {','    '+guard+' {',*arms,'\
+    \    };',\n           '    let '+file_pattern+' = owner else { return Ok(());\
+    \ };',\n           '    let position = ::std::io::Seek::stream_position(file)?;',\n\
+    \           '    match file.set_len(position) {',\n           '        Err(error)\
+    \ if file.metadata().is_ok_and(|metadata| metadata.'+pred+'()) => Err(error),',\n\
+    \           '        _ => Ok(()),','    }','}','']\n    return '\\n'.join(lines),roles,{'guard':guard,'resize':'match\
+    \ file.set_len(position)'}\n\ndef render_root_division(types,symbol,row,instructions):\n\
+    \    (_,radix,b,_),(_,width,w,_),(_,value,v,_)=types.params\n    require(types.name[b]=='u8'\
+    \ and types.name[w]==types.name[v] and types.name[v] in ('usize','u64')\n  \
+    \          and types.ret=='bool' and all(re.fullmatch(IDENT,n) for n in (radix,width,value)),\n\
+    \            'unsigned denominator, bound, dividend, and a bool result')\n \
+    \   remaining='remaining'\n    while remaining in (radix,width,value):remaining+='_'\n\
+    \    guard='for _ in 0..'+width\n    division=remaining+' /= '+types.name[v]+'::from('+radix+');'\n\
+    \    if types.name[v]=='usize':division=remaining+' /= usize::from('+radix+');'\n\
+    \    lines=[target_header(types,symbol)+' {','    let mut '+remaining+' = '+value+';','\
+    \    '+guard+' {',\n           '        '+division,'        if '+remaining+'\
+    \ == 0 { return true; }','    }',\n           '    '+remaining+' == 0','}','']\n\
+    \    roles={p:'division' for f,i,p,n,m in instructions if f==row[0] and m=='div'}\n\
+    \    return '\\n'.join(lines),roles,{'guard':guard,'division':division}\n\n\
+    def render_borrowed_write(types,symbol,row):\n    (_,writer_at,settings_at,file_tag,option_at,kind,niche,flag_at,path_at,status,separator,message,\n\
+    \     checked,flush_after_ignored,events)=row\n    io_result_type(types,False)\n\
+    \    (_,receiver,ref,_),(_,data,slice_t,_)=types.params\n    require(receiver=='self'\
+    \ and types.kind[ref]=='&mut' and types.name[slice_t]=='&[u8]' and kind==11,\n\
+    \            'exclusive writer, shared bytes and pinned broken-pipe kind')\n\
+    \    fields=types.fields[types.args[ref,0]]\n    config,borrow=single(((n,t)\
+    \ for n,t,d,w in fields if d==settings_at and types.kind[t]=='&'),'configuration\
+    \ reference')\n    option=single((n for n,t,d,w in types.fields[types.args[borrow,0]]\
+    \ if d==option_at and\n                  types.name[t].startswith('core::option::Option<')\
+    \ and types.tag.get(t)==(0,8)\n                  and int(types.discr(t,'None'))%(1<<64)==int(niche)%(1<<64)),'optional\
+    \ error policy')\n    writer,t=single(((n,t) for n,t,d,w in fields if d==writer_at\
+    \ and types.tag.get(t)==(0,4)),'exclusive writer projection')\n    require(any(ty==t\
+    \ and types.value.get((t,i))==file_tag and any(types.name[z]=='std::fs::File'\n\
+    \            for _,z,_,_ in types.fields[p]) for (ty,n),(i,p) in types.variant.items()),'native\
+    \ file and subprocess writer')\n    flag=single((n for n,t,d,w in fields if\
+    \ d==flag_at and types.name[t]=='bool'),'diagnostic guard')\n    path=single((n\
+    \ for n,t,d,w in fields if d==path_at and types.name[t]=='std::ffi::os_str::OsString'),'diagnostic\
+    \ path')\n    require(all(re.fullmatch(IDENT,n) for n in (writer,option,flag,path,data,config)),'field\
+    \ identifiers')\n    used={data}\n    def fresh(stem):\n        while stem in\
+    \ used:stem+='_'\n        used.add(stem)\n        return stem\n    ignore,attempt,error,amount=(fresh(n)\
+    \ for n in ('ignore','written','error','count'))\n    def quote(v):\n      \
+    \  return '\"'+''.join({'\\\\':'\\\\\\\\','\"':'\\\\\"','\\n':'\\\\n','\\r':'\\\
+    \\r','\\t':'\\\\t'}.get(c,c if ord(c)>=32 else '\\\\u{'+format(ord(c),'x')+'}')\
+    \ for c in v)+'\"'\n    fmt=quote('{}'+separator.replace('{','{{').replace('}','}}')+'{}')\n\
+    \    guard='match '+attempt\n    wr='self.'+writer\n    start='let '+attempt+'\
+    \ = '+wr+'.write('+data+')'\n    lines=[target_header(types,symbol)+' {',' \
+    \   use ::std::io::{Error, ErrorKind, Write as _};',\n           '    let '+ignore+'\
+    \ = |'+error+': &Error| '+error+'.kind() == ErrorKind::BrokenPipe && self.'+config+'.'+option+'.is_some();',\n\
+    \           '    '+start]\n    if flush_after_ignored:\n        lines+=['  \
+    \      .or_else(|'+error+'| if '+ignore+'(&'+error+') { Ok('+data+'.len()) }\
+    \ else { Err('+error+') })']\n    flush=wr+'.flush()'\n    if checked:lines+=['\
+    \        .and_then(|'+amount+'| '+flush+'.map(|()| '+amount+'));']\n    else:lines+=['\
+    \        .map(|'+amount+'| { let _ = '+flush+'; '+amount+' });']\n    lines+=['\
+    \    '+guard+' {','        Err('+error+') if '+ignore+'(&'+error+') => Ok('+data+'.len()),',\n\
+    \            '        Err('+error+') => {','            if !self.'+flag+' {',\n\
+    \            '                ::uucore::show_error!('+fmt+', self.'+path+'.display(),\
+    \ ::uucore::error::strip_errno(&'+error+'));',\n            '              \
+    \  ::uucore::error::set_exit_code('+str(status)+');',\n            '       \
+    \         self.'+flag+' = true;','            }',\n            '           \
+    \ Err(Error::other('+quote(message)+'))','        }','        ok => ok,',' \
+    \   }','}','']\n    anchors={'guard':guard,'write':start,'policy':'let '+ignore+'\
+    \ =','report':'if !self.'+flag}\n    roles={pc:('write' if role=='flush' else\
+    \ role) for pc,role in tagged_events(events).items()}\n    return '\\n'.join(lines),roles,anchors\n\
+    \n\ndef render_immediate_member_sum(types,symbol,row):\n    _,off,width,delta,checked,events=row\n\
+    \    _,receiver,ref,_=single(types.params,'exclusive record receiver')\n   \
+    \ require(types.ret=='()' and types.kind[ref]=='&mut' and re.fullmatch(IDENT,receiver),'unit-returning\
+    \ mutable reference')\n    record=types.args[ref,0]\n    require(types.kind[record]=='struct','record\
+    \ projection')\n    allowed={1:{'u8'},2:{'u16'},4:{'u32'},8:{'u64','usize'}}\n\
+    \    member=single((name for name,t,d,w in types.fields[record] if d==off and\
+    \ w==width and\n                   types.name[t] in allowed[width] and re.fullmatch(IDENT,name)),'unsigned\
+    \ field at the observed update')\n    expr=receiver+'.'+member\n    operation=expr+('.checked_add('\
+    \ if checked else '.wrapping_add(')+str(delta)+')'\n    if checked:operation+='.expect(\"\
+    attempt to add with overflow\")'\n    stmt=expr+' = '+operation+';'\n    return\
+    \ '\\n'.join((target_header(types,symbol)+' {','    '+stmt,'}','')),tagged_events(events),{'guard':stmt,'update':stmt}\n\
+    def render_stream_slice_relay(s,types,symbol,row):\n    f,method,positions=row\n\
+    \    (_,receiver,t,_),(_,buf,_,_)=types.params\n    rec=types.args[t,0]\n  \
+    \  subject='stream' if buf!='stream' else '_stream'\n    header,receiver,base=exclusive_callable(types,s,f,symbol,subject)\n\
+    \    cases=sorted(n for parent,n in types.variant if parent==rec)\n    require(method\
+    \ in ('read','write') and cases and re.fullmatch(IDENT,buf) and re.fullmatch(IDENT,receiver),\n\
+    \            'named stream and slice')\n    binding='file'\n    while binding\
+    \ in (buf,receiver):binding='_'+binding\n    pattern=' | '.join(base+'::'+case+'('+binding+')'\
+    \ for case in cases)\n    call='::std::io::'+method.capitalize()+'::'+method+'('+binding+',\
+    \ '+buf+')'\n    source='\\n'.join([header+' {','    match '+receiver+' {',\n\
+    \                      '        '+pattern+' => '+call+',','    }','}',''])\n\
+    \    return source,{pc:'guard' for pc in pcs(positions)},{'guard':'match '+receiver}\n\
+    \n\ndef render_borrowed_scalar_factory(types,symbol,rows):\n    q=resource_effect_tree(rows)\n\
+    \    require(re.fullmatch(r'[a-z][a-z0-9-]*',q['key']),'literal message key')\n\
+    \    (_,borrowed,_,_),(_,config,_,_)=types.params\n    used={borrowed,config}\n\
+    \    def fresh(stem):\n        while stem in used:stem='_'+stem\n        used.add(stem)\n\
+    \        return stem\n    def path(name):\n        parts=name.split('::')\n\
+    \        require(len(parts)>=2 and all(re.fullmatch(IDENT,p) for p in parts),'declared\
+    \ local type')\n        return 'crate::'+'::'.join(parts[1:])\n    base,number,value=(fresh(n)\
+    \ for n in ('radix','number','value'))\n    record=types.payload(types.result,'Ok')[1]\n\
+    \    record_path='Self' if re.search(r'\\bSelf\\b',types.signature) else local_record_type(types,record)\n\
+    \    start='let '+base+' = match '+config+'.'+q['selector']\n    lines=[target_header(types,symbol)+'\
+    \ {','    '+start+' {']\n    for name,r in q['modes'].items():\n        lines.append('\
+    \        '+path(q['selector_type'])+'::'+name+' => '+str(r)+',')\n    select='let\
+    \ '+number+' = if '+config+'.'+q['flag']\n    lines+=['    };','    '+select+'\
+    \ {']\n    for i in (1,0):\n        variant,ty,args,fallible=q['arms'][i]\n\
+    \        ctor=path(ty)+'::new('+', '.join([base]+[config+'.'+n for n in args])+')'\n\
+    \        if fallible:\n            error='let '+value+' = '+ctor+'.map_err(|_|\
+    \ {'\n            lines+=['        '+error,\n                    '         \
+    \   ::uucore::error::USimpleError::new('+str(q['status'])+', ::uucore::translate!(\"\
+    '+q['key']+'\"))',\n                    '        })?;']\n            expr=value\n\
+    \        else:expr=ctor\n        lines+=['        '+path(q['counter_type'])+'::'+variant+'('+expr+')','\
+    \    } else {' if i else '    };']\n    lines.append('    Ok('+record_path+'\
+    \ {')\n    for n,origin in q['borrows'].items():\n        expr=borrowed if origin=='argument'\
+    \ else config+'.'+q['extra']+'.as_os_str()'\n        lines.append('        '+(n\
+    \ if n==expr else n+': '+expr)+',')\n    field=q['counter']\n    lines.extend(['\
+    \        '+(field if field==number else field+': '+number)+',',\n          \
+    \        '        '+q['initial'][0]+': '+str(q['initial'][1]).lower()+',','\
+    \    })','}',''])\n    return '\\n'.join(lines),tagged_events(q['sites']),{'guard':start,'build':select,'error':error}\n\
+    \n\ndef render_borrowed_display_iteration(s,types,symbol,row):\n    _,initial_at,left_at,right_at,counter_at,absent,events=row\n\
+    \    _,subject,ref,_=single(types.params,'one exclusive iterator receiver')\n\
+    \    require(types.kind[ref]=='&mut' and subject=='self','exclusive receiver')\n\
+    \    record=types.args[ref,0]\n    require(types.name[types.result]=='core::option::Option<std::ffi::os_str::OsString>'\
+    \ and\n            types.tag[types.result]==(0,8) and types.discr(types.result,'None')==int(absent),'optional\
+    \ owned OS string')\n    def member(off,check):\n        return single((n for\
+    \ n,t,d,w in types.fields[record] if d==off and check(t) and re.fullmatch(IDENT,n)),\n\
+    \                      'typed iterator field')\n    bit=member(initial_at,lambda\
+    \ t:types.name[t]=='bool')\n    left,right=[member(o,lambda t:types.name[t]=='&std::ffi::os_str::OsStr')\
+    \ for o in (left_at,right_at)]\n    count=member(counter_at,lambda t:types.kind[t]=='enum')\n\
+    \    header,receiver,_=exclusive_callable(types,s,row[0],symbol,'state')\n \
+    \   require(header.count('Self::Item')==1,'associated iterator item')\n    header=header.replace('Self::Item','::std::ffi::OsString')\n\
+    \    prefix=receiver+'.'\n    set_bit=prefix+bit+' = false;'\n    increment=prefix+count+'.increment().ok()?;'\n\
+    \    render='name.push('+prefix+count+'.to_string());'\n    lines=[header+'\
+    \ {','    if '+prefix+bit+' {','        '+set_bit,\n           '    } else {','\
+    \        '+increment,'    }','    let mut name = '+prefix+left+'.to_os_string();',\n\
+    \           '    '+render,'    name.push('+prefix+right+');','    Some(name)','}','']\n\
+    \    return '\\n'.join(lines),tagged_events(events),{'guard':'if '+prefix+bit,'advance':increment,'first':set_bit,'format':render}\n\
+    \n\ndef render_positioned_path(types,symbol,row):\n    _,offset_at,block_at,fd_at,tag,masks,key,argument,events=row\n\
+    \    (_,path,pt,_),(_,config,ref,_)=types.params\n    require(types.name[pt]=='&std::path::Path'\
+    \ and types.kind[ref]=='&' and\n            all(re.fullmatch(IDENT,n) for n\
+    \ in (path,config)),'path and shared configuration')\n    rt=types.result\n\
+    \    _,owner,ok_at,ow=types.payload(rt,'Ok')\n    _,error,err_at,ew=types.payload(rt,'Err')\n\
+    \    require(types.tag[rt]==(0,8) and (types.discr(rt,'Ok'),types.discr(rt,'Err'))==(0,1)\
+    \ and\n            (ok_at,ow,err_at,ew)==(8,16,8,16) and types.name[error].startswith('alloc::boxed::Box<dyn\
+    \ uucore::')\n            and len(types.fields[owner])==2,'file/config record\
+    \ or boxed utility error')\n    cfg_ty=types.args[ref,0]\n    def place(offset,ty,w):\n\
+    \        n,_=single(field_paths(types,cfg_ty,offset,w,lambda c:types.name[c]==ty),'unique\
+    \ configuration member')\n        return config+'.'+n\n    offset=place(offset_at,'u64',8)\n\
+    \    place(block_at,'usize',8)\n    cfg_name=single((n for n,t,d,w in types.fields[owner]\
+    \ if (t,d,w)==(ref,8,8)),'shared configuration')\n    resource,ct=single(((n,t)\
+    \ for n,t,d,w in types.fields[owner] if (d,w)==(0,8) and types.kind[t]=='enum'),\n\
+    \                       'owned file enum')\n    require(types.tag[ct]==(0,fd_at)\
+    \ and fd_at in (1,2,4),'file wrapper discriminant before its descriptor')\n\
+    \    arm=single((n for (t,n),(j,_) in types.variant.items() if t==ct and types.value.get((t,j))==tag),'file\
+    \ arm')\n    _,file_type,slot,w=types.payload(ct,arm)\n    require(types.name[file_type]=='std::fs::File'\
+    \ and (slot,w)==(fd_at,4) and\n            all(re.fullmatch(IDENT,n) for n in\
+    \ (resource,arm,cfg_name)),'active file payload')\n    require(all(re.fullmatch(r'[A-Za-z][\\\
+    w-]*',n) for n in (key,argument)),'valid catalog message and argument')\n  \
+    \  used={config,path}\n    def fresh(stem):\n        while stem in used:stem='_'+stem\n\
+    \        used.add(stem)\n        return stem\n    flags,file=(fresh(s) for s\
+    \ in ('flags','file'))\n    bits=[]\n    for binding in masks.split(',') if\
+    \ masks else ():\n        at,mask=map(int,binding.split('='))\n        require(0<mask<1<<31,'positive\
+    \ option bitmask')\n        bits.append('i32::from('+place(at,'bool',1)+') *\
+    \ '+hex(mask))\n    flag_init='let '+flags+' = '\n    b=[target_header(types,symbol)+'\
+    \ {','    use ::std::io::{Seek, SeekFrom};',\n       '    use ::std::os::unix::fs::OpenOptionsExt;','\
+    \    use ::uucore::display::Quotable;',\n       '    use ::uucore::error::FromIo;','\
+    \    '+flag_init+('\\n        | '.join(bits) if bits else '0')+';']\n    opening='let\
+    \ mut '+file+' = ::std::fs::OpenOptions::new()'\n    b.extend(['    '+opening,'\
+    \        .read(true).custom_flags('+flags+').open('+path+')',\n            \
+    \  '        .map_err_context(|| ::uucore::translate!(\"'+key+'\", \"'+argument+'\"\
+    \ => '+path+'.quote()))?;',\n              '    if '+offset+' != 0 {','    \
+    \    '+file+'.seek(SeekFrom::Current('+offset+'.try_into().unwrap()))?;',\n\
+    \              '    }'])\n    receiver='Self' if 'Self' in types.ret else local_record_type(types,owner)\n\
+    \    b.extend(['    Ok('+receiver+' {','        '+resource+': '+local_record_type(types,ct)+'::'+arm+'('+file+'),',\n\
+    \              '        '+(cfg_name if config==cfg_name else cfg_name+': '+config)+',','\
+    \    })','}',''])\n    return '\\n'.join(b),tagged_events(events),{'guard':'if\
+    \ '+offset,'open':opening,'seek':file+'.seek('}\n\ndef exclusive_callable(types,s,f,symbol,subject):\n\
+    \    _,old,ref,_=types.params[0]\n    require(types.kind[ref]=='&mut','exclusive\
+    \ receiver')\n    concrete=local_record_type(types,types.args[ref,0])\n    header=target_header(types,symbol)\n\
+    \    if old!='self':return header,old,concrete\n    impl=single((head for g,k,head\
+    \ in s['declared_impl'] if g==f and k=='trait'),'receiver trait implementation')\n\
+    \    owner=re.search(r\"\\bfor\\s+(\"+IDENT+r\"(?:::\"+IDENT+r\")*)(<'_>)?$\"\
+    ,impl.strip())\n    require(owner and concrete.split('::')[-1]==owner[1].split('::')[-1],'declared\
+    \ trait receiver')\n    explicit=concrete+(owner[2] or '')\n    header,n=re.subn(r'\\\
+    (\\s*&\\s*mut\\s+self\\b','('+subject+': &mut '+explicit,header,count=1)\n \
+    \   require(n==1,'rewritten exclusive parameter')\n    return header,subject,concrete\n\
+    \n"
+inputs:
+- accumulating_slice_read
+- aligned_byte_owner
+- asm_inst
+- borrowed_display_iteration
+- borrowed_scalar_factory
+- borrowed_write_plan
+- bounded_record_schedule
+- buffered_group_write
+- builder_items
+- builder_origins
+- builder_rust
+- builder_spans
+- byte_owner_transfer
+- closure_origins
+- conditional_file_length
+- constructed_origins
+- constructed_resource_collection
+- counted_chunk_read
+- declared_discriminant
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- delegated_file_length
+- delimited_stream_partition
+- descriptor_origins
+- direct_resource_acquisition
+- drained_block_writes
+- environment_branch
+- environment_record
+- field_report_line
+- file_idiom_origins
+- file_range_advice
+- filtered_option_error
+- function_plan_emit
+- function_plan_origin
+- guarded_option_unit
+- guarded_path_report
+- guarded_resource_call
+- guarded_unit_dispatch
+- immediate_member_sum
+- indexed_resource_retry
+- literal_boolean_outputs
+- local_fn_origins
+- named_origins
+- observed_counter_update
+- operand_origins
+- ordinary_origins
+- output_view_origins
+- padded_chunk_read
+- pattern_origins
+- periodic_weak_atomic
+- positional_byte_vector
+- positioned_path_owner
+- predicate_origins
+- private_module_origins
+- readable_origins
+- reserved_vector_record
+- resource_owner_flow
+- returned_constant_bytes
+- returned_record_partition
+- root_division_predicate
+- root_threshold_values
+- scoped_process_owner
+- selected_file_length
+- settings_file_owner
+- single_field_report
+- slice_origins
+- standalone_resource_step
+- stat_pair_comparison
+- stream_slice_relay
+- tagged_io_factory
+- view_origins
+- word_origins
+outputs:
+- resource_items
+- resource_notes
+- resource_origins
+- resource_rust
+- resource_spans
+pass: reconstruction
+vocabulary: []

@@ -1,0 +1,1826 @@
+control: imperative
+group: memory, ABI and types
+guideline: Prove a shared byte input suffix copied by exact libc memcpy into a fresh
+  nonnull global allocation. Full-width arithmetic and a dominating unsigned comparison
+  establish the same offset in the source address and remaining length; equality
+  of allocation and copy counts and a private, register-only allocation-success
+  path establish destination bounds. Every incoming definition must agree. Infer
+  no owner or other call behavior. For a declared first exclusive record argument
+  and indirect aggregate result, follow its actual pointer through register moves
+  and the incoming CFG. A pinned one-byte global deallocation must read the pointer
+  and nonzero capacity of the same still-initialized optional String or byte Vec,
+  guard the declared None niche, and rejoin both absent and empty edges. Retain
+  only paths with no possible prior owner mutation. The consumer must independently
+  prove the hidden result ABI. Bind a certified private byte copy to an unchanged
+  shared input pointer and length, and a single bounded caller result-place LEA.
+  Consumers independently establish the original hidden result base and selected
+  source type. Refine nullable pointer registers across actual zero tests, and compare
+  live register bounds against the original slice length and immediate counts. Only
+  admit a scalar load when every arriving state establishes the same original pointer
+  and a sufficient byte extent. Identify literal full-word register definitions
+  at one actual incoming jump edge of a shared store with a bounded forward return
+  tail. The caller-side recovery retains all other predecessors and must separately
+  prove the hidden result place. Reset pointer aliases, arithmetic bounds and unique-predecessor
+  proofs at every landing in a complete unwind frame. Guarded byte observations
+  and edge-local result constants need that complete entry set. Track both components
+  of a guarded shared-input suffix through moves and zero-sentinel branches up to
+  a proved byte-copy call. A fresh pair invalidates older aliases. Separately recognize
+  the exact one-byte ASCII equality directly before a suffix only when its index
+  plus one is the bounded start. Require a private copy of the proven suffix, unchanged
+  exclusive record origin, declared optional field and matching closed Drop; then
+  trace a complete byte-for-byte transfer from 24 private stack bytes, scalar result
+  tag and balanced return. A String suffix additionally requires a declared str
+  input and an ASCII boundary proof. Follow an indirect dispatch only when all recovered
+  case indices and their targets agree with every ordinary successor. Export a paired
+  bounded input suffix and the live caller stack destination at a direct local call.
+  Retain the exact caller instructions that compute both suffix bounds and materialize
+  the result address. At a bounded suffix zero check, follow the empty, allocation,
+  copy, allocation-failure and old-buffer drop paths. Check all three stored owner
+  words and the complete scalar result and return tail. Retain the actual count
+  register and the instructions of the replacement. Intersect agreeing derivations
+  and exclude unrelated setup instructions and callee context.
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_call_symbol:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_symbol_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_jump_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: index
+      type: int
+    - name: target
+      type: scalar
+    asm_jump_partial:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_jump_table:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: index
+      type: str
+    - name: maximum
+      type: int
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_nonzero_prefix:
+    - name: instruction
+      type: scalar
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: low_bit
+      type: int
+    asm_ordinary_edge:
+    - name: function
+      type: scalar
+    - name: from
+      type: scalar
+    - name: kind
+      type: str
+    - name: to
+      type: scalar
+    asm_register_written:
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    asm_stack_access:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: slot
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    asm_stack_pointer:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: base
+      type: scalar
+    - name: delta
+      type: int
+    asm_target:
+    - name: function
+      type: scalar
+    borrow_exact_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: source
+      type: str
+    borrow_isolated_byte_search:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: pointer
+      type: str
+    borrow_slice:
+    - name: function
+      type: scalar
+    - name: parameter
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: width
+      type: int
+    - name: borrow
+      type: str
+    borrow_string:
+    - name: function
+      type: scalar
+    - name: parameter
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: borrow
+      type: str
+    capstone_operand:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: type_id
+      type: int
+    - name: kind
+      type: str
+    - name: size
+      type: int
+    - name: access
+      type: int
+    - name: avx_bcast
+      type: int
+    - name: avx_zero_opmask
+      type: bool
+    capstone_operand_register:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: register_id
+      type: int
+    - name: register
+      type: str
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+    closed_optional_buffer_drop:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: callee
+      type: int
+    - name: niche
+      type: int
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_signature:
+    - name: function
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    fh_init_range:
+    - name: function
+      type: scalar
+    - name: first_store
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: offset
+      type: int
+    - name: end
+      type: int
+    - name: byte_literal
+      type: str
+    fh_init_step:
+    - name: function
+      type: scalar
+    - name: first_store
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: role
+      type: str
+    fh_store:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    - name: value
+      type: int
+    private_byte_copy_callee:
+    - name: function
+      type: int
+    - name: call
+      type: int
+    - name: callee
+      type: int
+    - name: pointer_offset
+      type: int
+    private_token_iteration:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: entry
+      type: int
+    - name: separator
+      type: int
+    - name: token
+      type: str
+    - name: changes
+      type: str
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    unwind_entries_complete:
+    - name: function
+      type: scalar
+    unwind_landing_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+  language: python
+  outputs:
+    aligned_input_clone:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: view
+      type: str
+    aligned_literal_initialization:
+    - name: function
+      type: scalar
+    - name: first_store
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: size
+      type: int
+    bounded_suffix_copy:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    bounded_suffix_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: origin
+      type: scalar
+    bounded_suffix_stack_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: place
+      type: int
+    - name: frame
+      type: int
+    bounded_suffix_stack_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: origin
+      type: scalar
+    guarded_byte_input_read:
+    - name: function
+      type: int
+    - name: instruction
+      type: int
+    - name: operand
+      type: int
+    - name: parameter
+      type: int
+    - name: pointer
+      type: str
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    guarded_suffix_call:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: pair
+      type: scalar
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: follows_ascii
+      type: bool
+    inline_owner_count:
+    - name: function
+      type: int
+    - name: instruction
+      type: int
+    - name: count_register
+      type: str
+    owned_byte_field_deallocation:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: owner
+      type: str
+    - name: offset
+      type: int
+    private_constant_store_edge:
+    - name: function
+      type: int
+    - name: jump
+      type: int
+    - name: producer
+      type: int
+    - name: store
+      type: int
+    - name: returned
+      type: int
+    - name: base
+      type: str
+    - name: offset
+      type: int
+    - name: value
+      type: int
+    suffix_assignment_instruction:
+    - name: function
+      type: scalar
+    - name: copy
+      type: scalar
+    - name: instruction
+      type: scalar
+    suffix_owner_assignment:
+    - name: function
+      type: scalar
+    - name: copy
+      type: scalar
+    - name: drop
+      type: scalar
+    - name: tag_store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: record
+      type: str
+    - name: result_base
+      type: str
+    - name: field_offset
+      type: int
+    - name: result_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner
+      type: str
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    token_receiver_effect:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: base
+      type: str
+    - name: offset
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: template
+      type: str
+    token_receiver_instruction:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: instruction
+      type: scalar
+    token_receiver_window:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: entry
+      type: int
+    - name: place
+      type: int
+    - name: frame
+      type: int
+    - name: str_separator
+      type: int
+    whole_byte_result_candidate:
+    - name: function
+      type: int
+    - name: call
+      type: int
+    - name: address_setup
+      type: int
+    - name: base
+      type: str
+    - name: offset
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    whole_byte_tagged_exit:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: owner_offset
+      type: int
+    - name: tag
+      type: str
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Recover copies of a guarded suffix into an equally sized fresh\
+    \ allocation.\"\"\"\nfrom collections import deque\nimport re\n\nREGS = ('rax','rbx','rcx','rdx','rsi','rdi','rbp','r8','r9','r10','r11','r12','r13','r14','r15')\n\
+    SAVED = {'rbx','rbp','r12','r13','r14','r15'}\nALLOC = {'__rustc::__rust_alloc','__rustc::__rust_alloc_zeroed'}\n\
+    MARKER = '__rustc::__rust_no_alloc_shim_is_unstable_v2'\nMASK = (1 << 64) -\
+    \ 1\nBRANCH = {'ja':'gt','jnbe':'gt','jae':'ge','jnb':'ge','jnc':'ge',\n   \
+    \       'jb':'lt','jc':'lt','jnae':'lt','jbe':'le','jna':'le','je':'eq','jz':'eq','jne':'ne','jnz':'ne'}\n\
+    INVERT = {'lt':'ge','le':'gt','gt':'le','ge':'lt','eq':'ne','ne':'eq'}\nSWAP\
+    \ = {'lt':'gt','le':'ge','gt':'lt','ge':'le','eq':'eq','ne':'ne'}\n\nclass Decline(Exception):\n\
+    \    pass\n\ndef unique(rows, count):\n    result = {}\n    for row in rows:\n\
+    \        key, value = tuple(row[:count]), tuple(row[count:])\n        if key\
+    \ in result and result[key] != value:\n            raise Decline()\n       \
+    \ result[key] = value\n    return result\n\ndef combine(left, right, scale=1):\n\
+    \    result = dict(left)\n    for key, value in right.items():\n        result[key]\
+    \ = (result.get(key, 0) + scale * value) & MASK\n        if not result[key]:\n\
+    \            del result[key]\n    return result\n\nclass SuffixProof:\n    def\
+    \ __init__(self, f, snapshot):\n        self.f = f\n        self.ins = {i:(address,size,m)\
+    \ for (i,), (address,size,m) in\n                    unique((r[1:] for r in\
+    \ snapshot['asm_inst'] if r[0] == f),1).items()}\n        self.ids = set(self.ins)\n\
+    \        def operands(name, n):\n            return unique((r for r in snapshot[name]\
+    \ if r[0] in self.ids), n)\n        self.reg = operands('asm_op_reg',2)\n  \
+    \      self.imm = operands('asm_op_imm',2)\n        self.mem = operands('asm_op_mem',2)\n\
+    \        self.mreg = operands('asm_mem_reg',3)\n        self.x86 = operands('capstone_x86',2)\n\
+    \        self.prefixed = {r[0] for r in snapshot['asm_nonzero_prefix'] if r[0]\
+    \ in self.ids}\n        self.segment = {(i,p) for i,p in snapshot['asm_has_memory_segment']\
+    \ if i in self.ids}\n        self.written = {}\n        for i,reg in snapshot['asm_register_written']:\n\
+    \            if i in self.ids:\n                self.written.setdefault(i,set()).add(reg)\n\
+    \        self.origins = {}\n        for ff,i,reg,source in snapshot['borrow_exact_origin']:\n\
+    \            if ff == f:\n                self.origins.setdefault((i,reg),set()).add(source)\n\
+    \        slices = {(p,l) for ff,_,p,l,w,k in snapshot['borrow_slice'] if ff==f\
+    \ and w==8 and k=='shared'}\n        slices.update((p,l) for ff,_,p,l,k in snapshot['borrow_string']\
+    \ if ff==f and k=='shared')\n        self.slices = {(p,l) for p,l in slices\
+    \ if p != l and p != 'rdi'}\n        self.calls, self.symbols = {}, {}\n   \
+    \     for key,table in [('asm_call_library', self.calls), ('asm_call_symbol',\
+    \ self.symbols)]:\n            for ff,i,value in snapshot[key]:\n          \
+    \      if ff==f:\n                    table.setdefault(i,set()).add(value)\n\
+    \        self.conflict = {i for k in ('asm_call_library_conflict','asm_call_symbol_conflict')\n\
+    \                         for ff,i in snapshot[k] if ff==f}\n        edges =\
+    \ {(i,k,j) for ff,i,k,j in snapshot['asm_ordinary_edge'] if ff==f}\n       \
+    \ self.succ, self.pred = {}, {}\n        for i,k,j in edges:\n            if\
+    \ i in self.ids and j in self.ids:\n                self.succ.setdefault(i,set()).add((k,j))\n\
+    \                self.pred.setdefault(j,set()).add((i,k))\n        roots = {i\
+    \ for ff,i in snapshot['asm_entry'] if ff==f}\n        roots.update(j for ff,i,k,j\
+    \ in snapshot['asm_edge'] if ff==f and (i,k,j) not in edges)\n        self.complete_entries\
+    \ = (f,) in {tuple(row) for row in snapshot['unwind_entries_complete']}\n  \
+    \      self.landings = {i for ff,i in snapshot['unwind_landing_entry'] if ff\
+    \ == f and i in self.ids}\n        roots.update(self.landings)\n        self.roots\
+    \ = roots & self.ids\n\n    def mnemonic(self,i):\n        return self.ins[i][2]\n\
+    \n    def shape(self,i,n):\n        return (i not in self.prefixed and self.x86.get((i,'op_count'))==(n,)\n\
+    \                and self.x86.get((i,'addr_size'))==(8,))\n\n    def gpr(self,i,p):\n\
+    \        data = self.reg.get((i,p))\n        return data[0] if data and data[0]\
+    \ in REGS and data[1:]==(64,0) else None\n\n    def address(self,i):\n     \
+    \   mem=self.mem.get((i,1))\n        if not self.shape(i,2) or not mem or (i,1)\
+    \ in self.segment:\n            return None\n        base=self.mreg.get((i,1,'base'))\n\
+    \        index=self.mreg.get((i,1,'index'))\n        if not base or not index\
+    \ or base[0] not in REGS or index[0] not in REGS:\n            return None\n\
+    \        if base[1:]!=(64,0) or index[1:]!=(64,0) or mem[0] not in (1,2,4,8):\n\
+    \            return None\n        return base[0], index[0], mem[0], mem[1]\n\
+    \n    def pred_one(self,i):\n        candidates=self.pred.get(i,())\n      \
+    \  return next(iter(candidates)) if len(candidates)==1 and i not in self.roots\
+    \ else None\n\n    def straight(self,i):\n        item=self.pred_one(i)\n  \
+    \      if not item or item[1]!='fallthrough':\n            return None\n   \
+    \     prev=item[0]\n        return prev if sum(self.ins[prev][:2])==self.ins[i][0]\
+    \ else None\n\n    def alu(self,i,values):\n        m=self.mnemonic(i);d=self.gpr(i,0)\n\
+    \        if not d:\n            return False\n        if m=='lea':\n       \
+    \     address=self.address(i)\n            if not address:\n               \
+    \ return False\n            base,index,scale,disp=address\n            values[d]=combine(combine(values[base],values[index],scale),{'#':disp})\n\
+    \            return True\n        if m in ('inc','dec') and self.shape(i,1):\n\
+    \            values[d]=combine(values[d],{'#':1 if m=='inc' else -1})\n    \
+    \        return True\n        if m not in ('mov','movabs','add','sub') or not\
+    \ self.shape(i,2):\n            return False\n        register=self.gpr(i,1);\
+    \ immediate=self.imm.get((i,1))\n        if register:\n            rhs=values[register]\n\
+    \        elif immediate:\n            rhs={'#':immediate[0]}\n        else:\n\
+    \            return False\n        values[d]=combine({} if m in ('mov','movabs')\
+    \ else values[d],rhs,-1 if m=='sub' else 1)\n        return True\n\n    def\
+    \ difference(self,cmp_site,offset,lower):\n        # In this straight-line suffix,\
+    \ the starting GPRs are arbitrary\n        # independent words. Constants and\
+    \ coefficients live modulo 2**64.\n        reverse=[]; current=cmp_site\n  \
+    \      for _ in range(12):\n            prev=self.straight(current)\n      \
+    \      if prev is None or self.mnemonic(prev) not in ('mov','movabs','add','sub','inc','dec','lea'):\n\
+    \                break\n            if not self.alu(prev,{r:{r:1} for r in REGS}):\n\
+    \                break\n            reverse.append(prev); current=prev\n   \
+    \     values={r:{r:1} for r in REGS}\n        for site in reversed(reverse):\n\
+    \            self.alu(site,values)\n        diff=combine(values[offset],values[lower],-1)\n\
+    \        if set(diff)-{'#'}:\n            return None\n        return diff.get('#',0),reverse\n\
+    \n    def guard(self,sub,offset,length):\n        current=sub; visited=set()\n\
+    \        for _ in range(32):\n            previous=self.pred_one(current)\n\
+    \            if not previous:\n                return None\n            branch,edge=previous\n\
+    \            if branch in visited or offset in self.written.get(branch,()) or\
+    \ self.mnemonic(branch)=='call':\n                return None\n            visited.add(branch)\n\
+    \            cc=BRANCH.get(self.mnemonic(branch))\n            cmp_site=self.straight(branch)\n\
+    \            if (cc and self.shape(branch,1) and edge in ('fallthrough','jump')\
+    \ and cmp_site is not None\n                    and self.mnemonic(cmp_site)=='cmp'\
+    \ and self.shape(cmp_site,2)):\n                ra,rb=self.gpr(cmp_site,0),self.gpr(cmp_site,1)\n\
+    \                cc=cc if edge=='jump' else INVERT[cc]\n                for\
+    \ bound,index,order in [(rb,ra,cc),(ra,rb,SWAP[cc])]:\n                    if\
+    \ (not bound or not index or self.origins.get((cmp_site,bound))!={length}\n\
+    \                            or order not in ('lt','le','eq')):\n          \
+    \              continue\n                    result=self.difference(cmp_site,offset,index)\n\
+    \                    if result and (result[0]==0 or result[0]==1 and order=='lt'):\n\
+    \                        return {branch,cmp_site}\n            current=branch\n\
+    \        return None\n\n\n    def ascii_end(self,sub,evidence,pointer,length):\n\
+    \        \"\"\"The suffix begins immediately after an equal ASCII input byte.\"\
+    \"\"\n        offset=self.gpr(sub,1)\n        bounds=[i for i in evidence if\
+    \ self.mnemonic(i)=='cmp' and self.gpr(i,0) and self.gpr(i,1)]\n        if len(bounds)!=1:return\
+    \ False\n        bound=bounds[0]\n        operands=[self.gpr(bound,0),self.gpr(bound,1)]\n\
+    \        indexes=[other for candidate,other in (operands,operands[::-1]) if\
+    \ self.origins.get((bound,candidate))=={length}]\n        if len(indexes)!=1:return\
+    \ False\n        index=indexes[0]\n        diff=self.difference(bound,offset,index)\n\
+    \        if not diff or diff[0]!=1:return False\n        cursor=sub;equal_byte=False\n\
+    \        for _ in range(32):\n            previous=self.pred_one(cursor)\n \
+    \           if not previous:return False\n            j,side=previous\n    \
+    \        if j==bound:return equal_byte\n            # The checked input index\
+    \ need only survive from the bound to the\n            # equal byte comparison.\
+    \ The suffix offset must survive to SUB.\n            changed = self.written.get(j,set())\n\
+    \            if offset in changed or equal_byte and index in changed or self.mnemonic(j)=='call':return\
+    \ False\n            cursor=j\n            if (self.mnemonic(j),side) not in\
+    \ (('je','jump'),('jz','jump'),('jne','fallthrough'),('jnz','fallthrough')):\n\
+    \                continue\n            c=self.straight(j)\n            if c\
+    \ is None or self.mnemonic(c)!='cmp' or not self.shape(c,2):continue\n     \
+    \       byte=self.imm.get((c,1));mem=self.mem.get((c,0))\n            base=self.mreg.get((c,0,'base'));idx=self.mreg.get((c,0,'index'))\n\
+    \            if (not byte or not 0<=byte[0]<=127 or not mem or mem[:3]!=(1,0,8)\n\
+    \                    or (c,0) in self.segment or not base or not idx or base[1:]!=(64,0)\
+    \ or idx[1:]!=(64,0)):\n                continue\n            if any(k==index\
+    \ and self.origins.get((c,p))=={pointer}\n                   for p,k in ((base[0],idx[0]),(idx[0],base[0]))):\n\
+    \                equal_byte=True\n        return False\n\n    def pairs(self):\n\
+    \        result={}\n        for lea in self.ids:\n            op=self.mnemonic(lea);dst=self.gpr(lea,0)\n\
+    \            if op=='lea':\n                address=self.address(lea)\n    \
+    \        elif op=='add' and dst and self.shape(lea,2) and self.gpr(lea,1):\n\
+    \                address=(dst,self.gpr(lea,1),1,0)\n            else:\n    \
+    \            continue\n            sub=self.straight(lea)\n            if not\
+    \ address or not dst or sub is None or self.mnemonic(sub)!='sub' or not self.shape(sub,2):\n\
+    \                continue\n            base,index,scale,disp=address\n     \
+    \       count,offset=self.gpr(sub,0),self.gpr(sub,1)\n            if not count\
+    \ or not offset or count==offset or dst==count or scale!=1 or disp!=0:\n   \
+    \             continue\n            for pointer,length in self.slices:\n   \
+    \             if self.origins.get((sub,count))!={length}:\n                \
+    \    continue\n                for p,k in ((base,index),(index,base)):\n   \
+    \                 if (k!=offset or p==count or self.origins.get((lea,p))!={pointer}):\n\
+    \                        continue\n                    evidence=self.guard(sub,offset,length)\n\
+    \                    if evidence is not None:\n                        result.setdefault(lea,set()).add((sub,count,dst,pointer,length,\n\
+    \                                                          frozenset(evidence|{sub,lea})))\n\
+    \        return {i:next(iter(xs)) for i,xs in result.items() if len(xs)==1}\n\
+    \n    def one_lib(self,i):\n        values=self.calls.get(i,())\n        return\
+    \ next(iter(values)) if len(values)==1 and i not in self.conflict else None\n\
+    \n    def is_copy(self,i):\n        return (self.mnemonic(i)=='call' and self.shape(i,1)\
+    \ and i not in self.conflict\n                and self.symbols.get(i)=={'memcpy'}\
+    \ and self.calls.get(i,set()) <= {'memcpy'})\n\n    def private_destination(self,i):\n\
+    \        # Before escape, follow all incoming edges back to a single allocator.\n\
+    \        # The normal edge of a test of that exact returned pointer must be\
+    \ nonnull.\n        steps=[];current=i\n        for _ in range(32):\n      \
+    \      previous=self.pred_one(current)\n            if not previous:\n     \
+    \           return None\n            site,edge=previous\n            if site==i\
+    \ or site in [s for s,_ in steps]:\n                return None\n          \
+    \  if self.mnemonic(site)=='call':\n                if edge!='fallthrough' or\
+    \ self.one_lib(site) not in ALLOC or not self.shape(site,1):\n             \
+    \       return None\n                allocation=site; break\n            steps.append((site,edge));current=site\n\
+    \        else:\n            return None\n        aliases={'rax'};tested=False;nonnull=False\n\
+    \        for site,edge in reversed(steps):\n            m=self.mnemonic(site)\n\
+    \            if m in ('je','jz','jne','jnz'):\n                if (not tested\
+    \ or not self.shape(site,1) or edge not in ('fallthrough','jump')\n        \
+    \                or (m in ('jne','jnz')) != (edge=='jump')):\n             \
+    \       return None\n                nonnull=True;tested=False;continue\n  \
+    \          if edge!='fallthrough':\n                return None\n          \
+    \  a,b=self.gpr(site,0),self.gpr(site,1)\n            tested=False\n       \
+    \     if m=='mov' and self.shape(site,2) and a and b:\n                if b\
+    \ in aliases: aliases.add(a)\n                else: aliases.discard(a)\n   \
+    \         elif m in ('test','cmp') and self.shape(site,2) and a in aliases:\n\
+    \                tested = (m=='test' and a==b or m=='cmp' and self.imm.get((site,1))==(0,))\n\
+    \                if not tested:\n                    return None\n         \
+    \   else:\n                return None\n        if nonnull and 'rdi' in aliases:\n\
+    \            return allocation,{allocation,i}\n        return None\n\n    def\
+    \ analyze(self, out):\n        pairs=self.pairs()\n        copies={i:address\
+    \ for i in self.ids if self.is_copy(i) and (address:=self.private_destination(i))}\n\
+    \        if not pairs or not copies:\n            return\n        entry={i:{}\
+    \ for i in self.roots};queue=deque(self.roots)\n        # Join by intersection.\
+    \ A value from only one predecessor is unknown.\n        while queue:\n    \
+    \        i=queue.popleft()\n            state=dict(entry[i]);m=self.mnemonic(i)\n\
+    \            before=dict(state)\n            for r in self.written.get(i,()):\n\
+    \                state.pop(r,None)\n            if m=='call':\n            \
+    \    state=({r:v for r,v in before.items() if r in SAVED}\n                \
+    \       if self.one_lib(i) in ALLOC|{MARKER} else {})\n            elif m=='mov'\
+    \ and self.shape(i,2) and self.gpr(i,0) and self.gpr(i,1) in before:\n     \
+    \           state[self.gpr(i,0)]=before[self.gpr(i,1)]\n            elif m not\
+    \ in ('mov','movabs','movzx','movsx','movsxd','lea','sub','add','inc','dec','cmp',\n\
+    \                           'test','and','or','xor','nop','jmp') and not m.startswith('j'):\n\
+    \                state={}\n            if i in pairs:\n                sub,count,dst,_,_,_=pairs[i]\n\
+    \                # Beginning a new dynamic occurrence invalidates older aliases\n\
+    \                # of this pair, including values carried on a loop backedge.\n\
+    \                state={r:v for r,v in state.items() if v[0]!=i}\n         \
+    \       state[count]=(i,'count');state[dst]=(i,'pointer')\n            for _,j\
+    \ in self.succ.get(i,()):\n                new=state if j not in entry else\
+    \ {r:v for r,v in entry[j].items() if state.get(r)==v}\n                if j\
+    \ not in entry or new!=entry[j]:\n                    entry[j]=dict(new);queue.append(j)\n\
+    \        for copy,(allocation,path) in copies.items():\n            args=entry.get(copy,{})\n\
+    \            token=args.get('rsi')\n            if not token:\n            \
+    \    continue\n            lea,_=token;count=(lea,'count')\n            if (token!=(lea,'pointer')\
+    \ or args.get('rdx')!=count\n                    or entry.get(allocation,{}).get('rdi')!=count):\n\
+    \                continue\n            _,_,_,p,l,derivation=pairs[lea]\n   \
+    \         out['bounded_suffix_copy'].append((self.f,copy,allocation,p,l))\n\
+    \            out['bounded_suffix_origin'].extend((self.f,copy,i) for i in sorted(path|derivation))\n\
+    \n\ndef owned_byte_fields(snapshot, function, with_types=False):\n    \"\"\"\
+    Offsets of optional global byte-buffer owners in the first exclusive argument.\n\
+    \n    The machine consumer must establish the hidden result argument, actual\n\
+    \    pointer and capacity loads, nonempty Some arm, and allocator call.\n  \
+    \  \"\"\"\n    signature = [r[1] for r in snapshot['declared_signature'] if\
+    \ r[0] == function]\n    if len(signature) != 1 or not re.match(r'^\\s*(?:pub(?:\\\
+    ([^)]*\\))?\\s+)?fn\\s+\\w+\\s*\\(',signature[0]):\n        return set()\n \
+    \   types = unique(snapshot['declared_type'],1)\n    field_rows, parameters,\
+    \ tags, variants, discriminants = {}, {}, {}, {}, {}\n    for key, values in\
+    \ (('declared_field',field_rows),('declared_type_arg',parameters),\n       \
+    \                 ('declared_tag',tags),('declared_variant',variants),\n   \
+    \                     ('declared_discriminant',discriminants)):\n        for\
+    \ node,*value in snapshot[key]:\n            values.setdefault(node,set()).add(tuple(value))\n\
+    \    def ty(node):\n        return types.get((node,),())\n    first = {node\
+    \ for f,n,_,node,_ in snapshot['declared_param'] if f == function and n == 0}\n\
+    \    returned = {node for f,node,_ in snapshot['declared_result'] if f == function}\n\
+    \    if len(first)!=1 or len(returned)!=1:\n        return set()\n    ref =\
+    \ next(iter(first)); result = ty(next(iter(returned)))\n    if ty(ref)[:1]!=('&mut',)\
+    \ or ty(ref)[2:]!=(8,8) or not result or result[0] not in ('struct','enum','()')\
+    \ or result[2]<=16:\n        return set()\n    roots = parameters.get(ref,set())\n\
+    \    if len(roots)!=1 or next(iter(roots))[0]!=0:\n        return set()\n  \
+    \  root=next(iter(roots))[1]\n    def bytes_vec(node):\n        if ty(node)!=('struct','alloc::vec::Vec<u8,\
+    \ alloc::alloc::Global>',24,8):\n            return False\n        params=sorted(parameters.get(node,()))\n\
+    \        return (len(params)==2 and [p[0] for p in params]==[0,1]\n        \
+    \        and ty(params[0][1])[:3]==('primitive','u8',1)\n                and\
+    \ ty(params[1][1])==('struct','alloc::alloc::Global',0,1))\n    def owner(node):\n\
+    \        if bytes_vec(node):\n            return True\n        if ty(node)!=('struct','alloc::string::String',24,8):\n\
+    \            return False\n        rows=list(field_rows.get(node,()))\n    \
+    \    return (len(rows)==1 and rows[0][:2]==(0,'vec')\n                and rows[0][3:5]==(0,24)\
+    \ and bytes_vec(rows[0][2]))\n    def nullable(node):\n        params=list(parameters.get(node,()))\n\
+    \        if (len(params)!=1 or params[0][0]!=0 or not owner(params[0][1])\n\
+    \                or ty(node)!=('enum','core::option::Option<'+ty(params[0][1])[1]+'>',24,8)\n\
+    \                or tags.get(node)!= {(0,8)}):\n            return None\n  \
+    \      options=sorted(variants.get(node,()))\n        if len(options)!=2 or\
+    \ options[0][:2]!=(0,'None') or options[1][:2]!=(1,'Some'):\n            return\
+    \ None\n        payload=options[1][2]; fields=list(field_rows.get(payload,()))\n\
+    \        if (field_rows.get(options[0][2]) or len(fields)!=1\n             \
+    \   or fields[0][0]!=0 or fields[0][2:5]!=(params[0][1],0,24)):\n          \
+    \  return None\n        ds=list(discriminants.get(node,()))\n        if len(ds)!=1\
+    \ or ds[0][0]!=0 or not (1<<63)<=ds[0][1]&MASK:\n            return None\n \
+    \       return (ds[0][1]&MASK, 'bytes' if bytes_vec(params[0][1]) else 'string')\n\
+    \    seen=set(); found=set(); pending=[(root,0,frozenset())]\n    while pending:\n\
+    \        node,base,path=pending.pop()\n        if node in path or (node,base)\
+    \ in seen:\n            continue\n        seen.add((node,base)); layout=ty(node)\n\
+    \        if not layout or layout[0]!='struct' or not 0<layout[2]<=65536 or len(seen)>1024:\n\
+    \            continue\n        rows=sorted(field_rows.get(node,()))\n      \
+    \  extent=[];next_nodes=[]; members=[]\n        for _,_,child,offset,size,_\
+    \ in rows:\n            child_type=ty(child)\n            if (not child_type\
+    \ or size!=child_type[2] or not 0<=offset<=offset+size<=layout[2]\n        \
+    \            or size and any(offset<b and a<offset+size for a,b in extent)):\n\
+    \                break\n            if not size:\n                continue\n\
+    \            extent.append((offset,offset+size))\n            niche=nullable(child)\n\
+    \            if niche is not None and (base+offset)%8==0 and layout[3]>=8:\n\
+    \                members.append((base+offset,base+offset+8,niche[0],niche[1])\
+    \ if with_types else (base+offset,base+offset+8,niche[0]))\n            elif\
+    \ child_type[0]=='struct' and child not in path:\n                next_nodes.append((child,base+offset,path|{node}))\n\
+    \        else:\n            found.update(members);pending.extend(next_nodes)\n\
+    \    return found\n\nclass OwnedFieldDrop:\n    \"\"\"Track an unmodified incoming\
+    \ owner through ordinary machine paths.\"\"\"\n    def __init__(self,image,snapshot,copies):\n\
+    \        self.im=image\n        f=image.f\n        self.entry={i for ff,i in\
+    \ snapshot['asm_entry'] if ff==f}\n        self.stack={i for ff,i,_,d in snapshot['asm_stack_pointer']\
+    \ if ff==f and d<=0}\n        self.frame_writes={(i,p) for ff,i,p,_,_,d,w in\
+    \ snapshot['asm_stack_access']\n                           if ff==f and d<0\
+    \ and w>0 and d+(w+7)//8<=0}\n        self.search={i for ff,i,_ in snapshot['borrow_isolated_byte_search']\
+    \ if ff==f}\n        self.copy={i for ff,i,_,_,_ in copies if ff==f}\n     \
+    \   self.tables={i for ff,i,_,_ in snapshot['asm_jump_table'] if ff==f}\n  \
+    \      self.tables.difference_update(i for ff,i in snapshot['asm_jump_partial']\
+    \ if ff==f)\n\n    def plain_load(self,i,dest):\n        m=self.im\n       \
+    \ if (i is None or m.mnemonic(i)!='mov' or not m.shape(i,2) or m.gpr(i,0)!=dest\n\
+    \                or (i,1) in m.segment or (i,1,'index') in m.mreg):\n      \
+    \      return None\n        base=m.mreg.get((i,1,'base'));mem=m.mem.get((i,1))\n\
+    \        if base and base[0] in REGS and base[1:]==(64,0) and mem and mem[0]==1\
+    \ and mem[2]==64:\n            return base[0],mem[1]\n        return None\n\n\
+    \    def nonzero_edge(self,success,join):\n        m=self.im\n        pred=m.pred_one(success)\n\
+    \        if not pred:return None\n        j,edge=pred\n        if ((m.mnemonic(j),edge)\
+    \ not in (('je','fallthrough'),('jz','fallthrough'),('jne','jump'),('jnz','jump'))\n\
+    \                or not m.shape(j,1) or m.succ.get(j)!= {(edge,success),('jump'\
+    \ if edge=='fallthrough' else 'fallthrough',join)}):\n            return None\n\
+    \        return m.straight(j)\n\n    def call_shape(self,call,fields):\n   \
+    \     m=self.im\n        successors=m.succ.get(call,set())\n        if len(successors)!=1\
+    \ or next(iter(successors))[0]!='fallthrough':\n            return None\n  \
+    \      join=next(iter(successors))[1]\n        a=m.straight(call);b=m.straight(a)\
+    \ if a is not None else None\n        if a is None or b is None:return None\n\
+    \        for alignment,pointer in ((a,b),(b,a)):\n            if (m.mnemonic(alignment)\
+    \ not in ('mov','movabs') or not m.shape(alignment,2)\n                    or\
+    \ m.reg.get((alignment,0)) not in (('rdx',32,0),('rdx',64,0))\n            \
+    \        or m.imm.get((alignment,1))!=(1,)):\n                continue\n   \
+    \         p=self.plain_load(pointer,'rdi')\n            zero=self.nonzero_edge(b,join)\n\
+    \            if (not p or zero is None or m.mnemonic(zero)!='test' or not m.shape(zero,2)\n\
+    \                    or m.gpr(zero,0)!='rsi' or m.gpr(zero,1)!='rsi'):\n   \
+    \             continue\n            tag=self.nonzero_edge(zero,join)\n     \
+    \       if tag is None or m.mnemonic(tag)!='cmp' or not m.shape(tag,2) or m.gpr(tag,0)!='rsi':\n\
+    \                continue\n            imm=m.imm.get((tag,1)); cap=m.straight(tag);\
+    \ c=self.plain_load(cap,'rsi')\n            if (not imm or not c or c[0]!=p[0]\
+    \ or c[0] in ('rdi','rsi','rdx')\n                    or (c[1],p[1],imm[0]&MASK)\
+    \ not in fields):\n                continue\n            return cap,c[0],c[1]\n\
+    \        return None\n\n    def preserves_owner(self,i):\n        m=self.im;op=m.mnemonic(i)\n\
+    \        if op=='call':\n            return (m.shape(i,1) and (m.one_lib(i)\
+    \ in ALLOC|{MARKER} or i in self.search or i in self.copy))\n        if op=='push':\n\
+    \            return i in self.stack and m.shape(i,1) and m.gpr(i,0) is not None\n\
+    \        if op=='nop':\n            return True\n        if op=='jmp':\n   \
+    \         return (i,0) in m.imm or i in self.tables\n        if op in ('ja','jae','jb','jbe','jg','jge','jl','jle','je','jne','jz','jnz','js','jns','jp','jnp','jo','jno'):\n\
+    \            return (i,0) in m.imm\n        if op in ('test','cmp'):\n     \
+    \       # Operand width changes the flags/read extent only. Neither ISA\n  \
+    \          # operation writes its memory operand on a normal successor.\n  \
+    \          return m.x86.get((i,'op_count'))==(2,) and m.x86.get((i,'addr_size'))==(8,)\n\
+    \        if op in ('mov','movabs','movzx','movsx','movsxd','lea','add','sub','xor','and','or','shl','shr','sar','inc','dec'):\n\
+    \            return ((i,0) in m.reg or (i,0) in self.frame_writes) and m.shape(i,1\
+    \ if op in ('inc','dec') else 2)\n        return False\n\n    def analyze(self,snapshot,out):\n\
+    \        m=self.im\n        cs={i for i in m.ids if m.mnemonic(i)=='call' and\
+    \ m.one_lib(i)=='__rustc::__rust_dealloc' and m.shape(i,1)}\n        if not\
+    \ cs:return\n        fields=owned_byte_fields(snapshot,m.f)\n        if not\
+    \ fields:return\n        candidates={i:found for i in cs if (found:=self.call_shape(i,fields))}\n\
+    \        if not candidates:return\n        # Only the slice of the actual CFG\
+    \ that can reach one of these capacity loads.\n        live=set();pending=[c[0]\
+    \ for c in candidates.values()]\n        while pending:\n            i=pending.pop()\n\
+    \            if i not in live:\n                live.add(i);pending.extend(p\
+    \ for p,_ in m.pred.get(i,()))\n        if len(self.entry)!=1:return\n     \
+    \   start=next(iter(self.entry))\n        alias={i:({'rsi'} if i==start else\
+    \ set()) for i in (m.roots&live)}\n        todo=deque(alias)\n        while\
+    \ todo:\n            i=todo.popleft();before=alias[i];after=set(before)\n  \
+    \          if not self.preserves_owner(i):\n                after.clear()\n\
+    \            else:\n                after.difference_update(m.written.get(i,()))\n\
+    \                if m.mnemonic(i)=='call':\n                    after.intersection_update(SAVED)\n\
+    \                elif m.mnemonic(i)=='mov' and m.shape(i,2) and m.gpr(i,1) in\
+    \ before and m.gpr(i,0):\n                    after.add(m.gpr(i,0))\n      \
+    \      for _,j in m.succ.get(i,()):\n                if j not in live:continue\n\
+    \                meet=after if j not in alias else after & alias[j]\n      \
+    \          if j not in alias or meet!=alias[j]:\n                    alias[j]=set(meet);todo.append(j)\n\
+    \        for call,(capacity,base,disp) in candidates.items():\n            if\
+    \ base in alias.get(capacity,()):\n                out['owned_byte_field_deallocation'].append((m.f,call,'rsi',disp))\n\
+    \n\ndef aligned_input_clones(image, snapshot, results):\n    \"\"\"Close the\
+    \ interval between a byte allocation and initialization from &str or &[u8].\"\
+    \"\"\n    if not image.complete_entries or not complete_borrow_dispatch(image,\
+    \ snapshot):\n        return\n\n    def immediate_argument(call, register):\n\
+    \        # Follow one fallthrough back to the complete immediate definition\
+    \ of an ABI argument.\n        cursor = call\n        for _ in range(16):\n\
+    \            cursor = image.straight(cursor)\n            if cursor is None\
+    \ or not image.shape(cursor, 2) or image.mnemonic(cursor) not in ('mov', 'movabs'):\n\
+    \                return None\n            dest = image.reg.get((cursor, 0))\n\
+    \            if not dest or dest[0] not in REGS or dest[0] == 'rsp' or dest[1]\
+    \ not in (32, 64) or dest[2] != 0:\n                return None\n          \
+    \  if dest[0] == register:\n                value = image.imm.get((cursor, 1))\n\
+    \                return None if value is None else value[0] & ((1 << dest[1])\
+    \ - 1)\n            if (cursor, 1) not in image.reg and (cursor, 1) not in image.imm:\n\
+    \                return None\n        return None\n\n    literal_stores = {}\n\
+    \    for f, store, alloc, _, _, _ in snapshot['fh_store']:\n        if f ==\
+    \ image.f:\n            literal_stores.setdefault(alloc, set()).add(store)\n\
+    \    initial_steps = {}\n    for f, lead, alloc, site, role in snapshot['fh_init_step']:\n\
+    \        if f == image.f and role == 'store':\n            initial_steps.setdefault((lead,\
+    \ alloc), set()).add(site)\n    for f, lead, alloc, start, end, literal in snapshot['fh_init_range']:\n\
+    \        if (f == image.f and start == 0 and end > 0 and\n                image.one_lib(alloc)\
+    \ == '__rustc::__rust_alloc' and\n                immediate_argument(alloc,\
+    \ 'rsi') == 1 and immediate_argument(alloc, 'rdi') == end and\n            \
+    \    initial_steps.get((lead, alloc), set()) == literal_stores.get(alloc) and\n\
+    \                lead in initial_steps.get((lead, alloc), ())):\n          \
+    \  # The fresh-heap walker itself begins at this allocator, follows\n      \
+    \      # only its nonnull edge, and stops on any call or escaping access.\n\
+    \            results['aligned_literal_initialization'].append((f, lead, alloc,\
+    \ end))\n\n    suffixes = {(copy, alloc, ptr, length) for f, copy, alloc, ptr,\
+    \ length\n                in results['bounded_suffix_copy'] if f == image.f}\n\
+    \    proposed = {}\n    for copy in image.ids:\n        if not image.is_copy(copy):\n\
+    \            continue\n        proven = image.private_destination(copy)\n  \
+    \      if proven is None:\n            continue\n        alloc, _ = proven\n\
+    \        if image.one_lib(alloc) != '__rustc::__rust_alloc' or immediate_argument(alloc,\
+    \ 'rsi') != 1:\n            continue\n        views = {(p, length, 'whole')\
+    \ for p, length in image.slices\n                 if image.origins.get((alloc,\
+    \ 'rdi')) == {length}\n                 and image.origins.get((copy, 'rsi'))\
+    \ == {p}\n                 and image.origins.get((copy, 'rdx')) == {length}}\n\
+    \        views.update((p, length, 'suffix') for c, a, p, length in suffixes\
+    \ if a == alloc and c == copy)\n        if len(views) == 1:\n            p,\
+    \ length, view = next(iter(views))\n            proposed.setdefault(alloc, []).append((image.f,\
+    \ copy, alloc, p, length, view))\n    results['aligned_input_clone'].extend(rows[0]\
+    \ for rows in proposed.values() if len(rows) == 1)\n\n\ndef transform(snapshot):\n\
+    \    result={'aligned_literal_initialization':[], 'aligned_input_clone':[],\
+    \ 'bounded_suffix_stack_call':[], 'bounded_suffix_stack_origin':[],'bounded_suffix_copy':[],'bounded_suffix_origin':[],'owned_byte_field_deallocation':[],'whole_byte_result_candidate':[],'whole_byte_tagged_exit':[],'guarded_byte_input_read':[],'private_constant_store_edge':[],'guarded_suffix_call':[],'suffix_owner_assignment':[],'suffix_assignment_instruction':[],'inline_owner_count':[],'token_receiver_effect':[],'token_receiver_instruction':[],'token_receiver_window':[]}\n\
+    \    for f, in snapshot['asm_target']:\n        try:\n            image=SuffixProof(f,snapshot)\n\
+    \            image.analyze(result)\n            aligned_input_clones(image,snapshot,result)\n\
+    \            whole_input_result_copies(image,snapshot,result)\n            constant_store_edges(image,snapshot,result['private_constant_store_edge'])\n\
+    \            proposals = set()\n            flow=GuardedByteInput(image,snapshot)\n\
+    \            bounded_suffix_stack_calls(image,flow,snapshot,result['bounded_suffix_stack_call'],\n\
+    \                                       result['bounded_suffix_stack_origin'],result)\n\
+    \            flow.analyze(proposals)\n            suffixes=set()\n         \
+    \   flow.suffix_calls(snapshot,suffixes)\n            by_call={}\n         \
+    \   for row in suffixes:by_call.setdefault(row[1],set()).add(row)\n        \
+    \    result['guarded_suffix_call'].extend(next(iter(rs)) for rs in by_call.values()\
+    \ if len(rs)==1)\n            unique_reads = {}\n            for sample in proposals:\n\
+    \                unique_reads.setdefault(sample[:3],set()).add(sample)\n   \
+    \         result['guarded_byte_input_read'].extend(\n                next(iter(options))\
+    \ for options in unique_reads.values() if len(options) == 1)\n            suffix_field_replacements(image,snapshot,result)\n\
+    \            OwnedFieldDrop(image,snapshot,result['bounded_suffix_copy']).analyze(snapshot,result)\n\
+    \            if result['owned_byte_field_deallocation'] and result['bounded_suffix_copy']:\n\
+    \                InlineSuffixOwner(image,snapshot,result).analyze()\n      \
+    \  except Decline:\n            continue\n    return result\n\n\ndef adjacent_owner_tag(image,\
+    \ call, base, owner, extent):\n    \"\"\"Track the normal continuation of a\
+    \ complete private byte owner.\n\n    Accept only register constants, one tag\
+    \ store into the same return place,\n    direct transfers and a frame epilogue\
+    \ returning that original base.\n    \"\"\"\n    if base not in SAVED:\n   \
+    \     return None\n    known = {}\n    written = None\n    returned = False\n\
+    \    restoring = False\n    current = call\n    seen = {call}\n    while len(seen)\
+    \ <= 48:\n        edges = image.succ.get(current, ())\n        if len(edges)\
+    \ != 1:\n            return None\n        kind, i = next(iter(edges))\n    \
+    \    address, size, op = image.ins[current]\n        if (i in seen or (op ==\
+    \ 'jmp' and (kind != 'jump' or\n                image.imm.get((current,0)) !=\
+    \ (image.ins[i][0],))) or\n                (op != 'jmp' and (kind != 'fallthrough'\
+    \ or address+size != image.ins[i][0]))):\n            return None\n        current\
+    \ = i\n        seen.add(i)\n        m = image.mnemonic(i)\n        if m == 'ret'\
+    \ and image.shape(i,0):\n            return (image.f,call,written[0],i,written[1],owner,str(written[2])+'u64')\
+    \ if written and returned else None\n        if m == 'jmp' and image.shape(i,1)\
+    \ and (i,0) in image.imm:\n            continue\n        if m == 'nop' and i\
+    \ not in image.prefixed:\n            continue\n        mem = image.mem.get((i,0))\n\
+    \        value = image.imm.get((i,1))\n        dst, src = image.gpr(i,0), image.gpr(i,1)\n\
+    \        if m == 'mov' and image.shape(i,2) and mem:\n            at = mem[1]\n\
+    \            tag = value[0] & MASK if value else known.get(src)\n          \
+    \  if (written or restoring or tag is None or mem[0] != 1 or mem[2] != 64 or\n\
+    \                    image.mreg.get((i,0,'base')) != (base,64,0) or (i,0,'index')\
+    \ in image.mreg or\n                    (i,0) in image.segment or not 0 <= at\
+    \ <= extent-8 or\n                    not (at+8 <= owner or owner+24 <= at)):\n\
+    \                return None\n            written = (i, at, tag)\n        elif\
+    \ m in ('mov','movabs') and image.shape(i,2) and dst and dst != base and not\
+    \ restoring:\n            if dst == 'rax' and src == base and written:\n   \
+    \             returned = True\n                known.pop(dst,None)\n       \
+    \     elif value or src in known:\n                known[dst] = (value[0] &\
+    \ MASK) if value else known[src]\n                if dst == 'rax':\n       \
+    \             returned = False\n            else:\n                return None\n\
+    \        elif (m == 'pop' and image.shape(i,1) and dst in SAVED and returned\
+    \ or\n              m == 'add' and image.shape(i,2) and image.reg.get((i,0))\
+    \ == ('rsp',64,0)\n              and value and value[0] > 0 and returned):\n\
+    \            restoring = True\n        else:\n            return None\n    return\
+    \ None\n\ndef whole_input_result_copies(image, snapshot, result):\n    \"\"\"\
+    Propose a bounded result-place write, conditional on its base identity.\"\"\"\
+    \n    f = image.f\n    copies = [(i, pos) for ff, i, _, pos in snapshot['private_byte_copy_callee']\
+    \ if ff == f]\n    if not copies:\n        return\n    signatures = [text for\
+    \ ff, text in snapshot['declared_signature'] if ff == f]\n    if len(signatures)\
+    \ != 1 or not re.match(r'^\\s*(?:pub(?:\\([^)]*\\))?\\s+)?fn\\s+\\w+\\s*\\(',\
+    \ signatures[0]):\n        return\n    returns = {node for ff, node, _ in snapshot['declared_result']\
+    \ if ff == f}\n    sizes = {size for node, kind, _, size, _ in snapshot['declared_type']\n\
+    \             if node in returns and kind in ('enum', 'struct', 'tuple', 'array')\
+    \ and size > 16}\n    if len(returns) != 1 or len(sizes) != 1:\n        return\n\
+    \    extent = sizes.pop()\n    for call, pointer_offset in copies:\n       \
+    \ if pointer_offset != 8 or not image.shape(call, 1):\n            continue\n\
+    \        sources = [(p, n) for p, n in image.slices\n                   if image.origins.get((call,\
+    \ 'rsi')) == {p}\n                   and image.origins.get((call, 'rdx')) ==\
+    \ {n}]\n        if len(sources) != 1:\n            continue\n        # Follow\
+    \ the one incoming path to the defining return-place LEA.\n        # Intermediate\
+    \ MOVs can only transfer complete registers. RDI must\n        # keep precisely\
+    \ the address computed by that instruction.\n        cursor = call\n       \
+    \ for _ in range(6):\n            previous = image.straight(cursor)\n      \
+    \      if previous is None or not image.shape(previous, 2):\n              \
+    \  break\n            cursor = previous\n            destination = image.gpr(cursor,\
+    \ 0)\n            if not destination:\n                break\n            if\
+    \ destination != 'rdi':\n                if image.mnemonic(cursor) == 'mov'\
+    \ and image.gpr(cursor, 1):\n                    continue\n                break\n\
+    \            mem = image.mem.get((cursor, 1))\n            base = image.mreg.get((cursor,\
+    \ 1, 'base'))\n            if (image.mnemonic(cursor) == 'lea' and base and\
+    \ base[0] in REGS and base[1:] == (64, 0)\n                    and mem and mem[0]\
+    \ == 1 and mem[2] == 64 and 0 <= mem[1] <= extent - 24\n                   \
+    \ and (cursor, 1, 'index') not in image.mreg and (cursor, 1) not in image.segment):\n\
+    \                pointer, length = sources[0]\n                result['whole_byte_result_candidate'].append(\n\
+    \                    (f, call, cursor, base[0], mem[1], pointer, length))\n\
+    \                terminal = adjacent_owner_tag(image,call,base[0],mem[1],extent)\n\
+    \                if terminal:\n                    result['whole_byte_tagged_exit'].append(terminal)\n\
+    \            break\n\nclass GuardedByteInput:\n    \"\"\"Trace a nullable pointer\
+    \ and unsigned length bounds on the ordinary CFG.\"\"\"\n\n    transparent =\
+    \ {\n        'mov','movabs','movzx','movsx','movsxd','lea','add','sub','xor','and','or',\n\
+    \        'inc','dec','shl','shr','sar','neg','not','imul','mul','cmp','test','nop',\n\
+    \        'push','pop','jmp','ret','movups','movaps','movdqa','movdqu'\n    }\n\
+    \    byte_search = {'core::slice::memchr::memchr_aligned','core::slice::memchr::memrchr_aligned'}\n\
+    \n    def __init__(self, machine, snapshot):\n        self.m = machine\n   \
+    \     self.complete_dispatch = complete_borrow_dispatch(machine,snapshot)\n\
+    \        self.entry = {i for f, i in snapshot['asm_entry'] if f == machine.f}\n\
+    \        self.nonordinary = {j for ff,i,k,j in snapshot['asm_edge'] if ff ==\
+    \ machine.f\n                            and j in machine.ids and (k,j) not\
+    \ in machine.succ.get(i,())}\n        numbers = {}\n        for ff,n,p,l,width,mode\
+    \ in snapshot['borrow_slice']:\n            if ff == machine.f and width ==\
+    \ 8 and mode == 'shared':\n                numbers.setdefault((p,l),set()).add(n)\n\
+    \        for ff,n,p,l,mode in snapshot['borrow_string']:\n            if ff\
+    \ == machine.f and mode == 'shared':\n                numbers.setdefault((p,l),set()).add(n)\n\
+    \        self.numbers = {pair:next(iter(ns)) for pair,ns in numbers.items()\
+    \ if len(ns) == 1}\n        self.guards = {}\n        for i in machine.ids:\n\
+    \            cc = BRANCH.get(machine.mnemonic(i))\n            if not cc or\
+    \ not machine.shape(i,1):\n                continue\n            j = machine.straight(i)\n\
+    \            if j is None or not machine.shape(j,2):\n                continue\n\
+    \            a,b = machine.gpr(j,0), machine.gpr(j,1)\n            imm = machine.imm.get((j,1))\n\
+    \            if machine.mnemonic(j) == 'test' and a and a == b and cc in ('eq','ne'):\n\
+    \                self.guards[i] = (cc, a, '', 0)\n            elif machine.mnemonic(j)\
+    \ == 'cmp' and a and (b or imm):\n                self.guards[i] = (cc, a, b,\
+    \ imm[0] & MASK if imm else None)\n        self.loads = {}\n        prefixes\
+    \ = {}\n        for i, _, value in snapshot['capstone_prefix']:\n          \
+    \  if value and i in machine.ids:\n                prefixes.setdefault(i,set()).add(value)\n\
+    \        for i,j,_,kind,n,access,broadcast,zero in snapshot['capstone_operand']:\n\
+    \            if (i not in machine.ids or kind != 'memory' or n not in (1,2,4,8)\
+    \ or access != 1\n                    or broadcast or zero or (i,j) in machine.segment\
+    \ or (i,j,'index') in machine.mreg):\n                continue\n           \
+    \ base = machine.mreg.get((i,j,'base')); mem = machine.mem.get((i,j))\n    \
+    \        if (base and base[0] in REGS and base[1:] == (64,0) and mem and mem[0]\
+    \ == 1\n                    and mem[2] == n*8 and 0 <= mem[1] <= 4096-n\n  \
+    \                  and (not prefixes.get(i) or n == 2 and prefixes[i] == {102})\n\
+    \                    and machine.x86.get((i,'op_count')) == (2,) and machine.x86.get((i,'addr_size'))\
+    \ == (8,)\n                    and machine.mnemonic(i) in ('mov','movzx','cmp','test','xor','or','and','add','sub')):\n\
+    \                self.loads[i,j] = (base[0],mem[1],n)\n\n    def zeros(self,\
+    \ i):\n        m = self.m\n        dest = m.reg.get((i,0))\n        if not dest\
+    \ or dest[0] not in REGS or dest[1] not in (32,64) or dest[2] != 0 or not m.shape(i,2):\n\
+    \            return None\n        op = m.mnemonic(i)\n        if (op in ('xor','sub')\
+    \ and dest == m.reg.get((i,1))\n                or op in ('mov','movabs') and\
+    \ m.imm.get((i,1)) == (0,)):\n            return dest[0]\n        return None\n\
+    \n    def analyze(self, out):\n        m = self.m\n        if not m.complete_entries\
+    \ or not self.loads or not self.guards or len(self.entry) != 1:\n          \
+    \  return\n        # A missing arm of an unresolved indirect branch could enter\
+    \ any\n        # block with a different register state. Reject that CFG altogether.\n\
+    \        if not self.complete_dispatch:\n            return\n        compared\
+    \ = {a for cc,a,b,k in self.guards.values() if not b and k == 0 and cc in ('eq','ne')}\n\
+    \        read = {info[0] for info in self.loads.values()}\n        zeroed =\
+    \ {r for i in m.ids if (r := self.zeros(i))}\n        for tag in sorted(compared\
+    \ & read & zeroed):\n            for pointer,length in sorted(m.slices):\n \
+    \               idx = self.numbers.get((pointer,length))\n                if\
+    \ idx is None:\n                    continue\n                facts = self.states(tag,pointer,length)\n\
+    \                for (i,j),(base,offset,count) in self.loads.items():\n    \
+    \                if base != tag or m.origins.get((i,base)) == {pointer}:\n \
+    \                       continue\n                    arrivals = [facts[(i,k)]\
+    \ for k in ('null','input','unknown') if (i,k) in facts]\n                 \
+    \   if arrivals and all(base in aliases and lower >= offset+count\n        \
+    \                                for aliases,_,lower,_,_ in arrivals):\n   \
+    \                     out.add((m.f,i,j,idx,pointer,offset,count*8))\n\n\n  \
+    \  def suffix_calls(self, snapshot, out):\n        \"\"\"Join a complete guarded\
+    \ pointer/count pair at an actual call.\"\"\"\n        m=self.m\n        calls={i\
+    \ for ff,i,_,_ in snapshot['private_byte_copy_callee'] if ff==m.f}\n       \
+    \ if (not calls or not m.complete_entries or len(self.entry)!=1\n          \
+    \      or not self.complete_dispatch):\n            return\n        zeroed={r\
+    \ for i in m.ids if (r:=self.zeros(i))}\n        tags={a for cc,a,b,k in self.guards.values()\
+    \ if not b and k==0 and cc in ('eq','ne')} & zeroed\n        for seed,(sub,count,address,pointer,length,evidence)\
+    \ in m.pairs().items():\n            ascii_end=m.ascii_end(sub,evidence,pointer,length)\n\
+    \            for tag in sorted(tags):\n                states=self.states(tag,pointer,length,(seed,address,count))\n\
+    \                for call in calls:\n                    arrivals=[states[call,k]\
+    \ for k in ('null','input','unknown') if (call,k) in states]\n             \
+    \       if arrivals and all('rsi' in a[3] and 'rdx' in a[4] for a in arrivals):\n\
+    \                        out.add((m.f,call,seed,pointer,length,ascii_end))\n\
+    \n    def states(self, tag, pointer, length, suffix=None):\n        m = self.m\n\
+    \        # For each possible value class of one register, other registers may\n\
+    \        # be proved equal to the input pointer or at most its length. The\n\
+    \        # lower bound is on the immutable input length itself.\n        entry\
+    \ = next(iter(self.entry)); reached = {}; queue = deque()\n        def merge(i,\
+    \ key, aliases, bounded, lower, pointers=(), counts=()):\n            old =\
+    \ reached.get((i,key))\n            value = (frozenset(aliases),frozenset(bounded),lower,frozenset(pointers),frozenset(counts))\n\
+    \            if old is not None:\n                value = (old[0]&value[0],old[1]&value[1],min(old[2],value[2]),old[3]&value[3],old[4]&value[4])\n\
+    \            if old != value:\n                reached[i,key] = value; queue.append((i,key))\n\
+    \        merge(entry,'input' if tag == pointer else 'unknown',{pointer},{length},0)\n\
+    \        for i in self.nonordinary | m.landings:\n            merge(i,'unknown',(),(),0)\n\
+    \        while queue:\n            i,key = queue.popleft(); aliases,bounded,lower,pointers,counts\
+    \ = reached[i,key]\n            op = m.mnemonic(i); dst = m.gpr(i,0); src =\
+    \ m.gpr(i,1)\n            writes = set(m.written.get(i,()))\n            reg0\
+    \ = m.reg.get((i,0))\n            if reg0 and reg0[0] in REGS and op not in\
+    \ ('cmp','test','push','jmp','call') and not op.startswith('j'):\n         \
+    \       writes.add(reg0[0])\n            if op == 'call':\n                writes\
+    \ = set(REGS) - SAVED if m.one_lib(i) in self.byte_search else set(REGS)\n \
+    \           elif op not in self.transparent and not (op.startswith('j') and\
+    \ (i,0) in m.imm):\n                writes = set(REGS)\n            following_aliases,following_bounds\
+    \ = aliases-writes,bounded-writes\n            following_key = 'unknown' if\
+    \ tag in writes else key\n            z = self.zeros(i)\n            if z:\n\
+    \                following_bounds = following_bounds | {z}\n               \
+    \ if z == tag:\n                    following_key = 'null'\n            elif\
+    \ op == 'mov' and dst and src and m.shape(i,2):\n                if src in aliases:\n\
+    \                    following_aliases = following_aliases | {dst}\n       \
+    \             if dst == tag:\n                        following_key = 'input'\n\
+    \                elif dst == tag and src == tag:\n                    following_key\
+    \ = key\n                if src in bounded:\n                    following_bounds\
+    \ = following_bounds | {dst}\n            next_pointers,next_counts=pointers-writes,counts-writes\n\
+    \            if suffix and i==suffix[0]:\n                # A new dynamic occurrence\
+    \ invalidates previous paired aliases.\n                next_pointers,next_counts={suffix[1]},{suffix[2]}\n\
+    \            elif op=='mov' and dst and src and m.shape(i,2):\n            \
+    \    if src in pointers:next_pointers=next_pointers | {dst}\n              \
+    \  if src in counts:next_counts=next_counts | {dst}\n            for side,j\
+    \ in m.succ.get(i,()):\n                out_bound,current_min = following_bounds,lower\n\
+    \                guard = self.guards.get(i)\n                if guard and side\
+    \ in ('jump','fallthrough'):\n                    cc,a,b,k = guard\n       \
+    \             if side == 'fallthrough':\n                        cc = INVERT[cc]\n\
+    \                    # A known null cannot pass a nonzero edge. The input\n\
+    \                    # class may take either edge; this needs no converse\n\
+    \                    # assumption about the value of an arbitrary raw word.\n\
+    \                    if a == tag and not b and k == 0 and cc == 'ne' and key\
+    \ == 'null':\n                        continue\n                    if b:\n\
+    \                        if b in bounded and cc in ('lt','le','eq'):\n     \
+    \                       out_bound = out_bound | {a}\n                      \
+    \  if a in bounded and cc in ('gt','ge','eq'):\n                           \
+    \ out_bound = out_bound | {b}\n                    elif a in bounded and cc\
+    \ in ('gt','ge','eq'):\n                        current_min = max(current_min,min(4096,k+int(cc\
+    \ == 'gt')))\n                merge(j,following_key,following_aliases,out_bound,current_min,next_pointers,next_counts)\n\
+    \        return reached\n\ndef constant_store_edges(m, snapshot, out):\n   \
+    \ \"\"\"Find an immediate definition on one incoming edge of a shared store.\n\
+    \n    The store stays in the graph for every other predecessor. The suffix\n\
+    \    check ensures the selected jump cannot enter a nested loop or a backedge.\n\
+    \    Its actual epilogue is retained. A consumer must verify the original\n\
+    \    result base, store width and recovered normal return independently.\n \
+    \   \"\"\"\n    if not m.complete_entries or any(m.mnemonic(i) == 'jmp' and\
+    \ (i,0) not in m.imm for i in m.ids):\n        return\n    result_nodes = {t\
+    \ for f,t,_ in snapshot['declared_result'] if f == m.f}\n    sizes = {size for\
+    \ t,k,_,size,_ in snapshot['declared_type']\n             if t in result_nodes\
+    \ and k in ('enum','struct','tuple','array') and size > 16}\n    if len(result_nodes)\
+    \ != 1 or len(sizes) != 1:\n        return\n    size = sizes.pop()\n\n    def\
+    \ only_successor(i, kind):\n        ss = list(m.succ.get(i,()))\n        if\
+    \ len(ss) != 1 or ss[0][0] != kind:\n            return None\n        other\
+    \ = ss[0][1]\n        if m.ins[other][0] <= m.ins[i][0]:\n            return\
+    \ None\n        if kind == 'fallthrough':\n            return other if sum(m.ins[i][:2])\
+    \ == m.ins[other][0] else None\n        return other if m.imm.get((i,0)) ==\
+    \ (m.ins[other][0],) else None\n\n    def return_tail(store):\n        i = only_successor(store,'fallthrough')\n\
+    \        for _ in range(24):\n            if i is None:\n                break\n\
+    \            op = m.mnemonic(i)\n            if op == 'ret' and m.shape(i,0):\n\
+    \                return i\n            if op == 'jmp' and m.shape(i,1):\n  \
+    \              i = only_successor(i,'jump')\n                continue\n    \
+    \        if op == 'mov' and m.shape(i,2) and m.gpr(i,0) and m.gpr(i,1):\n  \
+    \              pass\n            elif (op == 'add' and m.shape(i,2) and m.reg.get((i,0))\
+    \ == ('rsp',64,0)\n                  and m.imm.get((i,1)) and m.imm[i,1][0]\
+    \ >= 0):\n                pass\n            elif op == 'pop' and m.shape(i,1)\
+    \ and m.gpr(i,0) in SAVED:\n                pass\n            elif op != 'nop'\
+    \ or not m.shape(i,0):\n                break\n            i = only_successor(i,'fallthrough')\n\
+    \        return None\n\n    for jump in m.ids:\n        if m.mnemonic(jump)\
+    \ != 'jmp' or not m.shape(jump,1):\n            continue\n        store = only_successor(jump,'jump')\n\
+    \        producer = m.straight(jump)\n        if (store is None or producer\
+    \ is None or len({i for i,_ in m.pred.get(store,())}) < 2\n                or\
+    \ m.mnemonic(producer) not in ('mov','movabs') or not m.shape(producer,2)\n\
+    \                or m.mnemonic(store) != 'mov' or not m.shape(store,2)):\n \
+    \           continue\n        reg = m.gpr(producer,0)\n        constant = m.imm.get((producer,1))\n\
+    \        base = m.mreg.get((store,0,'base')); mem = m.mem.get((store,0))\n \
+    \       if (not reg or not constant or not mem or not base or m.gpr(store,1)\
+    \ != reg\n                or base[0] not in REGS or base[1:] != (64,0) or base[0]\
+    \ == reg\n                or (store,0,'index') in m.mreg or (store,0) in m.segment\n\
+    \                or mem[0] != 1 or mem[2] != 64 or not 0 <= mem[1] <= size-8):\n\
+    \            continue\n        end = return_tail(store)\n        if end is not\
+    \ None:\n            value = constant[0] & MASK\n            if value >= 1 <<\
+    \ 63:\n                value -= 1 << 64\n            out.append((m.f,jump,producer,store,end,base[0],mem[1],value))\n\
+    \n\ndef suffix_field_replacements(m,snapshot,result):\n    \"\"\"Assign a copied\
+    \ suffix to a still-initialized optional byte owner.\n\n    The copy result\
+    \ is private and the old field is dropped before its\n    replacement. The only\
+    \ later public write is the returned scalar tag.\n    \"\"\"\n    suffixes={i:(seed,p,l,ascii_end)\
+    \ for f,i,seed,p,l,ascii_end in result['guarded_suffix_call'] if f==m.f}\n \
+    \   drops={i:niche & MASK for f,i,_,niche in snapshot['closed_optional_buffer_drop']\
+    \ if f==m.f}\n    if not suffixes or not drops:return\n    fields=owned_byte_fields(snapshot,m.f,with_types=True)\n\
+    \    if not fields:return\n    layout={n:(k,name,z,a) for n,k,name,z,a in snapshot['declared_type']}\n\
+    \    result_size={layout[n][2] for ff,n,_ in snapshot['declared_result'] if\
+    \ ff==m.f and n in layout}\n    if len(result_size)!=1:return\n    size=result_size.pop()\n\
+    \    operand_bytes={(i,p):b for i,p,_,k,b,_,_,_ in snapshot['capstone_operand']\
+    \ if k=='register'}\n    vector_regs={(i,p):(r,128,0) for i,p,_,r in snapshot['capstone_operand_register']\n\
+    \                 if re.fullmatch(r'xmm[0-9]+',r) and operand_bytes.get((i,p))==16}\n\
+    \    params={idx:t for ff,idx,_,t,_ in snapshot['declared_param'] if ff==m.f}\n\
+    \    if set(params)!={0,1} or layout.get(params[0],('',))[0]!='&mut':return\n\
+    \    input_is_str=layout.get(params[1])==('&str','&str',16,8)\n    inner={c\
+    \ for n,idx,c in snapshot['declared_type_arg'] if n==params[1] and idx==0}\n\
+    \    input_is_bytes=(layout.get(params[1],('',))[0]=='&[]' and len(inner)==1\n\
+    \                    and layout.get(next(iter(inner)))==('primitive','u8',1,1))\n\
+    \    if not input_is_str and not input_is_bytes:return\n    entries={i for f,i\
+    \ in snapshot['asm_entry'] if f==m.f}\n    if len(entries)!=1:return\n    start=entries.pop()\n\
+    \    stack={i:d for ff,i,_,d in snapshot['asm_stack_pointer'] if ff==m.f}\n\n\
+    \    def advance(i):\n        edges=list(m.succ.get(i,()))\n        if len(edges)!=1:return\
+    \ None\n        side,j=edges[0]\n        if side=='fallthrough' and m.ins[i][0]+m.ins[i][1]==m.ins[j][0]:return\
+    \ j\n        if side=='jump' and m.mnemonic(i)=='jmp' and m.imm.get((i,0))==(m.ins[j][0],):return\
+    \ j\n        return None\n\n    def unbranched(i,visited):\n        while i\
+    \ is not None and m.mnemonic(i) in ('nop','jmp'):\n            if i in visited:return\
+    \ None\n            visited.add(i);i=advance(i)\n        return i\n\n    def\
+    \ word_reg(i,p,r):return m.reg.get((i,p))==(r,64,0)\n    def plain_mem(i,p,w):\n\
+    \        if i is None or (i,p) in m.segment or (i,p,'index') in m.mreg:return\
+    \ None\n        base=m.mreg.get((i,p,'base'));mem=m.mem.get((i,p))\n       \
+    \ if base and base[1:]==(64,0) and mem and mem[0]==1 and mem[2]==w:return base[0],mem[1]\n\
+    \        return None\n\n    copies={i for ff,i,_,ptr in snapshot['private_byte_copy_callee']\
+    \ if ff==m.f and ptr==8}\n    # Match the actual frame pushes and the balancing\
+    \ epilogue rather than\n    # assuming that a 24-byte area under a saved return\
+    \ address is unoccupied.\n    pos=start;pushes=[];prologue=set()\n    while\
+    \ pos is not None and m.mnemonic(pos)=='push' and m.shape(pos,1):\n        r=m.gpr(pos,0)\n\
+    \        if r not in SAVED or r in pushes:return\n        pushes.append(r);prologue.add(pos);pos=advance(pos)\n\
+    \    if (pos is None or m.mnemonic(pos)!='sub' or not m.shape(pos,2)\n     \
+    \       or not word_reg(pos,0,'rsp') or (pos,1) not in m.imm):return\n    frame=m.imm[pos,1][0]\n\
+    \    if not 24<=frame<=65536:return\n    prologue.add(pos);depth=frame+8*len(pushes)\n\
+    \    if (8-depth)%16:return\n\n    def prefix_owner(call,reg):\n        # Every\
+    \ possible path from the main entry to the copy/field update\n        # is read-only\
+    \ outside the prologue. Neither the old field nor a\n        # pointer into\
+    \ the scratch slot could have escaped through a store.\n        live=set();todo=[call]\n\
+    \        while todo:\n            j=todo.pop()\n            if j in live:continue\n\
+    \            if j in m.landings:return False\n            live.add(j);todo.extend(p\
+    \ for p,_ in m.pred.get(j,()))\n        if start not in live or (m.roots-{start})&live:return\
+    \ False\n        aliases={start:{'rsi'}};todo=deque([start])\n        while\
+    \ todo:\n            j=todo.popleft();before=aliases[j]\n            if j==call:continue\n\
+    \            op=m.mnemonic(j)\n            if j in prologue:pass\n         \
+    \   elif op=='call' and m.one_lib(j) in GuardedByteInput.byte_search:pass\n\
+    \            elif op in ('nop','cmp','test'):pass\n            elif op.startswith('j')\
+    \ and (j,0) in m.imm:pass\n            elif op in ('mov','movabs','movzx','movsx','movsxd','lea','add','sub','and','or','xor','inc','dec','shl','shr','sar'):\n\
+    \                if (j,0) not in m.reg or m.reg[j,0][0]=='rsp':return False\n\
+    \            else:return False\n            after=before - m.written.get(j,set())\n\
+    \            if op=='call':after=after & SAVED\n            elif op=='mov' and\
+    \ m.shape(j,2) and m.gpr(j,1) in before and m.gpr(j,0):\n                after=after|{m.gpr(j,0)}\n\
+    \            for _,other in m.succ.get(j,()):\n                if other not\
+    \ in live:continue\n                meet=after if other not in aliases else\
+    \ aliases[other]&after\n                if other not in aliases or aliases[other]!=meet:\n\
+    \                    aliases[other]=set(meet);todo.append(other)\n        return\
+    \ reg in aliases.get(call,())\n\n    for call,(seed,pointer,length,ascii_end)\
+    \ in suffixes.items():\n        if ((pointer,length)!=('rdx','rcx') or call\
+    \ not in copies or stack.get(call)!=-depth\n                or not m.complete_entries):continue\n\
+    \        visited={call}\n        # Follow the unique, register-only preparation\
+    \ of the copy's output.\n        cursor=call;prepared=False\n        for _ in\
+    \ range(6):\n            j=m.straight(cursor)\n            if j is None or m.mnemonic(j)!='mov'\
+    \ or not m.shape(j,2):break\n            visited.add(j);cursor=j\n         \
+    \   if word_reg(j,0,'rdi'):\n                prepared=word_reg(j,1,'rsp');break\n\
+    \            if not m.gpr(j,0) or not m.gpr(j,1):break\n        if not prepared:continue\n\
+    \        add=advance(call)\n        if add is None or m.mnemonic(add)!='add'\
+    \ or not m.shape(add,2) or (add,1) not in m.imm:continue\n        base=m.gpr(add,0);offset=m.imm[add,1][0]\n\
+    \        if base not in SAVED or not prefix_owner(call,base):continue\n    \
+    \    setup=advance(add)\n        if setup is None or m.mnemonic(setup)!='mov'\
+    \ or not m.shape(setup,2) or not word_reg(setup,0,'rdi') or m.gpr(setup,1)!=base:continue\n\
+    \        drop=advance(setup)\n        if drop not in drops:continue\n      \
+    \  options={(kind,niche) for cap,ptr,niche,kind in fields if cap==offset and\
+    \ ptr==offset+8 and niche==drops[drop]}\n        if len(options)!=1:continue\n\
+    \        kind,niche=options.pop()\n        if kind=='string' and not (input_is_str\
+    \ and ascii_end):continue\n        visited.update((add,setup,drop))\n      \
+    \  j=unbranched(advance(drop),visited);copied=set()\n        while j is not\
+    \ None and len(copied)<24:\n            if j in visited or not m.shape(j,2):break\n\
+    \            op=m.mnemonic(j)\n            width=64 if op=='mov' else 128 if\
+    \ op in ('movups','movaps','movdqu','movdqa') else 0\n            src=plain_mem(j,1,width);reg=m.reg.get((j,0))\
+    \ if width==64 else vector_regs.get((j,0));store=advance(j)\n            if\
+    \ (not src or src[0]!='rsp' or not reg or reg[1:]!=(width,0) or store is None\n\
+    \                    or m.mnemonic(store)!=op or not m.shape(store,2) or (m.reg.get((store,1))\
+    \ if width==64 else vector_regs.get((store,1)))!=reg\n                    or\
+    \ plain_mem(store,0,width)!=(base,src[1]) or (width==64 and reg[0] not in ('rax','rcx','rdx','rsi','rdi','r8','r9','r10','r11'))\n\
+    \                    or (width==128 and not re.fullmatch(r'xmm\\d+',reg[0]))):break\n\
+    \            interval=set(range(src[1],src[1]+width//8))\n            if not\
+    \ interval<=set(range(24)) or interval&copied:break\n            if op in ('movaps','movdqa'):\n\
+    \                # A declared field of a byte owner guarantees only 8 alignment.\n\
+    \                # Require unaligned-safe opcodes for any 16-byte field access.\n\
+    \                break\n            copied.update(interval);visited.update((j,store))\n\
+    \            j=unbranched(advance(store),visited)\n        if copied!=set(range(24))\
+    \ or j is None or m.mnemonic(j)!='mov' or not m.shape(j,2):continue\n      \
+    \  target=plain_mem(j,0,64);k=m.imm.get((j,1))\n        if not target or not\
+    \ k or target[0] not in SAVED or target[0]==base or not 0<=target[1]<=size-8:continue\n\
+    \        tag_store=j;visited.add(j);j=unbranched(advance(j),visited)\n     \
+    \   if j is None or m.mnemonic(j)!='mov' or not m.shape(j,2) or not word_reg(j,0,'rax')\
+    \ or not word_reg(j,1,target[0]):continue\n        visited.add(j);j=advance(j)\n\
+    \        if j is None or m.mnemonic(j)!='add' or not m.shape(j,2) or not word_reg(j,0,'rsp')\
+    \ or m.imm.get((j,1))!=(frame,):continue\n        visited.add(j);j=advance(j)\n\
+    \        for saved in reversed(pushes):\n            if j is None or m.mnemonic(j)!='pop'\
+    \ or not m.shape(j,1) or not word_reg(j,0,saved):break\n            visited.add(j);j=advance(j)\n\
+    \        else:\n            if j is None or m.mnemonic(j)!='ret' or not m.shape(j,0)\
+    \ or stack.get(j)!=0:continue\n            visited.add(j)\n            result['suffix_owner_assignment'].append((m.f,call,drop,tag_store,j,base,target[0],offset,target[1],\n\
+    \                                                     str(k[0]&MASK)+'u64',kind,pointer,length))\n\
+    \            result['suffix_assignment_instruction'].extend((m.f,call,i) for\
+    \ i in sorted(visited))\n\n\ndef complete_borrow_dispatch(m, snapshot):\n  \
+    \  \"\"\"Every dynamic ordinary successor must be in the propagation graph.\"\
+    \"\"\n    partial = {j for f,j in snapshot['asm_jump_partial'] if f == m.f}\n\
+    \    bounds = {}\n    targets = {}\n    for f,j,reg,last in snapshot['asm_jump_table']:\n\
+    \        if f == m.f:\n            bounds.setdefault(j,set()).add((reg,last))\n\
+    \    for f,j,n,target in snapshot['asm_jump_case']:\n        if f == m.f:\n\
+    \            targets.setdefault(j,{}).setdefault(n,set()).add(target)\n    for\
+    \ j in m.ids:\n        if m.mnemonic(j) != 'jmp' or (j,0) in m.imm:\n      \
+    \      continue\n        if j in partial or len(bounds.get(j,())) != 1:\n  \
+    \          return False\n        _, last = next(iter(bounds[j]))\n        cases\
+    \ = targets.get(j,{})\n        if (not cases or len(cases) != last+1 or min(cases)\
+    \ != 0 or max(cases) != last or\n                any(len(edges) != 1 for edges\
+    \ in cases.values())):\n            return False\n        destinations = {next(iter(edges))\
+    \ for edges in cases.values()}\n        if not destinations <= m.ids or m.succ.get(j,set())\
+    \ != {('table',dest) for dest in destinations}:\n            return False\n\
+    \    return True\n\n\ndef local_stack_result(m, call, stack):\n    \"\"\"Trace\
+    \ the first argument to a unique in-frame caller address.\"\"\"\n    if call\
+    \ not in stack:\n        return None\n    current = call\n    register = 'rdi'\n\
+    \    copies = set()\n    for _ in range(12):\n        previous = m.straight(current)\n\
+    \        if previous is None or not m.shape(previous,2):\n            return\
+    \ None\n        current = previous\n        dst = m.gpr(current,0)\n       \
+    \ if not dst:\n            return None\n        if (m.mnemonic(current) == 'mov'\
+    \ and dst == register and\n                m.reg.get((current,1)) == ('rsp',64,0)\
+    \ and\n                current in stack and stack[current] == stack[call] and\
+    \ -4096 <= stack[call][0] < 0):\n            return stack[call][0], stack[call][0],\
+    \ frozenset(copies | {current})\n        if m.mnemonic(current) == 'mov' and\
+    \ m.gpr(current,1):\n            if dst == register:\n                copies.add(current)\n\
+    \                register = m.gpr(current,1)\n            continue\n       \
+    \ if m.mnemonic(current) != 'lea':\n            return None\n        if dst\
+    \ != register:\n            continue\n        mem = m.mem.get((current,1))\n\
+    \        if (m.mreg.get((current,1,'base')) == ('rsp',64,0) and (current,1,'index')\
+    \ not in m.mreg\n                and (current,1) not in m.segment and mem and\
+    \ mem[0] == 1 and mem[2] == 64\n                and current in stack and stack[current]\
+    \ == stack[call]):\n            place = stack[current][0]+mem[1]\n         \
+    \   if -4096 <= stack[call][0] <= place < 0:\n                return place,\
+    \ stack[call][0], frozenset(copies | {current})\n        return None\n    return\
+    \ None\n\n\ndef bounded_suffix_stack_calls(m, flow, snapshot, result, origins,\
+    \ out):\n    \"\"\"Export the physical input pair and private result place at\
+    \ a direct CALL.\"\"\"\n    if not m.complete_entries or len(flow.entry) !=\
+    \ 1 or not flow.complete_dispatch:\n        return\n    stack = unique(((i,delta)\
+    \ for f,i,_,delta in snapshot['asm_stack_pointer'] if f == m.f),1)\n    stack\
+    \ = {i:values for (i,),values in stack.items()}\n    calls = {}\n    for i in\
+    \ m.ids:\n        if (m.mnemonic(i) != 'call' or not m.shape(i,1) or (i,0) not\
+    \ in m.imm or\n                i in m.calls or i in m.symbols or i in m.conflict):\n\
+    \            continue\n        place = local_stack_result(m,i,stack)\n     \
+    \   if place is not None:\n            calls[i] = (m.imm[i,0][0], *place)\n\
+    \    if not calls:\n        return\n    observations = {}\n    receiver_proofs={}\n\
+    \    token_sites={c for ff,c,*_ in snapshot['private_token_iteration'] if ff==m.f}\n\
+    \    zeroed = {reg for i in m.ids if (reg := flow.zeros(i))}\n    compared =\
+    \ {a for cc,a,b,k in flow.guards.values() if not b and k == 0 and cc in ('eq','ne')}\n\
+    \    for seed,(subtract,count,address,pointer,length,bound) in m.pairs().items():\n\
+    \        starts_at_char = m.ascii_end(subtract,bound,pointer,length)\n     \
+    \   for tag in [None] + sorted(zeroed & compared):\n            states = flow.states(tag,pointer,length,(seed,address,count))\n\
+    \            for call,(target,place,frame,frame_defs) in calls.items():\n  \
+    \              arrivals = [states[call,k] for k in ('input','null','unknown')\
+    \ if (call,k) in states]\n                if call in token_sites and arrivals\
+    \ and all('rdx' in v[3] and 'rcx' in v[4] for v in arrivals):\n            \
+    \        row=(m.f,call,target,pointer,length,place,frame)\n                \
+    \    receiver_proofs.setdefault(call,{}).setdefault(row,[]).append((frame_defs|{seed,subtract},\
+    \ starts_at_char))\n                if arrivals and all('rsi' in v[3] and 'rdx'\
+    \ in v[4] for v in arrivals):\n                    row = (m.f,call,target,pointer,length,place,frame)\n\
+    \                    # The emitted slice uses both this pointer addition and\
+    \ its\n                    # matched length subtraction. Keep only the result-register\n\
+    \                    # copies that actually supplied the hidden write address.\n\
+    \                    evidence = frame_defs | {seed, subtract}\n            \
+    \        observations.setdefault(call,{}).setdefault(row,[]).append(evidence)\n\
+    \    for alternatives in receiver_proofs.values():\n        if len(alternatives)==1:\n\
+    \            row,proofs=next(iter(alternatives.items()))\n            sites,\
+    \ boundaries = zip(*proofs)\n            token_iteration_site(m,flow,snapshot,row,frozenset.intersection(*sites),all(boundaries),out)\n\
+    \    for alternatives in observations.values():\n        if len(alternatives)\
+    \ != 1:\n            continue\n        row, proofs = next(iter(alternatives.items()))\n\
+    \        result.append(row)\n        for instruction in sorted(frozenset.intersection(*proofs)):\n\
+    \            origins.append((m.f, row[1], instruction))\n\nclass InlineSuffixOwner:\n\
+    \    \"\"\"Reconstruct a global byte owner from the empty and allocated paths.\n\
+    \n    Tokens describe machine values, not source names. The capacity and pointer\n\
+    \    used to destroy the old value identify their physical slots in this build.\n\
+    \    The third Vec word is its length. Every stored word is checked on both\
+    \ paths.\n    \"\"\"\n    def __init__(self, machine, snapshot, output):\n \
+    \       self.m = machine\n        self.snapshot = snapshot\n        self.output\
+    \ = output\n        self.pairs = machine.pairs()\n        self.stack = {i:depth\
+    \ for f,i,_,depth in snapshot['asm_stack_pointer'] if f == machine.f}\n\n  \
+    \  def next(self, i):\n        m = self.m\n        edges = list(m.succ.get(i,\
+    \ ()))\n        if len(edges) == 1:\n            side,j = edges[0]\n       \
+    \     if side == 'fallthrough' and sum(m.ins[i][:2]) == m.ins[j][0]:\n     \
+    \           return j\n            if side == 'jump' and m.mnemonic(i) == 'jmp'\
+    \ and m.imm.get((i,0)) == (m.ins[j][0],):\n                return j\n      \
+    \  raise Decline()\n\n    def branches(self, i):\n        m = self.m\n     \
+    \   edges = m.succ.get(i, set())\n        by_side = dict(edges)\n        if\
+    \ (len(edges) != 2 or set(by_side) != {'fallthrough','jump'} or not m.shape(i,1)\n\
+    \                or m.imm.get((i,0)) != (m.ins[by_side['jump']][0],)\n     \
+    \           or sum(m.ins[i][:2]) != m.ins[by_side['fallthrough']][0]):\n   \
+    \         raise Decline()\n        cc = BRANCH.get(m.mnemonic(i))\n        if\
+    \ cc not in ('eq','ne'):\n            raise Decline()\n        return (by_side['jump'],by_side['fallthrough'])\
+    \ if cc=='eq' else (by_side['fallthrough'],by_side['jump'])\n\n    def move(self,\
+    \ env, i):\n        m = self.m\n        dest = m.reg.get((i,0))\n        if\
+    \ (m.mnemonic(i) not in ('mov','movabs') or not m.shape(i,2) or not dest\n \
+    \               or dest[0] not in REGS or dest[1] not in (32,64) or dest[2]\
+    \ != 0):\n            return False\n        rhs = m.gpr(i,1)\n        imm =\
+    \ m.imm.get((i,1))\n        if rhs and dest[1] == 64:\n            value = env.get(rhs)\n\
+    \        elif imm:\n            value = imm[0] & ((1<<dest[1])-1)\n        else:\n\
+    \            return False\n        env[dest[0]] = value\n        return True\n\
+    \n    def entry_values(self, check, pointer, length):\n        m = self.m\n\
+    \        path = []; j = check\n        while j not in self.pairs:\n        \
+    \    pred = m.pred_one(j)\n            if not pred or len(path) >= 96 or pred[0]\
+    \ in path:\n                raise Decline()\n            j = pred[0]\n     \
+    \       path.append(j)\n        seed = j; sub,count,address,p,l,evidence = self.pairs[seed]\n\
+    \        if (p,l) != (pointer,length):\n            raise Decline()\n      \
+    \  offset = m.gpr(sub,1)\n        env = {reg:'length' for reg in REGS if m.origins.get((seed,reg))\
+    \ == {length}}\n        if offset not in (count,address):\n            env[offset]\
+    \ = 'offset'\n        env[count] = 'count'\n        env[address] = 'source'\n\
+    \        for i in reversed(path[:-1]):\n            op = m.mnemonic(i)\n   \
+    \         if op in ('cmp','test','nop') or op.startswith('j'):\n           \
+    \     continue\n            if not self.move(env,i):\n                raise\
+    \ Decline()\n        a,b = m.gpr(check,0),m.gpr(check,1)\n        if not m.shape(check,2):\n\
+    \            raise Decline()\n        if m.mnemonic(check)=='cmp':\n       \
+    \     if not ({env.get(a),env.get(b)} == {'length','offset'}\n             \
+    \       or env.get(a)=='count' and m.imm.get((check,1)) == (0,)):\n        \
+    \        raise Decline()\n        elif not (m.mnemonic(check)=='test' and a\
+    \ and a==b and env.get(a)=='count'):\n            raise Decline()\n        counts\
+    \ = [r for r,v in env.items() if v=='count']\n        if count not in counts\
+    \ and len(counts)!=1:\n            raise Decline()\n        return env, count\
+    \ if count in counts else counts[0], m.ascii_end(sub,evidence,pointer,length)\n\
+    \n    def failure(self, i, env, seen):\n        m = self.m\n        while i\
+    \ not in seen and len(seen)<128:\n            seen.add(i)\n            if m.mnemonic(i)=='call':\n\
+    \                if (m.shape(i,1) and m.one_lib(i)=='alloc::raw_vec::handle_error'\n\
+    \                        and env.get('rdi')==1 and env.get('rsi')=='count'):\n\
+    \                    return\n                break\n            if m.mnemonic(i)\
+    \ not in ('nop','jmp') and not self.move(env,i):\n                break\n  \
+    \          i = self.next(i)\n        raise Decline()\n\n    def copied(self,\
+    \ start, cap, copy, alloc, initial, seen):\n        m = self.m\n        env\
+    \ = dict(initial); i = start\n        allocated = False; nonnull = False; copied\
+    \ = False\n        while i != cap and i not in seen and len(seen)<128:\n   \
+    \         seen.add(i)\n            op = m.mnemonic(i)\n            if op=='call'\
+    \ and m.shape(i,1):\n                lib = m.one_lib(i)\n                if\
+    \ i==alloc and not allocated and lib=='__rustc::__rust_alloc' and env.get('rdi')=='count'\
+    \ and env.get('rsi')==1:\n                    env = {r:v for r,v in env.items()\
+    \ if r in SAVED}\n                    env['rax'] = 'fresh'\n               \
+    \     allocated = True\n                elif i==copy and nonnull and not copied\
+    \ and m.is_copy(i) and [env.get(r) for r in ('rdi','rsi','rdx')]==['fresh','source','count']:\n\
+    \                    env = {r:v for r,v in env.items() if r in SAVED}\n    \
+    \                env['rax'] = 'fresh'\n                    copied = True\n \
+    \               elif lib==MARKER and not allocated:\n                    env\
+    \ = {r:v for r,v in env.items() if r in SAVED}\n                else:\n    \
+    \                raise Decline()\n            elif op in ('test','cmp') and\
+    \ allocated and not nonnull and m.shape(i,2):\n                reg = m.gpr(i,0)\n\
+    \                if (env.get(reg)!='fresh' or\n                        not (op=='test'\
+    \ and reg==m.gpr(i,1) or op=='cmp' and m.imm.get((i,1))==(0,))):\n         \
+    \           raise Decline()\n                branch = self.next(i)\n       \
+    \         failed,normal = self.branches(branch)\n                seen.add(branch)\n\
+    \                self.failure(failed,dict(env),seen)\n                nonnull\
+    \ = True; i = normal\n                continue\n            elif op not in ('nop','jmp')\
+    \ and not self.move(env,i):\n                raise Decline()\n            i\
+    \ = self.next(i)\n        if not copied or i!=cap:\n            raise Decline()\n\
+    \        return env\n\n    def word_at(self, i, operand):\n        m = self.m\n\
+    \        mem = m.mem.get((i,operand))\n        base = m.mreg.get((i,operand,'base'))\n\
+    \        if (m.mnemonic(i)=='mov' and m.shape(i,2) and mem and mem[0]==1 and\
+    \ mem[2]==64\n                and base and base[0] in REGS and base[1:]==(64,0)\n\
+    \                and (i,operand) not in m.segment and (i,operand,'index') not\
+    \ in m.mreg):\n            return base[0],mem[1]\n        raise Decline()\n\n\
+    \    def skip_jumps(self, i, seen):\n        while self.m.mnemonic(i) in ('nop','jmp'):\n\
+    \            if i in seen or len(seen)>=160:\n                raise Decline()\n\
+    \            seen.add(i); i = self.next(i)\n        return i\n\n    def result_tail(self,\
+    \ after, seen, check, size, owner):\n        m = self.m\n        i = self.skip_jumps(after,seen)\n\
+    \        base,offset = self.word_at(i,0)\n        imm = m.imm.get((i,1))\n \
+    \       if base not in SAVED or base==owner or not imm or not 0<=offset<=size-8:\n\
+    \            raise Decline()\n        tag = i; seen.add(i)\n        i = self.skip_jumps(self.next(i),seen)\n\
+    \        if not (m.mnemonic(i)=='mov' and m.shape(i,2) and m.gpr(i,0)=='rax'\
+    \ and m.gpr(i,1)==base):\n            raise Decline()\n        seen.add(i);\
+    \ i = self.next(i)\n        entries = {j for ff,j in self.snapshot['asm_entry']\
+    \ if ff==m.f}\n        if len(entries)!=1:\n            raise Decline()\n  \
+    \      pro = entries.pop(); pushes = []\n        while m.mnemonic(pro)=='push'\
+    \ and m.shape(pro,1):\n            r = m.gpr(pro,0)\n            if r not in\
+    \ SAVED or r in pushes:\n                raise Decline()\n            pushes.append(r);\
+    \ pro = self.next(pro)\n        frame = 0\n        if m.mnemonic(pro)=='sub'\
+    \ and m.reg.get((pro,0))==('rsp',64,0) and m.shape(pro,2):\n            amount\
+    \ = m.imm.get((pro,1))\n            if not amount or not 0 < amount[0] <= 65536:\n\
+    \                raise Decline()\n            frame = amount[0]\n          \
+    \  if not (m.mnemonic(i)=='add' and m.shape(i,2) and self.m.reg.get((i,0))==('rsp',64,0)\n\
+    \                    and m.imm.get((i,1))==(frame,)):\n                raise\
+    \ Decline()\n            seen.add(i); i = self.next(i)\n        depth = -(frame+8*len(pushes))\n\
+    \        if self.stack.get(check)!=depth or self.stack.get(tag)!=depth:\n  \
+    \          raise Decline()\n        for r in reversed(pushes):\n           \
+    \ if not (m.mnemonic(i)=='pop' and m.shape(i,1) and m.gpr(i,0)==r):\n      \
+    \          raise Decline()\n            seen.add(i); i = self.next(i)\n    \
+    \    if not (m.mnemonic(i)=='ret' and m.shape(i,0) and self.stack.get(i)==0):\n\
+    \            raise Decline()\n        seen.add(i)\n        return tag,i,base,offset,str(imm[0]&MASK)+'u64'\n\
+    \n    def replacement(self, copy, alloc, pointer, length, drop, cap, base, off,\
+    \ kind, size):\n        m = self.m\n        if base not in SAVED or self.next(copy)!=cap:\n\
+    \            raise Decline()\n        others = [p for p,_ in m.pred.get(cap,())\
+    \ if p!=copy]\n        if len(others)!=1:\n            raise Decline()\n   \
+    \     branch = others[0]; empty,nonempty = self.branches(branch)\n        check\
+    \ = m.straight(branch)\n        if empty!=cap or check is None or m.mnemonic(check)\
+    \ not in ('cmp','test'):\n            raise Decline()\n        initial,count,ascii_end\
+    \ = self.entry_values(check,pointer,length)\n        if kind=='string' and not\
+    \ ascii_end:\n            raise Decline()\n        seen = {check,branch}\n \
+    \       filled = self.copied(nonempty,cap,copy,alloc,initial,seen)\n       \
+    \ first_store = self.next(drop)\n        # call_shape already verified the two\
+    \ comparisons, their join and\n        # the exact three deallocation arguments.\
+    \ Collect only this diamond.\n        todo=[cap]; diamond=set()\n        while\
+    \ todo:\n            i=todo.pop()\n            if i==first_store or i in diamond:\n\
+    \                continue\n            if i in seen or len(diamond)>=16 or i\
+    \ in m.landings:\n                raise Decline()\n            diamond.add(i)\n\
+    \            todo.extend(j for _,j in m.succ.get(i,()))\n        if drop not\
+    \ in diamond:\n            raise Decline()\n        seen.update(diamond)\n \
+    \       writes={}; i=first_store\n        for _ in range(3):\n            addr,disp\
+    \ = self.word_at(i,0); r=m.gpr(i,1)\n            if addr!=base or r not in SAVED\
+    \ or disp in writes:\n                raise Decline()\n            writes[disp]\
+    \ = (initial.get(r),filled.get(r))\n            seen.add(i); i = self.next(i)\n\
+    \        if writes != {off:('count','count'),off+8:(1,'fresh'),off+16:('count','count')}:\n\
+    \            raise Decline()\n        tag,ret,hidden,dest,k = self.result_tail(i,seen,check,size,base)\n\
+    \        return (m.f,check,drop,tag,ret,base,hidden,off,dest,k,kind,pointer,length),count,seen\n\
+    \n    def analyze(self):\n        m = self.m; s=self.snapshot; out=self.output\n\
+    \        if not self.pairs or not m.complete_entries or not complete_borrow_dispatch(m,s):\n\
+    \            return\n        fields=owned_byte_fields(s,m.f,with_types=True)\n\
+    \        if not fields:\n            return\n        types={n:(k,name,size,a)\
+    \ for n,k,name,size,a in s['declared_type']}\n        params={j:t for f,j,_,t,_\
+    \ in s['declared_param'] if f==m.f}\n        results=[types[t][2] for f,t,_\
+    \ in s['declared_result'] if f==m.f and t in types]\n        if set(params)!={0,1}\
+    \ or len(results)!=1:\n            return\n        byte_string=types.get(params[1])==('&str','&str',16,8)\n\
+    \        args=[t for n,j,t in s['declared_type_arg'] if n==params[1] and j==0]\n\
+    \        byte_slice=(types.get(params[1],())[:1]==('&[]',) and len(args)==1\
+    \ and types.get(args[0])==('primitive','u8',1,1))\n        if not (byte_string\
+    \ or byte_slice):\n            return\n        drops=OwnedFieldDrop(m,s,out['bounded_suffix_copy'])\n\
+    \        shapes={(cap,ptr,niche) for cap,ptr,niche,_ in fields}\n        for\
+    \ f,drop,_,off in out['owned_byte_field_deallocation']:\n            if f!=m.f:\n\
+    \                continue\n            shape=drops.call_shape(drop,shapes)\n\
+    \            if not shape:\n                continue\n            cap,base,disp=shape\n\
+    \            kinds={k for c,p,_,k in fields if c==disp and p==disp+8}\n    \
+    \        if disp!=off or len(kinds)!=1:\n                continue\n        \
+    \    kind=kinds.pop()\n            if kind=='string' and not byte_string:\n\
+    \                continue\n            for ff,copy,alloc,p,l in out['bounded_suffix_copy']:\n\
+    \                if ff!=m.f or (p,l)!=('rdx','rcx'):\n                    continue\n\
+    \                try:\n                    row,count,seen=self.replacement(copy,alloc,p,l,drop,cap,base,off,kind,results[0])\n\
+    \                except Decline:\n                    continue\n           \
+    \     out['suffix_owner_assignment'].append(row)\n                out['inline_owner_count'].append((m.f,row[1],count))\n\
+    \                out['suffix_assignment_instruction'].extend((m.f,row[1],i)\
+    \ for i in sorted(seen))\n\ndef token_receiver_prefix(m,flow,call,booleans):\n\
+    \    \"\"\"Only the real save area and declared boolean fields can have been\n\
+    \    written before this call. Track the exclusive receiver on every path.\"\
+    \"\"\n    entry,=flow.entry\n    prologue=set()\n    j=entry; pushed=[]\n  \
+    \  while m.mnemonic(j)=='push' and m.shape(j,1) and m.gpr(j,0) in SAVED:\n \
+    \       reg=m.gpr(j,0)\n        if reg in pushed:raise Decline()\n        pushed.append(reg);prologue.add(j)\n\
+    \        edges=list(m.succ.get(j,()))\n        if len(edges)!=1 or edges[0][0]!='fallthrough':raise\
+    \ Decline()\n        j=edges[0][1]\n    if (m.mnemonic(j)=='sub' and m.shape(j,2)\
+    \ and m.reg.get((j,0))==('rsp',64,0) and\n            (amount:=m.imm.get((j,1)))\
+    \ and 0<amount[0]<=4096):\n        prologue.add(j)\n    seen=set();pending=[call]\n\
+    \    while pending:\n        i=pending.pop()\n        if i in seen:continue\n\
+    \        if i in flow.nonordinary or i in m.landings:raise Decline()\n     \
+    \   seen.add(i);pending.extend(p for p,_ in m.pred.get(i,()))\n    if entry\
+    \ not in seen:raise Decline()\n    live={entry:{'rsi'}};todo=deque((entry,))\n\
+    \    while todo:\n        i=todo.popleft();before=live[i]\n        if i==call:continue\n\
+    \        op=m.mnemonic(i); dst=m.gpr(i,0); src=m.gpr(i,1)\n        changed=set(m.written.get(i,()))\n\
+    \        if i in prologue or op in ('cmp','test','nop') or op.startswith('j'):\n\
+    \            pass\n        elif op=='call' and m.one_lib(i) in GuardedByteInput.byte_search:\n\
+    \            changed|=set(REGS)-SAVED\n        elif op=='mov' and m.shape(i,2)\
+    \ and (i,0) in m.mem:\n            base=m.mreg.get((i,0,'base')); scale,disp,bits=m.mem[i,0]\n\
+    \            if (not base or base[1:]!=(64,0) or base[0] not in before or (i,0,'index')\
+    \ in m.mreg or\n                    (i,0) in m.segment or (scale,bits)!=(1,8)\
+    \ or disp not in booleans or\n                    m.imm.get((i,1)) not in ((0,),(1,))):\n\
+    \                raise Decline()\n        elif (op in ('mov','movabs','movzx','movsx','movsxd','lea','add','sub','and','or','xor','inc','dec','shl','shr','sar')\n\
+    \              and (r:=m.reg.get((i,0))) and r[0] in REGS):\n            changed.add(r[0])\n\
+    \        else:raise Decline()\n        after=before-changed\n        if op=='mov'\
+    \ and dst and src in before and m.shape(i,2):\n            after.add(dst)\n\
+    \        for _,n in m.succ.get(i,()):\n            if n not in seen:continue\n\
+    \            meet=after if n not in live else live[n]&after\n            if\
+    \ n not in live or live[n]!=meet:\n                live[n]=set(meet);todo.append(n)\n\
+    \    if 'rsi' not in live.get(call,()):raise Decline()\n    return -8*len(pushed)\n\
+    \n\n\ndef token_success_tail(tail, call, place, frame, tagoff, tag, size, visited):\n\
+    \    \"\"\"Interpret only the tag transport on a proven normal completion. The\n\
+    \    tag may be reloaded and compared again after a compiler-generated join.\"\
+    \"\"\n    m=tail.m\n    words={}\n    flags=None\n    observed=False\n    pc=tail.next(call)\n\
+    \    seen=set()\n    def operand(site, slot):\n        imm=m.imm.get((site,slot))\n\
+    \        if imm is not None:return imm[0]&MASK,False\n        reg=m.gpr(site,slot)\n\
+    \        if reg in words:return words[reg]\n        mem=m.mem.get((site,slot))\n\
+    \        if (mem==(1,place+tagoff-frame,64) and m.mreg.get((site,slot,'base'))==('rsp',64,0)\n\
+    \                and (site,slot,'index') not in m.mreg and (site,slot) not in\
+    \ m.segment\n                and tail.stack.get(site)==frame):\n           \
+    \ return tag,True\n        raise Decline()\n    while len(seen)<32:\n      \
+    \  if pc in seen:raise Decline()\n        seen.add(pc)\n        op=m.mnemonic(pc)\n\
+    \        if op in ('mov','movabs') and (reg:=m.gpr(pc,0)) is not None and reg\
+    \ not in SAVED and m.shape(pc,2):\n            words[reg]=operand(pc,1)\n  \
+    \      elif op=='cmp' and m.shape(pc,2):\n            a,ta=operand(pc,0);b,tb=operand(pc,1)\n\
+    \            flags=a==b\n            # The selector must actually read the callee's\
+    \ discriminant;\n            # later comparisons can also use constants on the\
+    \ selected arm.\n            if (ta and not tb and b==tag) or (tb and not ta\
+    \ and a==tag):\n                tag_flags=True\n            else:tag_flags=False\n\
+    \        elif op in ('je','jz','jne','jnz') and flags is not None:\n       \
+    \     equal,different=tail.branches(pc)\n            observed|=tag_flags\n \
+    \           visited.add(pc)\n            pc=equal if flags else different\n\
+    \            continue\n        elif op=='nop' or op=='jmp':\n            pass\n\
+    \        else:\n            if not observed:raise Decline()\n            return\
+    \ tail.result_tail(pc,visited,call,size,'rsi')\n        visited.add(pc)\n  \
+    \      pc=tail.next(pc)\n    raise Decline()\n\n\ndef token_iteration_site(m,flow,snapshot,row,proof,starts_at_char,out):\n\
+    \    _,call,entry,p,l,place,frame=row\n    if (p,l)!=('rdx','rcx'):return\n\
+    \    booleans=token_bool_offsets(snapshot,m.f)\n    types={t:(k,size) for t,k,_,size,_\
+    \ in snapshot['declared_type']}\n    params=sorted((idx,t) for f,idx,_,t,_ in\
+    \ snapshot['declared_param'] if f==m.f)\n    sizes=[types[t][1] for f,t,_ in\
+    \ snapshot['declared_result'] if f==m.f and types[t][0] in ('struct','enum','tuple')]\n\
+    \    if (len(sizes)!=1 or sizes[0]<=16 or len(params)!=2 or [i for i,_ in params]!=[0,1]\
+    \ or\n            types.get(params[0][1])!=('&mut',8) or types.get(params[1][1])\
+    \ not in (('&str',16),('&[]',16))):\n        return\n    arms={}\n    for f,site,target,sep,key,changes,off,tag\
+    \ in snapshot['private_token_iteration']:\n        if (f,site,target)!=(m.f,call,entry):continue\n\
+    \        effects=[tuple(map(int,x.split('='))) for x in changes.split(',') if\
+    \ x]\n        if not all(offset in booleans and bit in (0,1) for offset,bit\
+    \ in effects):continue\n        arms.setdefault((sep,off,int(tag)),[]).append((bytes.fromhex(key),effects))\n\
+    \    if len(arms)!=1:return\n    (sep,tagoff,tag),cases=next(iter(arms.items()))\n\
+    \    try:\n        saved_start=token_receiver_prefix(m,flow,call,booleans)\n\
+    \        if not frame<=place<=place+tagoff<=saved_start-8:return\n        tail=InlineSuffixOwner(m,snapshot,{})\n\
+    \        visited=set(proof)|{call}\n        store,returned,base,offset,_=token_success_tail(tail,call,place,frame,tagoff,tag,sizes[0],visited)\n\
+    \    except Decline:\n        return\n    def pattern(data):\n        return\
+    \ 'b\"'+''.join(chr(x) if 32<=x<127 and x not in (34,36,92,123,125) else '\\\
+    \\x%02x'%x for x in data)+'\"'\n    pieces=[]\n    for key,writes in sorted(cases):\n\
+    \        body=' '.join('unsafe { ::core::ptr::write_unaligned(((@{record}) as\
+    \ usize).wrapping_add('+str(off)+\n                      'usize) as *mut u8,\
+    \ '+str(bit)+'u8); }' for off,bit in writes)\n        pieces.append(pattern(key)+'\
+    \ => { '+body+' },')\n    template=('({ let input_bytes: &[u8] = p_@{source}.as_ref();\
+    \ let count = (@{count}) as usize; '\n              'let start = input_bytes.len().checked_sub(count).expect(\"\
+    suffix exceeds input\"); '\n              'for token in input_bytes[start..].split(|byte|\
+    \ *byte == '+str(sep)+'u8) { match token { '+\n              ' '.join(pieces)+'\
+    \ _ => ::core::panic!(\"unresolved token\"), } } 0u64 })').replace('@{',chr(36)+'{')\n\
+    \    str_separator = sep if starts_at_char and 0 <= sep < 128 and types[params[1][1]][0]=='&str'\
+    \ else -1\n    out['token_receiver_window'].append((m.f,call,entry,place,frame,str_separator))\n\
+    \    out['token_receiver_effect'].append((m.f,call,store,returned,base,offset,p,l,template))\n\
+    \    out['token_receiver_instruction'].extend((m.f,call,i) for i in sorted(visited))\n\
+    \ndef token_bool_offsets(snapshot, function):\n    \"\"\"Offsets available for\
+    \ byte writes without a pointer dereference.\n    The renderer separately checks\
+    \ accessibility of the eventual Rust path.\"\"\"\n    types={t:(k,n,w,a) for\
+    \ t,k,n,w,a in snapshot['declared_type']}\n    refs=[t for f,j,_,t,_ in snapshot['declared_param']\
+    \ if f==function and j==0]\n    if len(refs)!=1 or types.get(refs[0],())[:1]!=('&mut',):return\
+    \ set()\n    roots=[c for t,j,c in snapshot['declared_type_arg'] if t==refs[0]\
+    \ and j==0]\n    if len(roots)!=1:return set()\n    fields={}\n    for node,_,_,child,off,w,_\
+    \ in snapshot['declared_field']:\n        fields.setdefault(node,[]).append((off,w,child))\n\
+    \    booleans=set();work=[(roots[0],0,frozenset())];visits=0\n    while work\
+    \ and visits<512:\n        node,base,seen=work.pop();visits+=1\n        k,_,extent,_=types[node]\n\
+    \        if node in seen or k!='struct' or not 0<extent<=65536:continue\n  \
+    \      members=sorted((off,w,child) for off,w,child in fields.get(node,()) if\
+    \ w)\n        if any(off<0 or w<=0 or off+w>extent or w!=types[child][2] for\
+    \ off,w,child in members):continue\n        if any(a+w>b for (a,w,_),(b,_,_)\
+    \ in zip(members,members[1:])):continue\n        for off,w,child in members:\n\
+    \            if types[child][:3]==('primitive','bool',1) and types[child][3]\
+    \ in (-1,1):booleans.add(base+off)\n            elif types[child][0]=='struct':work.append((child,base+off,seen|{node}))\n\
+    \    return booleans\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_edge
+- asm_entry
+- asm_has_memory_segment
+- asm_inst
+- asm_jump_case
+- asm_jump_partial
+- asm_jump_table
+- asm_mem_reg
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_edge
+- asm_register_written
+- asm_stack_access
+- asm_stack_pointer
+- asm_target
+- borrow_exact_origin
+- borrow_isolated_byte_search
+- borrow_slice
+- borrow_string
+- capstone_operand
+- capstone_operand_register
+- capstone_prefix
+- capstone_x86
+- closed_optional_buffer_drop
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- fh_init_range
+- fh_init_step
+- fh_store
+- private_byte_copy_callee
+- private_token_iteration
+- unwind_entries_complete
+- unwind_landing_entry
+outputs:
+- aligned_input_clone
+- aligned_literal_initialization
+- bounded_suffix_copy
+- bounded_suffix_origin
+- bounded_suffix_stack_call
+- bounded_suffix_stack_origin
+- guarded_byte_input_read
+- guarded_suffix_call
+- inline_owner_count
+- owned_byte_field_deallocation
+- private_constant_store_edge
+- suffix_assignment_instruction
+- suffix_owner_assignment
+- token_receiver_effect
+- token_receiver_instruction
+- token_receiver_window
+- whole_byte_result_candidate
+- whole_byte_tagged_exit
+phase: compute
+role: analysis
+vocabulary: []

@@ -1,0 +1,245 @@
+control: imperative
+group: formatting and strings
+guideline: Convert complete joint format-setup cases from the pinned core 1.99 options
+  representation into Rust format-string syntax. Preserve piece order, escape literal
+  braces, retain explicit argument identity through a dense ordinal map, and quote
+  Unicode and control characters as Rust string data. Format flags and traits determine
+  the syntax mechanically. Refuse conflicting or missing pieces, unsupported indirect
+  counts, ambiguous or unrepresentable flag combinations and incomplete predecessor
+  enumeration. A case remains conditional on its ordinary predecessor choices; this
+  stage proves no branch feasibility, valid argument value, pointee initialization,
+  nominal owner, lifetime, ownership, call effect or target coverage. Replacing
+  an entire formatting call additionally requires every case and independent semantic
+  proofs. Tokens are Rust literal syntax, not escaped learned-template transport.
+implementation:
+  inputs:
+    fmt_variant_argument:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: argument
+      type: int
+    - name: data_kind
+      type: str
+    - name: data
+      type: int
+    - name: callback
+      type: int
+    - name: type
+      type: str
+    - name: trait
+      type: str
+    - name: pointer_offset
+      type: int
+    - name: length_offset
+      type: int
+    fmt_variant_literal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: text
+      type: str
+    fmt_variant_partition:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: recovered
+      type: int
+    - name: refused
+      type: int
+    - name: complete
+      type: bool
+    fmt_variant_piece:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: argument
+      type: int
+    - name: flags
+      type: int
+    - name: width
+      type: int
+    - name: precision
+      type: int
+    - name: width_indirect
+      type: bool
+    - name: precision_indirect
+      type: bool
+    fmt_variant_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: reason
+      type: str
+    fmt_variant_template:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: address
+      type: int
+    - name: representation
+      type: str
+    - name: encoded_length
+      type: int
+  language: python
+  outputs:
+    fmt_syntax_argument:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: source_argument
+      type: int
+    fmt_syntax_refusal:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: variant
+      type: int
+    - name: reason
+      type: str
+    fmt_syntax_template:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: variant
+      type: int
+    - name: format_text
+      type: str
+    - name: rust_token
+      type: str
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Spell complete, jointly recovered pinned format options as Rust\
+    \ syntax.\n\nThis is a text conversion of conditional analysis facts. It establishes\
+    \ no\nargument value, lifetime, ownership, reachable path, formatting effect\
+    \ or target\ncoverage. Call replacement requires those independent proofs and\
+    \ every case.\n\"\"\"\n\nTRAITS = {'Display': '', 'Debug': '?', 'LowerHex':\
+    \ 'x', 'UpperHex': 'X',\n          'Binary': 'b', 'Octal': 'o', 'LowerExp':\
+    \ 'e', 'UpperExp': 'E'}\n\n\nclass Refusal(Exception):\n    pass\n\n\ndef require(condition,\
+    \ reason):\n    if not condition:\n        raise Refusal(reason)\n\n\ndef rust_string(text):\n\
+    \    out = ['\"']\n    for char in text:\n        if char == '\\\\':\n     \
+    \       out.append('\\\\\\\\')\n        elif char == '\"':\n            out.append('\\\
+    \\\"')\n        elif char == '\\n':\n            out.append('\\\\n')\n     \
+    \   elif char == '\\r':\n            out.append('\\\\r')\n        elif char\
+    \ == '\\t':\n            out.append('\\\\t')\n        elif char == '\\0':\n\
+    \            out.append('\\\\0')\n        elif not char.isprintable():\n   \
+    \         out.append('\\\\u{' + format(ord(char), 'x') + '}')\n        else:\n\
+    \            out.append(char)\n    return ''.join(out) + '\"'\n\n\ndef options(trait,\
+    \ flags, width, precision, indirect_width, indirect_precision):\n    \"\"\"\
+    Inverse of representable pinned core::fmt::FormattingOptions fields.\"\"\"\n\
+    \    require(trait in TRAITS, 'formatter trait has no supported Rust format\
+    \ spelling')\n    require(not indirect_width and not indirect_precision,\n \
+    \           'indirect format counts have no recovered value binding')\n    require(0\
+    \ <= flags < (1 << 31) and 0 <= width <= 65535 and 0 <= precision <= 65535,\n\
+    \            'format option fields are outside the pinned representation')\n\
+    \    fill_code = flags & ((1 << 21) - 1)\n    require(fill_code <= 0x10ffff\
+    \ and not 0xd800 <= fill_code <= 0xdfff,\n            'format fill is not a\
+    \ Unicode scalar')\n    fill, alignment = chr(fill_code), flags >> 29\n    plus,\
+    \ minus = bool(flags & (1 << 21)), bool(flags & (1 << 22))\n    alternate, zero\
+    \ = bool(flags & (1 << 23)), bool(flags & (1 << 24))\n    lower, upper = bool(flags\
+    \ & (1 << 25)), bool(flags & (1 << 26))\n    has_width, has_precision = bool(flags\
+    \ & (1 << 27)), bool(flags & (1 << 28))\n    require(not (plus and minus), 'simultaneous\
+    \ sign flags have no exact Rust spelling')\n    require(not (lower and upper)\
+    \ and (trait == 'Debug' or not (lower or upper)),\n            'debug hexadecimal\
+    \ flags disagree with the formatter trait')\n    require(has_width or width\
+    \ == 0, 'inactive format width is nonzero')\n    require(has_precision or precision\
+    \ == 0, 'inactive format precision is nonzero')\n    require(alignment != 3\
+    \ or fill == ' ',\n            'nondefault fill without alignment has no exact\
+    \ Rust spelling')\n    require(alignment == 3 or fill not in '{}',\n       \
+    \     'brace fill has no supported Rust format-string spelling')\n    require(not\
+    \ has_width or width != 0 or zero,\n            'literal zero width without\
+    \ zero-padding has ambiguous Rust spelling')\n    parts = []\n    if alignment\
+    \ != 3:\n        parts.append(('' if fill == ' ' else fill) + '<>^'[alignment])\n\
+    \    if plus:\n        parts.append('+')\n    elif minus:\n        parts.append('-')\n\
+    \    if alternate:\n        parts.append('#')\n    if zero:\n        parts.append('0')\n\
+    \    if has_width:\n        parts.append(str(width))\n    if has_precision:\n\
+    \        parts.append('.' + str(precision))\n    parts.append(('x' if lower\
+    \ else 'X' if upper else '') + TRAITS[trait])\n    return ''.join(parts)\n\n\
+    \ndef transform(snapshot):\n    out = {'fmt_syntax_template': [], 'fmt_syntax_argument':\
+    \ [], 'fmt_syntax_refusal': []}\n    tables = {}\n    for name in ('fmt_variant_template',\
+    \ 'fmt_variant_argument',\n                 'fmt_variant_literal', 'fmt_variant_piece',\
+    \ 'fmt_variant_refusal'):\n        grouped = tables[name] = {}\n        for\
+    \ row in snapshot[name]:\n            grouped.setdefault(tuple(row[:3]), set()).add(tuple(row[3:]))\n\
+    \    partitions = {}\n    for f, call, recovered, refused, complete in snapshot['fmt_variant_partition']:\n\
+    \        partitions.setdefault((f, call), set()).add((recovered, refused, complete))\n\
+    \    for key, templates in sorted(tables['fmt_variant_template'].items()):\n\
+    \        try:\n            require(len(templates) == 1, 'joint format case has\
+    \ conflicting template records')\n            require(not tables['fmt_variant_refusal'].get(key),\n\
+    \                    'joint format case also carries a recovery refusal')\n\
+    \            partition = partitions.get(key[:2], set())\n            require(len(partition)\
+    \ == 1 and next(iter(partition))[2],\n                    'joint format predecessor\
+    \ enumeration is incomplete')\n            address, representation, size = next(iter(templates))\n\
+    \            require(representation in ('program', 'static_str'),\n        \
+    \            'joint format case has an unknown representation')\n          \
+    \  arguments = {}\n            for row in tables['fmt_variant_argument'].get(key,\
+    \ set()):\n                index = row[0]\n                require(index >=\
+    \ 0 and index not in arguments,\n                        'joint format argument\
+    \ has a negative index or conflicting records')\n                arguments[index]\
+    \ = row\n            pieces = {}\n            for position, text in tables['fmt_variant_literal'].get(key,\
+    \ set()):\n                require(position >= 0 and position not in pieces,\n\
+    \                        'joint format literal pieces conflict')\n         \
+    \       pieces[position] = ('literal', text)\n            used = set()\n   \
+    \         for row in tables['fmt_variant_piece'].get(key, set()):\n        \
+    \        position, index = row[:2]\n                require(position >= 0 and\
+    \ position not in pieces,\n                        'joint format argument pieces\
+    \ conflict')\n                require(index in arguments, 'format piece lacks\
+    \ a complete argument binding')\n                pieces[position] = ('argument',\
+    \ row[1:])\n                used.add(index)\n            require(sorted(pieces)\
+    \ == list(range(len(pieces))),\n                    'joint format pieces do\
+    \ not form one contiguous sequence')\n            require(used == set(arguments),\n\
+    \                    'joint format case contains unused or missing argument\
+    \ records')\n            require(representation != 'static_str' or not used,\n\
+    \                    'static format string contains an argument piece')\n  \
+    \          indices = {index: ordinal for ordinal, index in enumerate(sorted(used))}\n\
+    \            text = []\n            for position in range(len(pieces)):\n  \
+    \              kind, value = pieces[position]\n                if kind == 'literal':\n\
+    \                    text.append(value.replace('{', '{{').replace('}', '}}'))\n\
+    \                else:\n                    index, flags, width, precision,\
+    \ wi, pi = value\n                    trait = arguments[index][5]\n        \
+    \            spec = options(trait, flags, width, precision, wi, pi)\n      \
+    \              text.append('{' + str(indices[index]) + (':' + spec if spec else\
+    \ '') + '}')\n            spelling = ''.join(text)\n            out['fmt_syntax_template'].append((*key,\
+    \ spelling, rust_string(spelling)))\n            out['fmt_syntax_argument'].extend((*key,\
+    \ ordinal, index)\n                for index, ordinal in sorted(indices.items(),\
+    \ key=lambda pair: pair[1]))\n        except Refusal as error:\n           \
+    \ out['fmt_syntax_refusal'].append((*key, str(error)))\n    return out\n"
+inputs:
+- fmt_variant_argument
+- fmt_variant_literal
+- fmt_variant_partition
+- fmt_variant_piece
+- fmt_variant_refusal
+- fmt_variant_template
+outputs:
+- fmt_syntax_argument
+- fmt_syntax_refusal
+- fmt_syntax_template
+phase: compute
+role: analysis
+vocabulary: []

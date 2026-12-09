@@ -1,0 +1,158 @@
+# The reader's contract.  Trusted code publishes these relations and no
+# stage owns, states or derives one: every capstone_* and data_* relation is
+# reserved.  The revision hashes the relations with their columns, the
+# reserved families and the unrouted list (empty), never the prose
+# (rlcrafter.steps.interface_contract); the capstone_* columns are checked
+# against rlcrafter/reader/capstone_input.py COLUMNS whenever a stage set is
+# built, so the two cannot drift.
+version: 1
+
+summary: >-
+  The stripped-ELF reader supplies complete facts for one selected function:
+  capstone_* instruction and decode metadata, capstone_entry for its entry,
+  and data_span metadata for readable non-executable data. Learner-authored
+  reader clauses select additional stripped-image evidence and load it as
+  declared input facts before stage execution. Trusted capstone_* and data_*
+  relations stay reserved. Learned stages declare the relations they read.
+
+prose: |-
+  The reader is trusted code (rlcrafter/reader/capstone_input.py). Learning
+  and evaluation execute one function per input (DESIGN 20.68, 20.70).
+  Preparation binds one entry and its body from a stripped x86-64 ELF.
+  capstone_entry(Binary, Address) names that sole entry. The facts include
+  its complete decoded body and call-target addresses. In function_context,
+  data_span metadata is present; reader clauses selectively load bytes and other
+  bodies as additional input relations (binary_context.yaml). Imperative v2
+  passes may also query context at runtime. Extra context never changes target
+  coverage. Combined target inputs are refused.
+  The source types and body semantics remain predictions for the rules, except
+  where an input carries its declared interface (contracts/declared.yaml).
+
+  The final Rust output is bound directly to the input entry, with the
+  FunctionPlan and its emission link. No private IR stage and no asm_scope
+  row is prescribed: the learner adds, edits and deletes its own stages and
+  declares this evidence as inputs. No nearest-address or signature fallback
+  exists. Each instruction is a linear-sweep decode with its original
+  file-position id and bytes, or an explicit capstone_undecoded span. Reader
+  clauses run against the complete stripped image.
+
+  Basic analysis (Chang, 2026-10-07): what follows from the decode is
+  published rather than left to be re-derived. capstone_flow(Instruction,
+  Kind, Target) is a successor the reader computed: Kind fallthrough, jump
+  (a direct jump's target), call (a direct call's target) or table (one
+  entry of a jump table read as LLVM lays tables out, absolute or relative
+  to the table); an indirect transfer with no readable table has only its
+  fallthrough, a return or trap none. capstone_reference(Instruction,
+  Position, Address) resolves a rip-relative memory operand to its absolute
+  address. capstone_flag_effect(Instruction, Field, Flag, Effect) decodes
+  the eflags and fpu_flags masks with Capstone's own constant names (Flag CF,
+  Effect modify, test, reset, set, undefined or prior); the raw masks stay in
+  capstone_flag_bits. Kind, Field, Flag and Effect are language cells;
+  targets and addresses are program data.
+
+  What Capstone says about an instruction is the instruction set's own
+  definition and is published whole: its canonical name (capstone_name), its
+  groups, its implicit and combined register accesses, its typed operands and
+  memory-address components, its prefixes and opcode bytes, the x86 encoding
+  fields (REX, ModRM, SIB, displacement and immediate offsets and sizes, SIMD
+  control fields), the eflags and fpu_flags bitmasks as hex, and any error the
+  detail API raised. Mnemonics, instruction and group names, register names and
+  ids, operand kinds, access modes and encoding field names are language: a
+  clause may name them, and the anti-enumeration guard exempts them. Ids, addresses, immediates, displacements and bytes are program data, which
+  the anti-enumeration guard refuses a clause for pinning
+  (RLCRAFTER_STAGING_GUARD).
+
+  capstone_text is the instruction line as Capstone printed it, its mnemonic
+  and its operands; a stage may declare it as an input.
+
+  data_span describes the allocated, non-executable sections
+  uninterpreted, beside capstone_bytes: data_span(Binary, Section, Address,
+  Size, Writable, Initialized) is one row per section of nonzero size, Section
+  its ELF name (a language cell), Writable its SHF_WRITE flag, Initialized
+  false for a NOBITS section such as .bss. data_byte(Binary, Address, Value)
+  remains reserved but is not populated for function_context inputs; loaders
+  choose which bytes to expose in their own declared relations.
+  A Rust string literal is a pointer and a length into .rodata,
+  a format string is pieces, a jump table is data: which bytes are an object,
+  a string or a table is a claim the rules make. The columns are this
+  contract's; the reader publishes these rows for every function input.
+
+  Reader clauses (Chang, 2026-10-07: "provide a capstone interface and allow
+  llms to add initial fact ... as long as it is from stripped binary";
+  DESIGN.md 14). What the reader above withholds -- the dynamic symbols and
+  relocations, the unwind tables, the exception tables, anything else the
+  stripped binary holds -- an independent loader may select: a .code python
+  ... .endcode block in readers.dl declares RELATIONS = {relation:
+  (column, ...)} and defines read(image, cs), and trusted code runs it in a
+  sandbox before any stage, cached by reader content, binary and target bounds,
+  with image the complete stripped ELF (image.sections with
+  their names, addresses, flags and bytes; image.read(address, size);
+  image.decode(address, size) with the reader's Capstone configuration;
+  image.entry, image.end (exclusive), image.ranges (address, size),
+  image.symbols(), image.relocations(), image.machine, image.elf_type,
+  image.entry_point) and cs the
+  capstone module, nothing else: no file, no environment, no process, no
+  other binary. image.row(relation, *values) emits one row; the rows enter
+  the function program as frontend facts beside these. Every consuming compute/resolve
+  stage declares the relation in its inputs, whether implemented in Datalog or Python;
+  loaders belong to no stage and grant no implicit reads.
+  edit_reader publishes these loaders without substep, and load_input
+  shows their selected facts, schemas and full diagnostic receipts. image.note(text)
+  retains the complete text; notes also stream to stderr so a stopped reader's
+  captured output survives. Diagnostic prints, stderr and full exception tracebacks
+  reach the learner without internal line or character truncation; observation
+  paging bounds a reading, not the stored diagnostics. Cached rows retain their
+  diagnostics. inspect_pipeline evaluates candidates through this same loading
+  boundary. A reader clause is part of the rule base -- published directly,
+  evaluated, edited, read and replayed by the same operations, identified by
+  reader: over its text. read_rules and read_guidance list loaders separately.
+  No stage may declare a reader relation as output or vocabulary, derive it in
+  Datalog or publish it imperatively. Removing or renaming a consumed relation
+  requires updating its consumers in the same edit_rule batch. Deleting a stage
+  does not delete a loader. The policy (rlcrafter/reader/extension.py) refuses by name a block
+  that imports beyond capstone, struct, re and the pure stdlib helpers,
+  names open/exec/eval/getattr and their kin, reaches for a dunder
+  attribute, or writes an integer literal that looks like one program's
+  address; the sandbox refuses a run past reader.extension_seconds or
+  reader.extension_memory_mib. There is no row-count, source-length or column-count
+  ceiling; complete declared relations are returned.
+
+  The machine description (rlcrafter/reader/machine.py: x86-64 Linux under the
+  System V convention) is the one place trusted code names registers, flags,
+  condition codes, prefixes and mnemonic spellings. Its register file, flag
+  names, condition codes and calling-convention tables are language data a
+  stage may state as vocabulary under names of its own, and its register
+  names are exempt from the anti-enumeration guard.
+
+  A compute or resolve stage may read these relations; an emit stage's relation
+  inputs come from resolve or emit (contracts/resolve.yaml). Imperative v2 binary
+  queries are a separate capability available in every relation phase.
+
+relations:
+  capstone_binary: binary name version architecture bits
+  capstone_instruction: binary instruction address size opcode_id mnemonic
+  capstone_name: instruction name
+  capstone_text: instruction mnemonic operands
+  capstone_bytes: binary address bytes
+  capstone_undecoded: binary address bytes
+  capstone_group: instruction position group_id group_name
+  capstone_register_access: instruction source access position register_id register
+  capstone_detail_error: instruction operation message
+  capstone_operand: instruction position type_id kind size access avx_bcast avx_zero_opmask
+  capstone_operand_register: instruction position register_id register
+  capstone_operand_immediate: instruction position value
+  capstone_operand_memory: instruction position segment_id base_id index_id scale displacement
+  capstone_operand_memory_register: instruction position role register_id register
+  capstone_prefix: instruction position value
+  capstone_opcode: instruction position value
+  capstone_x86: instruction field value
+  capstone_x86_register: instruction field register_id register
+  capstone_flag_bits: instruction field hex_value
+  capstone_entry: binary address
+  capstone_flow: instruction kind target
+  capstone_reference: instruction position address
+  capstone_flag_effect: instruction field flag effect
+  data_span: binary section address size writable initialized
+  data_byte: binary address value
+
+reserved_prefixes: capstone_ data_

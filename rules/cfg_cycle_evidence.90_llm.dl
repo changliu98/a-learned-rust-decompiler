@@ -1,0 +1,17 @@
+cgc_vertex(F,I,A) :- asm_inst(F,I,A,_,_).
+
+cgc_graph(F,I,J) :- asm_edge(F,I,_,J), cgc_vertex(F,I,_), cgc_vertex(F,J,_).
+
+cgc_graph(F,I,J) :- asm_jump_case(F,I,_,J), cgc_vertex(F,I,_), cgc_vertex(F,J,_).
+
+cgc_root(F,R,A) :- cgc_graph(F,P,R), cgc_vertex(F,P,B), cgc_vertex(F,R,A), B >= A.
+
+cgc_forward(F,R,A,J) :- cgc_root(F,R,A), cgc_graph(F,R,J), cgc_vertex(F,J,B), B >= A.
+
+cgc_forward(F,R,A,J) :- cgc_forward(F,R,A,I), cgc_graph(F,I,J), cgc_vertex(F,J,B), B >= A.
+
+cgc_back(F,R,A,R) :- cgc_root(F,R,A).
+
+cgc_back(F,R,A,I) :- cgc_back(F,R,A,J), cgc_graph(F,I,J), cgc_vertex(F,I,B), B >= A.
+
+cfg_cycle_member(F,I) :- cgc_forward(F,R,A,I), cgc_back(F,R,A,I).

@@ -1,0 +1,112 @@
+dlp_atomic_layout("bool",1,"::core::sync::atomic::AtomicBool","core::sync::atomic::Atomic<bool>").
+
+dlp_atomic_layout("u8",1,"::core::sync::atomic::AtomicU8","core::sync::atomic::Atomic<u8>").
+
+dlp_atomic_layout("i8",1,"::core::sync::atomic::AtomicI8","core::sync::atomic::Atomic<i8>").
+
+dlp_atomic_layout("u16",2,"::core::sync::atomic::AtomicU16","core::sync::atomic::Atomic<u16>").
+
+dlp_atomic_layout("i16",2,"::core::sync::atomic::AtomicI16","core::sync::atomic::Atomic<i16>").
+
+dlp_atomic_layout("u32",4,"::core::sync::atomic::AtomicU32","core::sync::atomic::Atomic<u32>").
+
+dlp_atomic_layout("i32",4,"::core::sync::atomic::AtomicI32","core::sync::atomic::Atomic<i32>").
+
+dlp_atomic_layout("u64",8,"::core::sync::atomic::AtomicU64","core::sync::atomic::Atomic<u64>").
+
+dlp_atomic_layout("i64",8,"::core::sync::atomic::AtomicI64","core::sync::atomic::Atomic<i64>").
+
+dlp_atomic_layout("usize",8,"::core::sync::atomic::AtomicUsize","core::sync::atomic::Atomic<usize>").
+
+dlp_atomic_layout("isize",8,"::core::sync::atomic::AtomicIsize","core::sync::atomic::Atomic<isize>").
+
+dlp_extra_scalar("char",4).
+
+dlp_extra_scalar("f32",4).
+
+dlp_extra_scalar("f64",8).
+
+dlp_profile("atomic").
+
+dlp_profile("place").
+
+dlp_record_kind("atomic","struct").
+
+dlp_record_kind("place","struct").
+
+dlp_record_kind("place","variant").
+
+dlp_duplicate(T) :- declared_field(T,I,A,_,_,_,_), declared_field(T,I,B,_,_,_,_), A != B.
+
+dlp_duplicate(T) :- declared_field(T,I,_,A,_,_,_), declared_field(T,I,_,B,_,_,_), A != B.
+
+dlp_duplicate(T) :- declared_field(T,I,_,_,A,_,_), declared_field(T,I,_,_,B,_,_), A != B.
+
+dlp_duplicate(T) :- declared_field(T,I,_,_,_,A,_), declared_field(T,I,_,_,_,B,_), A != B.
+
+dlp_duplicate(T) :- declared_field(T,I,_,_,_,_,A), declared_field(T,I,_,_,_,_,B), A != B.
+
+# Intrinsic alignment is known for the listed scalar types even when DWARF omitted it.
+dlp_scalar_layout(P,N,S) :- dlp_profile(P), dlp_atomic_layout(N,S,_,_).
+
+dlp_scalar_layout("place",N,S) :- dlp_extra_scalar(N,S).
+
+place_intrinsic_leaf(P,T,N,S) :- declared_type(T,"primitive",N,S,_), dlp_scalar_layout(P,N,S).
+
+dlp_has_intrinsic(P,T) :- place_intrinsic_leaf(P,T,_,_).
+
+place_field_alignment(P,T,S) :- place_intrinsic_leaf(P,T,_,S).
+
+place_field_alignment(P,T,A) :- dlp_profile(P), declared_type(T,_,_,_,A), not dlp_has_intrinsic(P,T).
+
+dlp_not_one_argument(T) :- declared_type_arg(T,J,_), J != 0.
+
+dlp_not_one_argument(T) :- declared_type_arg(T,0,C), declared_type_arg(T,0,D), C != D.
+
+place_one_type_arg(T,C) :- declared_type_arg(T,0,C), not dlp_not_one_argument(T).
+
+place_thin_referent(T,"&",C) :- declared_type(T,"&",_,8,8), place_one_type_arg(T,C).
+
+place_thin_referent(T,"&mut",C) :- declared_type(T,"&mut",_,8,8), place_one_type_arg(T,C).
+
+place_atomic_scalar(T,Nom,N,S) :- place_one_type_arg(T,C), place_intrinsic_leaf("atomic",C,N,S), dlp_atomic_layout(N,S,Nom,Full), declared_type(T,"struct",Full,S,S).
+
+# Require every field to have a declared type, correct size, aligned offset and in-bounds extent.
+dlp_layout(P,T,S,A) :- declared_type(T,K,_,S,A), dlp_record_kind(P,K), S > 0, A > 0.
+
+dlp_aligned(P,T,I,N,C,O,W,V) :- dlp_layout(P,T,S,A), declared_field(T,I,N,C,O,W,V), declared_type(C,_,_,W,_), place_field_alignment(P,C,B), B > 0, A >= B, O >= 0, W >= 0, O + W <= S, urem(O,B) = 0.
+
+dlp_invalid(P,T) :- dlp_layout(P,T,_,_), declared_field(T,I,N,C,O,W,V), not dlp_aligned(P,T,I,N,C,O,W,V).
+
+dlp_range(T,I,O,E) :- declared_field(T,I,_,_,O,W,_), W > 0, E = O + W.
+
+dlp_overlap(T) :- dlp_range(T,I,A,B), dlp_range(T,J,C,D), I < J, A < D, C < B.
+
+place_checked_record(P,T) :- dlp_layout(P,T,_,_), not dlp_invalid(P,T), not dlp_duplicate(T), not dlp_overlap(T).
+
+# Region-return evidence validates each record field's extent and identity here.
+# Its separate access-specific guard still checks alignment of each actual borrow.
+dlp_region_extent(T,I,N,C,O,W,V) :- declared_type(T,"struct",_,S,_), S > 0, declared_field(T,I,N,C,O,W,V), declared_type(C,_,_,W,_), O >= 0, W >= 0, O + W <= S.
+
+dlp_region_bad(T) :- declared_type(T,"struct",_,S,_), S > 0, declared_field(T,I,N,C,O,W,V), not dlp_region_extent(T,I,N,C,O,W,V).
+
+dlp_region_bad(T) :- declared_field(T,I,N,_,_,_,_), declared_field(T,J,N,_,_,_,_), I != J.
+
+place_checked_record("region",T) :- declared_type(T,"struct",_,S,_), S > 0, not dlp_region_bad(T), not dlp_duplicate(T), not dlp_overlap(T).
+
+# The pinned repr(C) ArcInner<T> prefix is two atomic pointer-sized counters. All wrappers, fields and final layout must agree with this build.
+dlp_arc_extra_arg(T) :- declared_type_arg(T,I,_), I != 0, I != 1.
+
+dlp_arc_extra_arg(T) :- declared_type_arg(T,I,A), declared_type_arg(T,I,B), A != B.
+
+dlp_arc_extra_field(T) :- declared_field(T,I,_,_,_,_,_), I != 0, I != 1, I != 2.
+
+dlp_arc_head(T,X,G,S,A) :- place_checked_record("atomic",T), declared_type(T,"struct",_,8,8), declared_type_arg(T,0,X), declared_type_arg(T,1,G), not dlp_arc_extra_arg(T), declared_type(G,"struct","alloc::alloc::Global",0,1), declared_type(X,_,_,S,A), S > 0, A > 0.
+
+dlp_arc_fields(T,X,P,H,Inner,S,A) :- dlp_arc_head(T,X,G,S,A), not dlp_arc_extra_field(T), declared_field(T,0,"ptr",P,0,8,_), declared_field(T,1,"phantom",H,8,0,_), declared_field(T,2,"alloc",G,8,0,_), place_one_type_arg(P,Inner), place_one_type_arg(H,Inner), place_one_type_arg(Inner,X), declared_type(Inner,"struct",_,_,_), declared_type(P,"struct",_,8,8), declared_type(H,"struct",_,0,1).
+
+dlp_arc_alignment(A,8) :- dlp_arc_fields(_,_,_,_,_,_,A), A <= 8.
+
+dlp_arc_alignment(A,A) :- dlp_arc_fields(_,_,_,_,_,_,A), A > 8.
+
+place_arc_data(T,X,P,H,Inner,Off) :- dlp_arc_fields(T,X,P,H,Inner,S,A), band(A,A - 1) = 0, dlp_arc_alignment(A,B), Off = udiv(16 + A - 1,A) * A, Size = udiv(Off + S + B - 1,B) * B, declared_type(Inner,"struct",_,Size,B).

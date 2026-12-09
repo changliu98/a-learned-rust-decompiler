@@ -1,0 +1,70 @@
+# Pinned rustc 1.99 probes lower a<b on u128 to CMP low; SBB high; SETB,
+# and i128 to the same chain with SETL. Predict spelling, never source identity.
+wide_condition("jb","u128").
+
+wide_condition("jae","u128").
+
+wide_condition("setb","u128").
+
+wide_condition("setae","u128").
+
+wide_condition("jl","i128").
+
+wide_condition("jge","i128").
+
+wide_condition("setl","i128").
+
+wide_condition("setge","i128").
+
+wide_side(0).
+
+wide_side(1).
+
+# Unoptimized pinned rustc lowers wide ordered comparisons with SUB-low.
+# Full-width operands, carry/signed condition and exact origins stay required.
+wide_low_op("cmp").
+
+wide_low_op("sub").
+
+wide_operand(F,C,S,U,Side,Lo,Hi,K) :- wide_chain(F,C,S,U,K), wide_side(Side), asm_op_reg(C,Side,Lo,64,0), asm_op_reg(S,Side,Hi,64,0), Lo != Hi.
+
+# Demand exact origins at those sites only, retaining every predecessor and
+# full-copy dependency. Unknown entry/write alternatives cannot disappear at joins.
+wide_need_in(F,C,R) :- wide_operand(F,C,_,_,_,R,_,_).
+
+wide_need_in(F,S,R) :- wide_operand(F,_,S,_,_,_,R,_).
+
+wide_known_write(F,I,D) :- asm_stack_reload_origin(F,I,D,_).
+
+wide_conflict(F,I,R) :- wide_in(F,I,R,A), wide_in(F,I,R,B), A != B.
+
+# Consecutive incoming words are little-endian low/high limbs. This supports
+# a wide source prior; separate scalars/tuples and explicit casts remain possible.
+wide_param_evidence(F,C,S,U,Side,N,Low,High,K) :- wide_operand(F,C,S,U,Side,L,H,K), wide_exact(F,C,L,Low), wide_exact(F,S,H,High), be_abi(N,Low), be_abi(M,High), M = N + 1.
+
+wide_param_candidate(F,N,L,H,K) :- wide_param_evidence(F,_,_,_,_,N,L,H,K).
+
+wide_need_in(F,I,R) :- wide_need_in(F,J,R), asm_ordinary_edge(F,I,_,J), not be_clobber(I,R), not wide_known_write(F,I,R).
+
+wide_in(F,J,D,A) :- wide_need_in(F,J,D), asm_ordinary_edge(F,I,_,J), asm_stack_reload_origin(F,I,D,A).
+
+wide_in(F,J,R,A) :- wide_need_in(F,J,R), asm_ordinary_edge(F,I,_,J), wide_in(F,I,R,A), not be_clobber(I,R), not wide_known_write(F,I,R).
+
+wide_in(F,J,R,"unknown") :- wide_need_in(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), be_clobber(I,R), not wide_known_write(F,I,R).
+
+wide_chain(F,C,S,U,K) :- asm_ordinary_reachable(F,C), asm_inst(F,C,_,_,LowOp), wide_low_op(LowOp), asm_op_reg(C,0,_,64,0), asm_op_reg(C,1,_,64,0), asm_ordinary_edge(F,C,"fallthrough",S), asm_inst(F,S,_,_,"sbb"), asm_op_reg(S,0,_,64,0), asm_op_reg(S,1,_,64,0), asm_ordinary_edge(F,S,"fallthrough",U), asm_inst(F,U,_,_,M), wide_condition(M,K), not asm_ordinary_multi_predecessor(F,S), not asm_ordinary_multi_predecessor(F,U), not asm_entry(F,S), not asm_entry(F,U).
+
+wide_known_write(F,I,D) :- asm_full_register_move(F,I,D,_).
+
+wide_in(F,I,R,R) :- wide_need_in(F,I,R), asm_entry(F,I), borrow_abi_register(R).
+
+wide_in(F,I,R,"unknown") :- wide_need_in(F,I,R), asm_entry(F,I), not borrow_abi_register(R).
+
+wide_exact(F,I,R,A) :- wide_in(F,I,R,A), borrow_abi_register(A), not wide_conflict(F,I,R).
+
+# Fuse successor demand with transfer, preserving all CFG predecessors.
+# Unknown/clobbered alternatives remain reachable-guarded exactly as before;
+# copies, reloads and unchanged registers retain their original separate guards.
+wide_need_in(F,I,S) :- wide_need_in(F,J,D), asm_ordinary_edge(F,I,_,J), asm_full_register_move(F,I,D,S).
+
+wide_in(F,J,D,A) :- wide_need_in(F,J,D), asm_ordinary_edge(F,I,_,J), asm_full_register_move(F,I,D,S), wide_in(F,I,S,A).

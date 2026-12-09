@@ -1,0 +1,289 @@
+control: fixpoint
+guideline: Recover byte prefix comparisons through immutable aliases of the same
+  declared shared str or byte slice. Reuse a proved, nonescaping split key and the
+  literal predicates when they already occur in the caller. Fold normalized integer
+  flags to booleans and preserve each contributing statement's ancestry.
+implementation:
+  inputs:
+    constructed_items: rust_emit_item
+    constructed_rust: rust_source
+    constructed_spans: rust_emit_span
+    declared_param: relation
+    declared_type: relation
+  language: python
+  outputs:
+    view_items: rust_emit_item
+    view_notes: optimization_note
+    view_origins: rust_emit_origin
+    view_rust: rust_source
+    view_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Restore shared-input comparisons through immutable pointer/length\
+    \ aliases.\"\"\"\nimport bisect\nimport re\nfrom collections import defaultdict\n\
+    \nIDENT = rb'[A-Za-z_][A-Za-z_0-9]*'\nLIT = rb'b\"(?:[\\x20-\\x21\\x23-\\x5b\\\
+    x5d-\\x7e]|\\\\x[0-9a-fA-F]{2})*\"'\nPRED = re.compile(\n    rb'\\(\\s*unsafe\\\
+    s*\\{\\s*::core::slice::from_raw_parts\\s*\\(\\s*(' + IDENT +\n    rb')\\s+as\\\
+    s+\\*const\\s+u8\\s*,\\s*(' + IDENT +\n    rb')\\s+as\\s+usize\\s*\\)\\s*\\\
+    }\\s*\\)\\.starts_with\\((' + LIT + rb')\\)')\nPTR = re.compile(rb'let\\s+('+IDENT+rb')\\\
+    s*=\\s*\\(\\s*('+IDENT+rb')\\.as_ptr\\(\\)\\s+as\\s+usize\\s*\\)\\s*;')\nLEN\
+    \ = re.compile(rb'let\\s+('+IDENT+rb')\\s*=\\s*\\(\\s*('+IDENT+rb')\\.len\\\
+    (\\)\\s*\\)\\s*;')\n\ndef decoded(s):\n    return re.sub(rb'\\\\x([0-9a-fA-F]{2})',lambda\
+    \ m:bytes([int(m[1],16)]),s[2:-1])\n\ndef string_literal(v):\n    try:\n   \
+    \     text=v.decode()\n    except UnicodeDecodeError:\n        return None\n\
+    \    escaped={'\"':'\\\\\"','\\\\':'\\\\\\\\','\\n':'\\\\n','\\r':'\\\\r','\\\
+    t':'\\\\t'}\n    return ('\"'+''.join(escaped.get(c,c if c.isprintable() else\
+    \ '\\\\u{'+format(ord(c),'x')+'}') for c in text)+'\"').encode()\n\ndef squash(x):\n\
+    \    return re.sub(rb'\\s+',b'',x)\n\ndef guard_binding(root_statements, kids,\
+    \ raw, base, fresh_name, before):\n    \"\"\"Bind the prefix on the one arm\
+    \ that can continue after a split match.\"\"\"\n    def part(n):return raw[n['start']:n['end']]\n\
+    \    for stmt in root_statements:\n        if stmt['end']>before or stmt['kind']!='Expr':\n\
+    \            continue\n        children=kids[stmt['handle']]\n        if len(children)!=1\
+    \ or children[0]['kind']!='Match':\n            continue\n        match=children[0];\
+    \ content=kids[match['handle']]\n        if not content or content[0]['kind']!='MethodCall':\n\
+    \            continue\n        delim=re.fullmatch(re.escape(base)+rb\"\\.split_once\\\
+    ('([\\x20-\\x26\\x28-\\x5b\\x5d-\\x7e])'\\)\",part(content[0]))\n        if\
+    \ not delim or not part(match).startswith(b'match ') or part(match)[-1:]!=b'}':\n\
+    \            continue\n        survivor=None;valid=True\n        i=1\n     \
+    \   while i<len(content):\n            if i+1>=len(content):valid=False;break\n\
+    \            pat,arm=content[i:i+2];i+=2;previous=pat\n            conditional=raw[pat['end']:arm['start']].strip()==b'if'\n\
+    \            if conditional:\n                if i>=len(content) or arm['category']!='Expr':valid=False;break\n\
+    \                previous,arm=arm,content[i];i+=1\n            if (pat['category']!='Pat'\
+    \ or arm['kind']!='Block' or\n                    raw[previous['end']:arm['start']].strip()!=b'=>'):\n\
+    \                valid=False;break\n            block=kids[arm['handle']]\n\
+    \            if len(block)!=1:valid=False;break\n            statements=kids[block[0]['handle']]\n\
+    \            if statements:\n                tail=statements[-1]\n         \
+    \       expr=kids[tail['handle']]\n                if (tail['category']!='Stmt'\
+    \ or len(expr)!=1 or expr[0]['kind']!='Return'\n                        or not\
+    \ part(tail).startswith(b'return ')):\n                    valid=False;break\n\
+    \            else:\n                literal=rb'\"(?:[A-Za-z0-9_!#$%&*+./:;<=>?@^|~-]|\\\
+    s)*\"'\n                one=re.fullmatch(rb'::core::option::Option::Some\\(\\\
+    (\\s*('+literal+\n                                 rb'(?:\\s*\\|\\s*'+literal+rb')*)\\\
+    s*,\\s*_\\s*\\)\\)', part(pat))\n                if conditional or survivor\
+    \ is not None or not one or squash(part(arm))!=b'{}':\n                    valid=False;break\n\
+    \                survivor=(pat['start']+one.start(1),pat['start']+one.end(1),arm)\n\
+    \        if not valid or survivor is None:continue\n        a,b,arm=survivor\n\
+    \        edits=[(match['start'],match['start']+5,b'let '+fresh_name+b' = match'),\n\
+    \               (a,b,fresh_name+b' @ ('+raw[a:b]+b')'),\n               (arm['start'],arm['end'],b'{\
+    \ '+fresh_name+b' }')]\n        if raw[match['end']:stmt['end']].strip()!=b';':\n\
+    \            edits.append((match['end']-1,match['end'],b'};'))\n        possible=tuple(re.findall(rb'\"\
+    [^\"\\\\]*\"',raw[a:b]))\n        return delim[1],edits,(stmt['start'],stmt['end']),possible\n\
+    \    return None,[],None,()\n\ndef boolean_use(n, by, raw):\n    kind=b'bool';\
+    \ opposite=False\n    while n['parent'] in by:\n        p=by[n['parent']]\n\
+    \        if p['category']!='Expr':break\n        left=squash(raw[p['start']:n['start']]);right=squash(raw[n['end']:p['end']])\n\
+    \        if p['kind']=='Paren' and (left,right)==(b'(',b')'):\n            pass\n\
+    \        elif p['kind']=='Cast' and not left and right in (b'asu8',b'asu16',b'asu32',b'asu64',b'asusize'):\n\
+    \            kind=right[2:]\n        elif p['kind']=='Call' and kind==b'bool'\
+    \ and (left,right)==(b'u64::from(',b')'):\n            kind=b'u64'\n       \
+    \ elif p['kind']=='Binary' and kind!=b'bool' and not left:\n            comp=re.fullmatch(rb'(==|!=)\\\
+    (?([01])(?:u(?:8|16|32|64)|usize)?\\)?',right)\n            if not comp:break\n\
+    \            opposite^=(comp[1]==b'==')==(comp[2]==b'0')\n            kind=b'bool'\n\
+    \        elif p['kind']=='Unary' and kind==b'bool' and (left,right)==(b'!',b''):\n\
+    \            opposite=not opposite\n        else:break\n        n=p\n    return\
+    \ n['start'],n['end'],kind,opposite\n\ndef rewrite(s,syntax,f,source,rows,items):\n\
+    \    raw=source.encode()\n    if (b'::core::slice::from_raw_parts' not in raw\
+    \ or not PRED.search(raw) or\n            re.search(rb'\\b(?:line|column|file)\\\
+    s*!\\s*[(\\[{]',raw)):\n        return None\n    tree=syntax({'operation':'ast','source':source})\n\
+    \    if tree.get('parse_error'):return None\n    nodes=tree['nodes']\n    by={n['handle']:n\
+    \ for n in nodes}\n    kids=defaultdict(list)\n    for n in nodes:kids[n['parent']].append(n)\n\
+    \    def part(n):return raw[n['start']:n['end']]\n    target={(a,b) for _,_,k,a,b\
+    \ in items if k=='target'}\n    fn=[n for n in nodes if n['category']=='Item'\
+    \ and n['kind']=='Fn' and (n['start'],n['end']) in target]\n    if len(fn)!=1:return\
+    \ None\n    fn=fn[0];root=[k for k in kids[fn['handle']] if k['category']=='Block']\n\
+    \    if len(root)!=1:return None\n    root=root[0];statements=[t for t in kids[root['handle']]\
+    \ if t['category']=='Stmt']\n    head=raw[fn['start']:root['start']]\n    types={t:name\
+    \ for t,_,name,_,_ in s['declared_type']}\n    declared={types.get(t) for ff,_,_,t,_\
+    \ in s['declared_param'] if ff==f}\n    params={}\n    for m in re.finditer(rb'[(,]\\\
+    s*('+IDENT+rb')\\s*:\\s*(&\\s*(?:str|\\[\\s*u8\\s*\\]))\\s*(?=[,)])',head):\n\
+    \        ty=squash(m[2])\n        if ty.decode() in declared:params[m[1]]=(ty,fn['start']+m.start(1))\n\
+    \    aliases=[{},{}]\n    for stmt in statements:\n        if stmt['kind']!='Local':continue\n\
+    \        for pattern,table in zip((PTR,LEN),aliases):\n            m=pattern.fullmatch(part(stmt))\n\
+    \            if m and m[2] in params:table[m[1]]=(m[2],stmt['start']+m.start(1),stmt['end'])\n\
+    \    if not all(aliases):return None\n    names={p:pos for p,(_,pos) in params.items()}\n\
+    \    for tab in aliases:\n        for k,(_,pos,_) in tab.items():names[k]=pos\n\
+    \    # Every binding occurrence must be the formal argument or its original\n\
+    \    # immutable alias. Nested patterns include both outer and inner spans.\n\
+    \    word=re.compile(rb'\\b(?:'+b'|'.join(map(re.escape,names))+rb')\\b')\n\
+    \    blocked=set()\n    for n in nodes:\n        if not fn['start']<=n['start']<fn['end']:continue\n\
+    \        if n['category']=='Pat':\n            for m in word.finditer(part(n)):\n\
+    \                if n['start']+m.start()!=names[m[0]]:blocked.add(m[0])\n  \
+    \      if n['kind']=='Macro' and not re.match(rb'::(?:std|core)::(?:assert|assert_eq|assert_ne|panic|unreachable)!\\\
+    s*[(\\[{]',part(n)):\n            blocked.update(m[0] for m in word.finditer(part(n)))\n\
+    \    found=[]\n    for n in nodes:\n        if n['category']!='Expr' or n['kind']!='MethodCall'\
+    \ or n['end']-n['start']>1500:continue\n        m=PRED.fullmatch(part(n))\n\
+    \        if not m:continue\n        p=aliases[0].get(m[1]);q=aliases[1].get(m[2])\n\
+    \        if (not p or not q or p[0]!=q[0] or {m[1],m[2],p[0]}&blocked or\n \
+    \               max(p[2],q[2])>n['start']):continue\n        ancestor=n\n  \
+    \      while ancestor['parent']!=root['handle'] and ancestor['parent'] in by:\n\
+    \            ancestor=by[ancestor['parent']]\n            if ancestor['category']=='Item'\
+    \ or ancestor['kind'] in ('Const','Async','Static'):\n                break\n\
+    \        if ancestor['parent']!=root['handle'] or ancestor['category']!='Stmt':continue\n\
+    \        a,b,ty,neg=boolean_use(n,by,raw)\n        found.append((a,b,ty,neg,p[0],m[3],ancestor['start']))\n\
+    \    if not found or len({r[4] for r in found})!=1:return None\n    base=found[0][4];is_str=params[base][0]==b'&str'\n\
+    \    at=min(r[-1] for r in found)\n    used=set(re.findall(IDENT,raw))\n   \
+    \ def fresh(name):\n        result=name\n        while result in used:result+=b'_'\n\
+    \        used.add(result);return result\n    keyname=fresh(b'input_key')\n \
+    \   sep,edits,guard,possible=(guard_binding(statements,kids,raw,base,keyname,at)\
+    \ if is_str else (None,[],None,()))\n    values={};key_literals={};declarations=[];pred_ranges=[];decl_ranges={}\n\
+    \    for a,b,ty,neg,_,lit,_ in sorted(found):\n        val=decoded(lit)\n  \
+    \      if lit not in values:\n            key=val[:-len(sep)] if sep and val.endswith(sep)\
+    \ and sep not in val[:-len(sep)] else None\n            quoted=string_literal(key)\
+    \ if key is not None else None\n            if quoted is not None:\n       \
+    \         expr=keyname+b' == '+quoted\n            elif is_str and string_literal(val)\
+    \ is not None:\n                expr=base+b'.starts_with('+string_literal(val)+b')'\n\
+    \            else:\n                view=base+(b'.as_bytes()' if is_str else\
+    \ b'')\n                expr=view+b'.starts_with('+lit+b')'\n            stem=re.sub(rb'[^a-z0-9]+',b'_',val.lower()).strip(b'_')[:36]\n\
+    \            name=fresh(b'prefix_is_'+(stem or b'matched'))\n            if\
+    \ quoted is not None:key_literals[name]=quoted\n            values[lit]=name\n\
+    \            declarations.append((lit,b'let '+name+b' = '+expr+b';'))\n    \
+    \    name=values[lit]\n        expr=(b'!' if neg else b'')+name\n        if\
+    \ ty!=b'bool':expr=b'('+expr+b' as '+ty+b')'\n        edits.append((a,b,expr));pred_ranges.append((a,b,lit))\n\
+    \    # If no comparisons use the split, keep the earlier match unchanged.\n\
+    \    if guard and not any(keyname+b' == ' in decl for _,decl in declarations):\n\
+    \        edits=[e for e in edits if e[0]>=at];guard=None\n    # A physical split\
+    \ can also consume the same reborrow. A previously\n    # selected split key\
+    \ gives its first delimiter position exactly.\n    aliases_folded=[]\n    source_pat=re.compile(rb'let\\\
+    s+('+IDENT+rb')\\s*=\\s*(unsafe\\s*\\{\\s*::core::slice::from_raw_parts\\(\\\
+    s*('+\n                          IDENT+rb')\\s+as\\s+\\*const\\s+u8\\s*,\\s*('+IDENT+rb')\\\
+    s+as\\s+usize\\s*\\)\\s*\\})\\s*;')\n    for local in nodes:\n        if local['category']!='Stmt'\
+    \ or local['kind']!='Local' or local['end']-local['start']>300:continue\n  \
+    \      stmt_match=source_pat.fullmatch(part(local))\n        if not stmt_match\
+    \ or local['start']<at:continue\n        alias,_,ptr,length=stmt_match.groups()\n\
+    \        p=aliases[0].get(ptr);q=aliases[1].get(length)\n        if not p or\
+    \ not q or p[0]!=base or q[0]!=base or {ptr,length,base}&blocked:continue\n\
+    \        ancestor=local\n        while ancestor['parent']!=root['handle'] and\
+    \ ancestor['parent'] in by:\n            ancestor=by[ancestor['parent']]\n \
+    \           if ancestor['category']=='Item' or ancestor['kind'] in ('Const','Async','Static'):break\n\
+    \        if ancestor['parent']!=root['handle'] or ancestor['category']!='Stmt':continue\n\
+    \        siblings=kids[local['parent']]\n        following=next((n for n in\
+    \ siblings if n['start']>=local['end']),None)\n        if not following or following['kind']!='Local':continue\n\
+    \        search=re.fullmatch(rb'let\\s+'+IDENT+rb'\\s*=\\s*('+re.escape(alias)+\n\
+    \                            rb'\\.iter\\(\\)\\.position\\(\\s*\\|&('+IDENT+rb')\\\
+    |\\s*\\2\\s*==\\s*(\\d+)u8\\s*\\))\\s*;',part(following))\n        if not search:continue\n\
+    \        lo=local['start']+stmt_match.start(2);hi=local['start']+stmt_match.end(2)\n\
+    \        if not any(n['kind']=='Unsafe' and n['start']==lo and n['end']==hi\
+    \ for n in kids[local['handle']]):continue\n        edits.append((lo,hi,base+(b'.as_bytes()'\
+    \ if is_str else b'')))\n        aliases_folded.append((lo,hi,local['start'],local['end']))\n\
+    \        if guard and sep and sep[0]==int(search[3]):\n            start=following['start']+search.start(1);end=following['start']+search.end(1)\n\
+    \            edits.append((start,end,b'::core::option::Option::Some('+keyname+b'.len())'))\n\
+    \    indent=raw[raw.rfind(b'\\n',0,at)+1:at]\n    if indent.strip():indent=b''\n\
+    \    inserted=b''\n    for lit,decl in declarations:\n        decl_ranges[lit]=(len(inserted),len(inserted)+len(decl))\n\
+    \        inserted+=decl+b'\\n'+indent\n    edits.append((at,at,inserted))\n\
+    \    edits.sort(key=lambda row:row[:2])\n    chunks=[];prev=0;shift=0;endings=[];deltas=[0];left=[];new_guard=None\n\
+    \    insertion=None\n    for a,b,repl in edits:\n        if a<prev:return None\n\
+    \        if a==b:insertion=a+shift\n        left.append(a);endings.append(b)\n\
+    \        chunks.extend((raw[prev:a],repl));prev=b\n        shift+=len(repl)-(b-a);deltas.append(shift)\n\
+    \    new=b''.join(chunks+[raw[prev:]]).decode()\n    parsed=syntax({'operation':'parse','source':new})\n\
+    \    if parsed.get('parse_error'):return None\n    def point(p,ending=False):\n\
+    \        i=bisect.bisect_right(endings,p)\n        if ending and p==at:i-=1\n\
+    \        if i<len(edits) and left[i]<p<endings[i]:return None\n        return\
+    \ p+deltas[i]\n    available={(n['start'],n['end']) for n in parsed['statements']}\n\
+    \    origin={key:set() for key in available}\n    defs={lit:(insertion+a,insertion+b)\
+    \ for lit,(a,b) in decl_ranges.items()}\n    if not set(defs.values())<=available:return\
+    \ None\n    ranges=sorted(pred_ranges);starts=[r[0] for r in ranges]\n    for\
+    \ _,old,a,b in rows:\n        merged=next(((p,q) for l,r,p,q in aliases_folded\
+    \ if l<=a and b<=r),None)\n        if merged:\n            owner=(point(merged[0]),point(merged[1],True))\n\
+    \            if owner not in origin:return None\n            origin[owner].add(old)\n\
+    \            continue\n        idx=bisect.bisect_right(starts,a)-1\n       \
+    \ if idx>=0 and b<=ranges[idx][1]:\n            origin[defs[ranges[idx][2]]].add(old)\n\
+    \            dest=(point(a),point(b,True))\n            if dest in available:origin[dest].add(old)\n\
+    \            continue\n        dest=point(a),point(b,True)\n        if dest\
+    \ not in available:return None\n        origin[dest].add(old)\n        if guard==(a,b):new_guard=old\n\
+    \    if new_guard is not None:\n        for a,b in available:\n            if\
+    \ point(guard[0])<=a and b<=point(guard[1],True) and not origin[a,b]:\n    \
+    \            origin[a,b].add(new_guard)\n    placements=[(f,n,k,point(a),point(b,True))\
+    \ for _,n,k,a,b in items]\n    if {(a,b) for _,_,_,a,b in placements}!={(n['start'],n['end'])\
+    \ for n in parsed['items']}:\n        return None\n    spans=[];anc=[]\n   \
+    \ for a,b in sorted(available):\n        node='shared-view:'+str(a)+':'+str(b)\n\
+    \        spans.append((f,node,a,b));anc.extend((f,node,old) for old in sorted(origin[a,b],key=str))\n\
+    \    if guard and possible:\n        normalized=simplify_key_guards(syntax,new,spans,anc,placements,keyname,possible,key_literals)\n\
+    \        if normalized is not None:\n            new,spans,anc,placements,_=normalized\n\
+    \    return new,spans,anc,placements,len(found),len(values)\n\n\ndef simplify_key_guards(syntax,\
+    \ source, rows, ancestry, items, key_name, literals, values):\n    \"\"\"Summarize\
+    \ pure Boolean tails over the single borrowed match key.\n\n    The input match\
+    \ returns only the listed UTF-8 literal keys. Left operands\n    outside the\
+    \ proved finite domain keep their evaluation and position.\n    \"\"\"\n   \
+    \ raw=source.encode()\n    parsed=syntax({'operation':'ast','source':source})\n\
+    \    if parsed.get('parse_error'):return None\n    nodes=parsed['nodes']; children=defaultdict(list)\n\
+    \    for n in nodes:\n        if n['category']=='Expr':children[n['parent']].append(n)\n\
+    \    universe=frozenset(literals)\n    if not universe:return None\n    inverse={val:name\
+    \ for name,val in values.items() if val in universe}\n    def show(mask):\n\
+    \        if not mask:return b'false'\n        if mask==universe:return b'true'\n\
+    \        absent=universe-mask\n        complement=len(absent)<len(mask)\n  \
+    \      chosen=absent if complement else mask\n        if len(chosen)==1 and\
+    \ next(iter(chosen)) in inverse:\n            pattern=inverse[next(iter(chosen))]\n\
+    \        else:\n            pattern=b'::core::matches!('+key_name+b', '+b' |\
+    \ '.join(sorted(chosen))+b')'\n        return (b'!' if complement else b'')+pattern\n\
+    \    states={}; candidates=[]\n    for n in reversed(nodes):\n        if n['category']!='Expr':continue\n\
+    \        h=n['handle'];k=n['kind'];a=n['start'];b=n['end'];cs=children[h]\n\
+    \        if k=='Path' and b-a<128:\n            token=raw[a:b]\n           \
+    \ if token in values:\n                mask=frozenset((values[token],))&universe\n\
+    \                states[h]=(None,None,mask,1)\n            continue\n      \
+    \  if len(cs)==1 and cs[0]['handle'] in states:\n            base,op,mask,count=states[cs[0]['handle']]\n\
+    \            if k=='Paren':\n                states[h]=(base,op,mask,count)\n\
+    \            elif k=='Unary' and base is None and raw[a:cs[0]['start']].strip()==b'!':\n\
+    \                states[h]=(None,None,universe-mask,count)\n            continue\n\
+    \        if k!='Binary' or len(cs)!=2:continue\n        lhs,rhs=cs\n       \
+    \ op=raw[lhs['end']:rhs['start']].strip()\n        right=states.get(rhs['handle'])\n\
+    \        if op not in (b'&&',b'||') or not right or right[0] is not None:continue\n\
+    \        left=states.get(lhs['handle'])\n        if left and (left[0] is None\
+    \ or op==left[1]):\n            base,_,before,count=left\n            mask=before&right[2]\
+    \ if op==b'&&' else before|right[2]\n            count+=right[3]\n        else:\n\
+    \            base=(lhs['start'],lhs['end']);mask=right[2];count=right[3]\n \
+    \       states[h]=(base,op,mask,count)\n        if count<2:continue\n      \
+    \  result=show(mask)\n        if base is None:\n            edits=[(a,b,result)]\n\
+    \        else:\n            lo,hi=base\n            neutral=(op==b'&&' and mask==universe\
+    \ or op==b'||' and not mask)\n            # Keep the parentheses around the\
+    \ opaque expression even if the\n            # predicates reduce to the identity,\
+    \ preserving Rust precedence.\n            edits=[(a,lo,b'('),(hi,b,b')' if\
+    \ neutral else b' '+op+b' '+result+b')')]\n        candidates.append((a,b,edits))\n\
+    \    if not candidates:return None\n    # A selected outer chain may retain\
+    \ an opaque subtree that can itself be\n    # simplified independently. Only\
+    \ the discarded ranges exclude inner edits.\n    selected=[];replaced=[];kept=[]\n\
+    \    for a,b,edits in sorted(candidates,key=lambda c:(-(c[1]-c[0]),c[0])):\n\
+    \        if any(lo<=a and b<=hi or a<hi and lo<b for lo,hi in replaced):\n \
+    \           continue\n        if any(a<lo and hi<b for lo,hi in kept):\n   \
+    \         continue\n        selected.extend(edits);kept.append((a,b))\n    \
+    \    replaced.extend((lo,hi) for lo,hi,_ in edits if lo!=hi)\n    if not selected:return\
+    \ None\n    selected.sort(key=lambda t:t[:2])\n    prev=0;buf=[];segments=[];endings=[];shifts=[0]\n\
+    \    for a,b,p in selected:\n        if a<prev:return None\n        buf.extend((raw[prev:a],p));prev=b;segments.append(a);endings.append(b)\n\
+    \        shifts.append(shifts[-1]+len(p)-(b-a))\n    text=b''.join(buf+[raw[prev:]]).decode()\n\
+    \    parsed=syntax({'operation':'parse','source':text})\n    if parsed.get('parse_error'):return\
+    \ None\n    available={(k['start'],k['end']) for k in parsed['statements']}\n\
+    \    def point(p):\n        i=bisect.bisect_right(endings,p)\n        if i<len(segments)\
+    \ and segments[i]<p<endings[i]:return None\n        return p+shifts[i]\n   \
+    \ # When the retained LHS starts at the original expression start an opening\n\
+    \    # parenthesis is inserted there. A statement starting at it owns that \"\
+    (\".\n    insertions={a:len(p) for a,b,p in selected if a==b}\n    mapped=[];assigned=set()\n\
+    \    for f,n,a,b in rows:\n        lo=point(a);hi=point(b)\n        possible={(lo,hi)}\n\
+    \        if lo is not None and a in insertions:possible.add((lo-insertions[a],hi))\n\
+    \        if hi is not None and b in insertions:possible.update((x,hi-insertions[b])\
+    \ for x,_ in list(possible))\n        owned=possible&available\n        if len(owned)!=1:return\
+    \ None\n        loc=next(iter(owned))\n        if loc in assigned:return None\n\
+    \        assigned.add(loc);mapped.append((f,n,*loc))\n    if assigned!=available:return\
+    \ None\n    places=[(f,n,k,point(a),point(b)) for f,n,k,a,b in items]\n    if\
+    \ {(a,b) for _,_,_,a,b in places}!={(n['start'],n['end']) for n in parsed['items']}:return\
+    \ None\n    return text,mapped,ancestry,places,len(kept)\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    out={k:[] for k in ('view_rust','view_spans','view_origins','view_items','view_notes')}\n\
+    \    for f,sym,source in snapshot['constructed_rust']:\n        rows=[r for\
+    \ r in snapshot['constructed_spans'] if r[0]==f]\n        items=[r for r in\
+    \ snapshot['constructed_items'] if r[0]==f]\n        change=rewrite(snapshot,rust_syntax,f,source,rows,items)\n\
+    \        if change is None:\n            spans=rows;anc=[(f,n,n) for _,n,_,_\
+    \ in rows]\n        else:\n            source,spans,anc,items,count,unique=change\n\
+    \            out['view_notes'].append((f,'immutable byte prefixes',str(count)+'\
+    \ uses share '+str(unique)+' typed prefix predicates.'))\n        out['view_rust'].append((f,sym,source));out['view_spans'].extend(spans)\n\
+    \        out['view_origins'].extend(anc);out['view_items'].extend(items)\n \
+    \   return out\n"
+inputs:
+- constructed_items
+- constructed_rust
+- constructed_spans
+- declared_param
+- declared_type
+outputs:
+- view_items
+- view_notes
+- view_origins
+- view_rust
+- view_spans
+pass: reconstruction
+vocabulary: []

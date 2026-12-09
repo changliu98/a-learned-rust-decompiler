@@ -1,0 +1,398 @@
+control: fixpoint
+group: candidate selection
+guideline: 'For the complete readonly zero-result proof, select the existing initialized-read-layout
+  safety form, retaining the explicit io::Result source prediction and opaque incoming
+  pointee. This spelling removes irrelevant File-borrow and unresolved-effect obligations
+  only; every body node and origin remains. Select statement forms, scalar values,
+  type/name bindings and plan structure from recovered candidates. The migrated
+  selection predicates retain their learned recovery conditions. Static form identifiers
+  refer to rust_render''s spelling vocabulary; inline candidates retain their authored
+  syntax. resolve_nodes commits an unambiguous selected graph before emit. Instruction
+  origins and every existing unknown remain explicit. This stage assembles no Rust
+  and publishes no final text rows. Select the existing safe function form only
+  for the complete direct guarded-byte decision certificate; preserve nominal byte-container
+  and scalar calling-boundary unknowns and carry the certificate to FunctionPlan.
+  Select exact bounded private zero ranges as compact slice fill expressions, retaining
+  the shared byte-frame identity and explicit effect ancestry. Select the separately
+  certified generic indexed-memory output form and carry its physical-layout certificate
+  and unique linked bounds-panic site into the FunctionPlan. Nominal types, live
+  field validity, aliasing and unresolved private continuations remain explicit
+  unknowns. Recover only ordered contiguous incoming MOVUPS byte carriers stored
+  once to a matching fresh private range; preserve uninitialized bytes and pointer
+  provenance through untyped MaybeUninit copy, keep opaque full-word spills, and
+  stop before the next unresolved call. No original type, ownership or callee behavior
+  is inferred. Recover consecutive full-width incoming reads as an untyped byte
+  packet before the first unresolved call; require one bounded provenance base and
+  preserve exact read footprint, initialization state and private spills without
+  inferring scalar, pointer-value, source-type or callee semantics. A terminal typed
+  panic placeholder emits no operands. Keep its partial index/address children and
+  their origins in the diagnostic recovery graph, but exclude them from syntax slots,
+  render reachability and closure captures. Lazy outlining proves only this placeholder
+  spelling; it grants no missing machine semantics or origin credit to unresolved
+  instructions. The base address of an immutable borrowed slice or str parameter
+  is a total stable scalar value, just like its length. This is only the existing
+  as_ptr-to-usize spelling: it does not read pointee bytes, establish mutable access
+  or infer source identity. Existing lazy closure rules may share expressions containing
+  that value while retaining branch, load and panic ordering. Direct u64 OR/XOR
+  rendering additionally requires both numeric operand bounds and the same explicit
+  scalar storage proof used for AND. Both eager operands, all identities and physical-width
+  facts remain. Sign fill participates in the total unary algebra after its operand
+  evaluation. Invariant and outline-safe status still require the operand''s separate
+  existing proof; helper placement preserves original invocation sites, Copy snapshots,
+  unresolved panics and all origins. Spell independently certified wide-float calls
+  as one u128-to-f64 cast and capture its binary64 bits in the existing initialized
+  SIMD byte packet. Retain the recovered argument graph, explicit unknowns, original
+  evaluation point and target-only instruction lineage. For these certified conversion
+  nodes only, an unused captured result evaluates the same inputs and cast without
+  constructing a byte packet. A logical u128 parameter reconstructed from its exact
+  low64/high64 ABI components through only full64 truncations may be spelled directly,
+  preserving each copy origin on that conversion. Neither transformation changes
+  selected source types, unknown inputs, other consumers or operation ordering.
+  The two wide-float packet assignments explicitly select ::core::option::Option::Some;
+  enclosing lexical constructors cannot change the standard capture operation. Packet
+  shape, operands, origins and control effects remain unchanged. Render recovered
+  scalar SSE packet effects and captured comparison conditions using explicit f32/f64
+  arithmetic. Carry declared record-layout evidence onto the selected root as metadata
+  only; this transport claims no new operation or origin. Carry declared mutable
+  I/O field paths as root metadata only; complete operation recovery and exact physical
+  offsets remain mandatory for a consumer. Carry declared initialized byte-field
+  metadata and the exact selected complete optional scalar template without assigning
+  declaration metadata instruction credit. Carry declared byte-storage/usize field
+  paths and borrowing constraints beside the independently proved complete region
+  operation; these declarations add no coverage. Carry declared named places with
+  explicit thin-reference dereference coordinates and common enum payload descriptors;
+  declarations earn no instruction coverage. Carry complete explicit declared variant
+  layouts for independent guarded payload-borrow proof; metadata supplies no operations
+  or instruction coverage. Carry declared atomic place and wrapper layouts as metadata
+  for independent whole-leaf address/effect proofs. Carry declared mutable scalar
+  field paths and complete explicit Result tags as metadata for independent AST
+  effect proofs. Carry declared owned Result construction recipes for independent
+  initialization proofs. Carry complete declared fieldless-enum tag maps for independent
+  raw-read and use proofs. Carry separate Rust ownership traits and unresolved safety
+  obligations from rust_safety_ownership; none alone selects a safe spelling or
+  removes unsafe. Carry declared no-Drop input interfaces beside independently recovered
+  ABI grouping. Carry the decoded unsigned width of checked byte-slice loads to
+  their stored words. Compare proved bounded u64 operands directly for unsigned
+  equality or order; retain reads, captures and both evaluations.'
+inputs:
+- abi_signature_prior
+- ae_root
+- ae_selected
+- dabi_interface
+- dbf_record
+- dbp_record
+- dec_layout
+- dev_enum
+- dip_record
+- dor_recipe
+- dpp_record
+- dpp_scalar_fields
+- drc_record
+- drs_record
+- dvp_record
+- fc_root
+- fc_selected
+- fc_template
+- literal_panic_error
+- literal_panic_text
+- owned_suffix_enum
+- owned_text_field
+- owned_text_guard
+- private_borrowed_decimal
+- private_borrowed_slice_relay
+- private_numeric_field_writes
+- rec_edge
+- rec_node
+- rec_origin
+- rec_return
+- rec_unknown
+- rec_unknown_node
+- rec_value
+- recovered_abi
+- recovered_array_param
+- recovered_mut_array_param
+- recovered_optional_word_param
+- recovered_output_array
+- recovered_pair_result
+- recovered_param
+- recovered_result
+- recovered_return_storage
+- recovered_tagged_word_param
+- recovered_tuple_field
+- recovered_tuple_param
+- return_region_candidate
+- return_region_partial_constructor
+- rust_ownership_result
+- rust_ownership_result_obligation
+- rust_safety_function_obligation
+- scalar_unsigned_bound
+- scalar_word_bitwise
+- td_root
+- td_selected
+- td_template
+- type_carry_product_field
+- type_carry_product_operation
+- type_carry_product_ref
+- type_carry_product_result
+- type_has_static_string_result
+- type_region_projection
+- type_region_projection_node
+- type_shared_array_capture
+- type_shared_array_capture_node
+- type_shared_tuple_capture
+- type_shared_tuple_capture_node
+- type_shared_vector_capture
+- type_shared_vector_capture_node
+- type_shared_vector_word_operand
+- type_shared_vector_word_operation
+- type_static_string_case
+- type_static_string_flow
+- type_static_string_flow_cell
+- type_static_string_flow_read
+- type_static_string_flow_store
+- type_static_string_result
+- type_tagged_pair_transform
+- type_text_token
+- type_text_token_byte
+- type_vector_word_read
+- type_vector_word_store
+- typed_atomic_operand
+- typed_atomic_receiver
+- typed_atomic_selected
+- typed_literal_branches
+- typed_numeric_error_return
+outputs:
+- gtr_boolean
+- pbo_source
+- pfx_conflict
+- pfx_input
+- pfx_rendered
+- pfx_repr
+- pfx_selected
+- selection_edge
+- selection_function_plan
+- selection_function_plan_edge
+- selection_function_plan_node
+- selection_function_plan_origin
+- selection_function_plan_unknown
+- selection_function_plan_value
+- selection_inline
+- selection_plan_template
+- selection_statement
+- selection_unit
+- selection_value
+- ss_name_role
+phase: resolve
+role: analysis
+vocabulary:
+- ar_alloc_capacity
+- ar_ascii_character
+- ar_atomic_key
+- ar_bc_conflict
+- ar_bc_has_source
+- ar_bc_selected
+- ar_bc_source
+- ar_binary_template
+- ar_bool_store_known
+- ar_bool_store_source
+- ar_boolean_bitwise
+- ar_boolean_compare_form
+- ar_boolean_comparison
+- ar_boolean_value
+- ar_bound_carry
+- ar_byte_expr
+- ar_carry_tuple_high
+- ar_carry_tuple_limb
+- ar_ci_read
+- ar_ci_scalar
+- ar_computation
+- ar_direct_byte_compare
+- ar_direct_predicate
+- ar_direct_quantifier
+- ar_div_zero_high
+- ar_empty_vector_capture
+- ar_fc_conflict
+- ar_fc_has_source
+- ar_fc_selected
+- ar_fc_source
+- ar_has_alloc_capacity
+- ar_has_boolean_comparison
+- ar_has_outline
+- ar_has_packed_source
+- ar_has_param
+- ar_has_result
+- ar_has_share
+- ar_has_slice_source
+- ar_idempotent
+- ar_idempotent_erased
+- ar_idempotent_key
+- ar_idempotent_op
+- ar_idempotent_slot
+- ar_identity_chain
+- ar_integer
+- ar_invariant
+- ar_join_abort
+- ar_join_aborts
+- ar_join_candidate
+- ar_join_common
+- ar_join_conflict
+- ar_join_copy
+- ar_join_edge
+- ar_join_effectful
+- ar_join_factored
+- ar_join_first
+- ar_join_has_target
+- ar_join_later
+- ar_join_prefix
+- ar_join_reach
+- ar_join_select
+- ar_join_selected
+- ar_join_sequence
+- ar_join_target
+- ar_labeled_loop
+- ar_literal_allocation_pair
+- ar_literal_initialization
+- ar_nonunit_result
+- ar_one_expr
+- ar_outline
+- ar_outline_arithmetic_candidate
+- ar_outline_arithmetic_cost
+- ar_outline_arithmetic_descendant
+- ar_outline_arithmetic_expand
+- ar_outline_arithmetic_work
+- ar_outline_cell
+- ar_outline_decl
+- ar_outline_descendant
+- ar_outline_has_child
+- ar_outline_name
+- ar_outline_order
+- ar_outline_order_item
+- ar_outline_panic_leaf
+- ar_outline_ref
+- ar_outline_safe
+- ar_outline_size
+- ar_outline_structural
+- ar_output_address
+- ar_output_store
+- ar_owned_input_alloc
+- ar_owned_input_copy
+- ar_owned_input_pair
+- ar_packed_read
+- ar_packed_source
+- ar_pair_result
+- ar_param
+- ar_predicate_binary
+- ar_render_reachable
+- ar_result_supported
+- ar_root
+- ar_root_group_separator
+- ar_sb_decl
+- ar_sb_node
+- ar_sb_repeated
+- ar_sb_source
+- ar_sb_use
+- ar_sc_named
+- ar_scalar_store_known
+- ar_scalar_store_source
+- ar_scl_scalar
+- ar_search_captures
+- ar_search_has_source
+- ar_search_source
+- ar_shallow_compare
+- ar_shallow_test
+- ar_share
+- ar_share_alias
+- ar_share_candidate
+- ar_share_decl
+- ar_share_descendant
+- ar_share_name
+- ar_share_ordinal
+- ar_share_ordinal_item
+- ar_share_ref
+- ar_share_size
+- ar_share_use
+- ar_share_uses
+- ar_shared_capture_cell
+- ar_shared_capture_node
+- ar_shared_capture_spec
+- ar_signed
+- ar_simple_operand
+- ar_slice_source
+- ar_slot
+- ar_source_value_width
+- ar_sparse_output_store
+- ar_stable_length
+- ar_stable_length_type
+- ar_store_range
+- ar_store_width
+- ar_str_fail_conflict
+- ar_str_fail_has_source
+- ar_str_fail_selected
+- ar_str_fail_source
+- ar_string_read
+- ar_sva_lane
+- ar_sva_node
+- ar_sva_slot
+- ar_total_binary
+- ar_total_carry_op
+- ar_total_carry_output
+- ar_total_primitive
+- ar_total_unary
+- ar_tpr_expr
+- ar_tpr_pair
+- ar_tpr_payload
+- ar_trunc_redundant
+- ar_truth_boolean_slot
+- ar_truth_copy_slot
+- ar_truth_form
+- ar_truth_has_form
+- ar_truth_never
+- ar_truth_predicate
+- ar_truth_raw
+- ar_truth_slot
+- ar_truth_template
+- ar_truth_use
+- ar_truth_use_need
+- ar_tuple_access
+- ar_tuple_implicit_slot
+- ar_tuple_read
+- ar_tuple_read_node
+- ar_tuple_store
+- ar_tuple_update
+- ar_tuple_update_template
+- ar_type
+- ar_typed_value_entry
+- ar_typed_value_receiver
+- ar_undefined_loop_initial
+- ar_undefined_loop_slot
+- ar_unit_return
+- ar_unit_return_conflict
+- ar_unresolved_array_store
+- ar_update_known
+- ar_update_source
+- ar_update_template
+- ar_value_limit
+- ar_value_width
+- ar_vector_bitwise_op
+- ar_vector_capture_value
+- ar_vector_has_source
+- ar_vector_outline_safe
+- ar_vector_source
+- ar_vector_store_known
+- ar_vector_store_source
+- ar_vector_tuple_load
+- ar_vector_word_load
+- ar_vector_word_selected
+- ar_vector_word_store
+- ar_wide_add
+- ar_wide_add_desc
+- ar_wide_add_node
+- ar_wide_component
+- ar_width
+- ar_word_output_store
+- ar_wrapped_binary
+- ar_zero_expr
+- ash_property
+- awp_token
+- selection_function_plan_unknown
+- sft_bound

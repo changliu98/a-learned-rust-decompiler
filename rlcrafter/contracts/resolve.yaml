@@ -1,0 +1,66 @@
+# The learner defines and implements resolution. This contract reserves no relation
+# and supplies no resolved-AST schema or trusted resolver.
+version: 1
+
+summary: >-
+  The phases are compute, resolve, emit and reconstruct. Before resolve a node may carry
+  several statements that could spell it; resolve ends with one statement, one type
+  and one name per node; emit writes that program as machine-level Rust with every target
+  instruction accounted for; reconstruct turns the emitted Rust into source-level Rust.
+  The framework supplies the phase rule and this description.
+
+prose: |-
+  Every learned relation stage declares its phase (add_step(phase=...)); the phase
+  decides which relations the stage may read and own. Dependencies order the stages.
+
+  Independently, role: step declares a complete Rust syntax representation with
+  explicit instruction bindings and holes; role: analysis declares supporting
+  analysis. group names a purpose without changing dependency order. A step
+  names its representation output and accounts for every immutable target ID;
+  the framework validates rather than fills gaps. See contracts/rust_syntax.md.
+
+  compute reads the target facts, the selectively loaded reader relations
+  (contracts/reader.yaml, contracts/binary_context.yaml), the library module
+  (contracts/library.yaml) and the outputs of other compute stages. It recovers
+  structure and values: blocks, operations, physical values, call targets, memory
+  shapes, and the plan's nodes, origins and unknowns (contracts/function_plan.yaml).
+  A compute node may carry alternatives: several candidate statements, types or
+  names, in relations of the learner's own design.
+
+  resolve reads the same evidence, every compute output and the outputs of other
+  resolve stages. It decides, for every node, the one statement it will have, the one
+  Rust type of every value and the one name of every callee, constant and item, and
+  it carries the plan through with its instruction origins. What resolve leaves
+  behind carries no alternative.
+
+  emit reads the outputs of resolve stages and of other emit stages. Its relation
+  inputs cannot include input facts or compute outputs. It owns rust_emit_unit,
+  rust_emit_node, rust_emit_edge and rust_emit_text (contracts/emit.yaml),
+  rust_emit_span (contracts/function_plan.yaml) and rust_emit_item
+  (contracts/rust_items.yaml); no stage of another phase may own them. The assembler
+  refuses two templates, two texts or two formats for one node, naming the row.
+  Imperative v2 stages retain their synchronous binary interface in every phase,
+  including emit (contracts/imperative.md). What emit writes is machine-level Rust:
+  it states what the target instructions do, every one of them bound to a statement
+  or to an explicit hole.
+
+  reconstruct turns that Rust into source-level Rust: it recovers what compilation
+  erased (the source signature, named types and field places, references, ownership
+  and initialization, structured control flow, library idiom) from the emitted Rust
+  and the evidence. Compute, resolve and emit need not predict these. A reconstruct
+  stage declared with add_step is an analysis: it reads the evidence, every compute,
+  resolve and emit output (the text rows, statement spans, item placements and plan
+  included) and the outputs of other reconstruct stages, and owns no text relation.
+  add_reconstruction_step declares a reconstruction step
+  (contracts/reconstruction.md): after emission and before the oracle it receives
+  the complete Rust with the relations it declares and returns the complete Rust
+  with its statement spans, lineage and item placements. The steps form one chain
+  ordered by their declared inputs, and the last step's Rust is the one judged.
+
+  Phase boundaries are checked whenever a stage set is built: a stage reading
+  relations across phases, an emit stage reading evidence, a stage of another
+  phase owning a text relation, a relation stage reading a reconstruction step's
+  table, or steps that do not form one chain is refused by name, naming the stage,
+  the relation and the phase that produces it. The framework resolves and
+  reconstructs nothing itself: the contents and schemas of every phase are the
+  learner's.

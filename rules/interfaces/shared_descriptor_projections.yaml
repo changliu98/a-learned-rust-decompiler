@@ -1,0 +1,170 @@
+control: fixpoint
+guideline: Share the standard descriptor projection and its common primitive casts
+  over an immutable File borrow, or inside the successful construction arm of an
+  owned std::fs::File. Preserve the input owner, lifetime, consumer sites and instruction
+  lineage.
+implementation:
+  inputs:
+    pattern_items: rust_emit_item
+    pattern_rust: rust_source
+    pattern_spans: rust_emit_span
+  language: python
+  outputs:
+    descriptor_items: rust_emit_item
+    descriptor_notes: optimization_note
+    descriptor_origins: rust_emit_origin
+    descriptor_rust: rust_source
+    descriptor_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Share repetitions of std's borrowed File descriptor projection\
+    \ in one function.\"\"\"\nimport bisect\nimport re\nfrom collections import\
+    \ defaultdict\n\nIDENT = rb'[A-Za-z_][A-Za-z0-9_]*'\nTRAITS = (b'::std::os::fd::AsRawFd::as_raw_fd',\
+    \ b'::std::os::unix::io::AsRawFd::as_raw_fd')\nINTEGER = rb'(?:[ui](?:8|16|32|64|128|size))'\n\
+    \ndef bounds(node):\n    return node['start'],node['end']\n\nclass DescriptorUses:\n\
+    \    def __init__(self,raw,nodes,spans):\n        self.raw=raw\n        self.by={n['handle']:n\
+    \ for n in nodes}\n        self.kids=defaultdict(list)\n        self.seen=set(re.findall(IDENT,raw))\n\
+    \        self.spans={(lo,hi):i for _,i,lo,hi in spans}\n        self.receivers=defaultdict(list)\n\
+    \        self.paths=defaultdict(set)\n        for n in nodes:\n            self.kids[n['parent']].append(n)\n\
+    \            if (n['category'],n['kind'])==('Expr','Path') and re.fullmatch(IDENT,self.part(n)):\n\
+    \                self.paths[self.part(n)].add(n['start'])\n        for n in\
+    \ nodes:\n            if (n['category'],n['kind'])!=('Expr','Call'):continue\n\
+    \            args=self.children(n,'Expr')\n            if len(args)!=2 or args[0]['kind']!='Path':continue\n\
+    \            receiver=args[1]\n            address=receiver['kind']=='Reference'\n\
+    \            if address:\n                inner=self.children(receiver,'Expr')\n\
+    \                if len(inner)!=1 or self.raw[receiver['start']:inner[0]['start']].strip()!=b'&':continue\n\
+    \                receiver=inner[0]\n            callee=re.sub(rb'\\s+',b'',self.part(args[0]));name=self.part(receiver)\n\
+    \            if receiver['kind']!='Path' or callee not in TRAITS or not re.fullmatch(IDENT,name):continue\n\
+    \            written=(b'&' if address else b'')+name\n            if re.sub(rb'\\\
+    s+',b'',self.part(n))!=callee+b'('+written+b')':continue\n            self.receivers[name].append((receiver,n,callee,address))\n\
+    \n    def children(self,n,cat):\n        return [k for k in self.kids[n['handle']]\
+    \ if k['category']==cat]\n\n    def part(self,n):\n        return self.raw[n['start']:n['end']]\n\
+    \n    def name(self):\n        value=b'descriptor'\n        index=0\n      \
+    \  while value in self.seen:\n            index+=1\n            value=b'descriptor_'+str(index).encode()\n\
+    \        self.seen.add(value)\n        return value\n\n    def casts(self,expr):\n\
+    \        chain=[(None,expr)]\n        while True:\n            parent=self.by.get(expr['parent'])\n\
+    \            if not parent or parent['category']!='Expr':break\n           \
+    \ children=self.children(parent,'Expr')\n            if len(children)!=1 or\
+    \ children[0]['handle']!=expr['handle']:break\n            before=self.raw[parent['start']:expr['start']].strip()\n\
+    \            after=self.raw[expr['end']:parent['end']].strip()\n           \
+    \ if parent['kind']=='Paren' and before==b'(' and after==b')':\n           \
+    \     chain[-1]=(chain[-1][0],parent)\n            elif parent['kind']=='Cast'\
+    \ and not before:\n                cast=re.fullmatch(rb'as\\s+('+INTEGER+rb')',after)\n\
+    \                if not cast:break\n                chain.append((cast[1],parent))\n\
+    \            else:break\n            expr=parent\n        return chain\n\n \
+    \   def origin(self,expr,body):\n        origin=None\n        while expr['handle']!=body['handle']:\n\
+    \            if expr['category']=='Item' or expr['kind'] in ('Closure','Async','Const'):return\
+    \ None\n            if origin is None and expr['category']=='Stmt':\n      \
+    \          origin=self.spans.get(bounds(expr))\n            expr=self.by.get(expr['parent'])\n\
+    \            if expr is None:return None\n        return origin\n\n    def parameter(self,body,name,owned):\n\
+    \        mentions={m.start()+body['start'] for m in re.finditer(rb'\\b'+re.escape(name)+rb'\\\
+    b',self.part(body))}\n        calls=[(arg,call,path) for arg,call,path,address\
+    \ in self.receivers[name]\n               if owned==address and body['start']<call['start']<call['end']<body['end']]\n\
+    \        proven=({p for p in self.paths[name] if body['start']<p<body['end']}\
+    \ if owned else\n                {arg['start'] for arg,_,_ in calls})\n    \
+    \    if len(calls)<2 or proven!=mentions:return None\n        origins=[];chains=[]\n\
+    \        for _,call,_ in calls:\n            origin=self.origin(call,body)\n\
+    \            if origin is None:return None\n            origins.append(origin)\n\
+    \            chains.append(self.casts(call))\n        common=0\n        for\
+    \ level in zip(*chains):\n            if len({entry[0] for entry in level})!=1:break\n\
+    \            common+=1\n        targets=[chain[common-1][1] for chain in chains]\n\
+    \        shared=self.name()\n        value=calls[0][2]+b'('+(b'&' if owned else\
+    \ b'')+name+b')'+b''.join(b' as '+kind for kind,_ in chains[0][1:common])\n\
+    \        edits=[]\n        for target in targets:\n            lo,hi=bounds(target)\n\
+    \            left=b' ' if lo and re.fullmatch(rb'[A-Za-z0-9_]',self.raw[lo-1:lo])\
+    \ else b''\n            right=b' ' if re.fullmatch(rb'[A-Za-z0-9_]',self.raw[hi:hi+1])\
+    \ else b''\n            edits.append((lo,hi,left+shared+right))\n        return\
+    \ b'let '+shared+b' = '+value+b';',origins,edits\n\n    def core(self,expr):\n\
+    \        while expr['kind']=='Paren':\n            args=self.children(expr,'Expr')\n\
+    \            if len(args)!=1:break\n            expr=args[0]\n        return\
+    \ expr\n\n    def file_result(self,expr):\n        # These constructors return\
+    \ std::io::Result<std::fs::File>.\n        expr=self.core(expr);args=self.children(expr,'Expr')\n\
+    \        if expr['kind']=='Call' and len(args)==2 and args[0]['kind']=='Path':\n\
+    \            return re.sub(rb'\\s+',b'',self.part(args[0])) in (\n         \
+    \       b'::std::fs::File::open',b'::std::fs::File::create',b'::std::fs::File::create_new')\n\
+    \        if expr.get('method')!='open' or len(args)!=2:return False\n      \
+    \  options=self.core(args[0]);args=self.children(options,'Expr')\n        while\
+    \ options.get('method') in ('read','write','append','truncate','create','create_new'):\n\
+    \            if len(args)!=2:return False\n            options=self.core(args[0]);args=self.children(options,'Expr')\n\
+    \        return bool(options['kind']=='Call' and len(args)==1 and args[0]['kind']=='Path'\
+    \ and\n                    re.sub(rb'\\s+',b'',self.part(args[0])) in\n    \
+    \                (b'::std::fs::OpenOptions::new',b'::std::fs::File::options'))\n\
+    \n    def plan_in(self,body,name,owned):\n        if not self.part(body).startswith(b'{'):return\
+    \ None\n        statements=self.children(body,'Stmt')\n        if not statements:return\
+    \ None\n        first=min(b['start'] for b in statements)\n        prelude=self.raw[body['start']+1:first]\n\
+    \        if prelude.strip():return None\n        indent=re.search(rb'(?:^|\\\
+    n)([ \\t]*)\\Z',prelude)\n        plan=self.parameter(body,name,owned)\n   \
+    \     if not plan:return None\n        decl,origins,edits=plan\n        return\
+    \ body['start']+1,b'\\n'+(indent[1] if indent else b'    '),decl,origins,edits\n\
+    \n    def plans(self):\n        result=[]\n        for n in self.by.values():\n\
+    \            if (n['category'],n['kind'])==('Item','Fn'):\n                bodies=self.children(n,'Block')\n\
+    \                if len(bodies)!=1:continue\n                children=sorted(self.kids[n['handle']],key=lambda\
+    \ k:k['start'])\n                for pat,ty in zip(children,children[1:]):\n\
+    \                    if pat['category']!='Pat' or ty['category']!='Type':continue\n\
+    \                    name=self.part(pat)\n                    if not re.fullmatch(IDENT,name)\
+    \ or name not in self.receivers:continue\n                    if self.raw[pat['end']:ty['start']].strip()!=b':':continue\n\
+    \                    if not re.fullmatch(rb\"&\\s*(?:'[A-Za-z_][A-Za-z0-9_]*\\\
+    s+)?::\\s*std\\s*::\\s*fs\\s*::\\s*File\",self.part(ty)):continue\n        \
+    \            plan=self.plan_in(bodies[0],name,False)\n                    if\
+    \ plan:result.append(plan)\n            elif (n['category'],n['kind'])==('Expr','Match'):\n\
+    \                children=sorted(self.kids[n['handle']],key=lambda k:k['start'])\n\
+    \                if not children or children[0]['category']!='Expr' or not self.file_result(children[0]):continue\n\
+    \                for pat,arm in zip(children[1:],children[2:]):\n          \
+    \          if pat['category']!='Pat' or (arm['category'],arm['kind'])!=('Expr','Block'):continue\n\
+    \                    binding=re.fullmatch(rb'\\s*::(?:core|std)::result::Result::Ok\\\
+    s*\\(\\s*('+IDENT+rb')\\s*\\)',self.part(pat))\n                    if not binding\
+    \ or binding[1] not in self.receivers:continue\n                    if self.raw[pat['end']:arm['start']].strip()!=b'=>':continue\n\
+    \                    bodies=self.children(arm,'Block')\n                   \
+    \ if len(bodies)==1:\n                        plan=self.plan_in(bodies[0],binding[1],True)\n\
+    \                        if plan:result.append(plan)\n        return result\n\
+    \ndef apply_plans(raw,plans,rows,items,f,syntax):\n    inserts=defaultdict(list)\n\
+    \    edits=[]\n    for at,prefix,declaration,origins,replacements in plans:\n\
+    \        inserts[at].append((prefix,declaration,origins))\n        edits.extend(replacements)\n\
+    \    edits.extend((at,at,b''.join(p+d for p,d,_ in group)) for at,group in inserts.items())\n\
+    \    source=[];ends=[];deltas=[0];last=0;new_statements=[]\n    ids={k for _,k,_,_\
+    \ in rows};serial=0\n    edits.sort()\n    for lo,hi,value in edits:\n     \
+    \   if not 0<=last<=lo<=hi<=len(raw):return None\n        if lo==hi:\n     \
+    \       start=lo+deltas[-1]\n            for prefix,declaration,ancestors in\
+    \ inserts[lo]:\n                while True:\n                    key='borrowed-descriptor-'+str(serial);serial+=1\n\
+    \                    if key not in ids:break\n                ids.add(key)\n\
+    \                start+=len(prefix)\n                new_statements.append((key,start,start+len(declaration),ancestors))\n\
+    \                start+=len(declaration)\n        source.extend((raw[last:lo],value));last=hi\n\
+    \        ends.append(hi);deltas.append(deltas[-1]+len(value)-(hi-lo))\n    source.append(raw[last:]);source=b''.join(source).decode()\n\
+    \    def map_point(x,is_end):\n        idx=bisect.bisect_right(ends,x)\n   \
+    \     if idx<len(edits) and edits[idx][0]<x<edits[idx][1]:raise ValueError()\n\
+    \        end_adjustment=sum(len(p)+len(d) for p,d,_ in inserts.get(x,())) if\
+    \ is_end else 0\n        return x+deltas[idx]-end_adjustment\n    try:\n   \
+    \     spans=[(fid,key,map_point(lo,False),map_point(hi,True)) for fid,key,lo,hi\
+    \ in rows]\n        places=[(fid,key,scope,map_point(lo,False),map_point(hi,True))\
+    \ for fid,key,scope,lo,hi in items]\n    except ValueError:return None\n   \
+    \ origins=[(fid,key,key) for fid,key,_,_ in spans]\n    for key,lo,hi,ancestors\
+    \ in new_statements:\n        spans.append((f,key,lo,hi));origins.extend((f,key,k)\
+    \ for k in dict.fromkeys(ancestors))\n    parsed=syntax(dict(operation='parse',source=source))\n\
+    \    if (parsed.get('parse_error') or len(spans)!=len(parsed.get('statements',()))\
+    \ or\n            {(lo,hi) for _,_,lo,hi in spans}!={bounds(n) for n in parsed['statements']}\
+    \ or\n            {(lo,hi) for _,_,_,lo,hi in places}!={bounds(n) for n in parsed['items']}):return\
+    \ None\n    return source,spans,places,origins\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    result={k:[] for k in ('descriptor_rust','descriptor_spans','descriptor_items','descriptor_origins','descriptor_notes')}\n\
+    \    for f,symbol,source in snapshot['pattern_rust']:\n        rows=[r for r\
+    \ in snapshot['pattern_spans'] if r[0]==f]\n        items=[r for r in snapshot['pattern_items']\
+    \ if r[0]==f]\n        origins=[(f,k,k) for _,k,_,_ in rows]\n        if source.count('AsRawFd::as_raw_fd')>=2:\n\
+    \            ast=rust_syntax(dict(operation='ast',source=source))\n        \
+    \    if not ast.get('parse_error'):\n                plans=DescriptorUses(source.encode(),ast['nodes'],rows).plans()\n\
+    \                if plans:\n                    update=apply_plans(source.encode(),plans,rows,items,f,rust_syntax)\n\
+    \                    if update:\n                        source,rows,items,origins=update\n\
+    \                        result['descriptor_notes'].append((f,'shared file descriptors',str(sum(len(p[4])-1\
+    \ for p in plans))+' repeated pure File descriptor projections use the same\
+    \ binding.'))\n        result['descriptor_rust'].append((f,symbol,source))\n\
+    \        result['descriptor_spans'].extend(rows)\n        result['descriptor_items'].extend(items)\n\
+    \        result['descriptor_origins'].extend(origins)\n    return result\n"
+inputs:
+- pattern_items
+- pattern_rust
+- pattern_spans
+outputs:
+- descriptor_items
+- descriptor_notes
+- descriptor_origins
+- descriptor_rust
+- descriptor_spans
+pass: reconstruction
+vocabulary: []

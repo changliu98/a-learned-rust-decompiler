@@ -1,0 +1,1513 @@
+control: imperative
+group: formatting and strings
+guideline: 'Recover pinned core 1.99 fmt::Arguments at uniquely linked format_inner,
+  panic_fmt and Stderr Write::write_fmt calls. The Stderr receiver is RDI and Arguments
+  occupy RSI/RDX, without a hidden result pointer. Prove complete acyclic register
+  setup on ordinary predecessors; reject unknown entry values, ambiguous representations,
+  loader mutation and unknown relocation extents. Decode complete immutable UTF-8
+  templates, literal lengths, argument order, flags and direct/indirect counts.
+  Function labels, absolute addresses and source text never select a rule.
+
+  Recover full64 MOV private-stack reloads and complete reaching definitions of
+  data/callback array words. Use unique entry-relative stack coordinates inside
+  the allocated caller frame; reject unknown aliases, implicit memory effects and
+  partial writes. Trace eight-byte halves through exact legacy MOVUPS/MOVAPS 16-byte
+  stack or XMM copies. Validate full operands and 0F10/11/28/29 direction opcodes,
+  reject partial/masked/unknown register effects, and alias XMM/YMM/ZMM names of
+  the same index. Some Capstone MOVUPS0F11 memory destinations carry access=1; only
+  the complete store opcode/shape establishes that write. Vector loads lie wholly
+  within the allocated private frame. Share recursive cycle guards and predecessor
+  choices across register, stack and vector recovery.
+
+  Decode complete MOV/LEA private leaf transports within64 instructions/512 bytes
+  of immutable executable code. Strict register-return mode allows only defined
+  aligned red-zone word spills, no external memory, calls, branches, SP changes,
+  partial or saved registers. Affine equations are modulo2^64; arithmetic requires
+  constant inputs, while an unchanged single-register copy may retain a stack coordinate.
+  Constructor-word mode additionally records bounded aligned full-word stores through
+  unchanged input pointers. At the caller instantiate ALL output ranges, require
+  every one inside the allocated caller frame and disjoint from callee-private spills/return
+  storage, reject partial aliases, and select the last exact write to the queried
+  word. If all outputs are disjoint, continue its prior reaching definition. Unknown
+  calls remain explicit refusals. No generic call-effect or unwind summary is exported.
+
+  Storage/origin rows are independently proved may-values and can coexist with a
+  callback-type refusal. Recognize pinned primitive callbacks and complete descriptor
+  wrappers forwarding exactly two distinct aligned object words to pinned str Display/Debug,
+  with unchanged Formatter and exactly two descriptor reads. Accept MOV-only tail
+  wrappers or bounded fixed-frame wrappers with private defined spills, one aligned
+  pinned call, AL&=1 for pinned fmt::Result, exact frame restoration and RET; no
+  additional effects. Descriptor offsets are decoded displacements up to4096, not
+  a nominal String owner; pinned &str uses0/8. Non-string primitive offsets are-1/-1.
+
+  Joint variants share every demanded predecessor choice across template and all
+  data/callback words. Enumerate the complete finite partition, retain named refusals,
+  and drop all partial variants on the256-expansion guard. Independent may-values
+  establish no path/pair correlation. A complete joint partition establishes conditional
+  setup only, not predicate feasibility, reachable execution, initialized/UTF-8
+  pointees, lifetime, ownership, alignment/trap freedom, writer identity, I/O effects,
+  successful writes or whole-call replacement. Only immutable target CALL/setup
+  instructions enter origins; context instructions never earn target coverage.
+
+  Require the ordinary eager GNU x86-64 ELF loader model from complete raw program
+  headers and dynamic relocation tables. Readonly section flags alone are insufficient.
+  Prove a unique initialized readonly PT_LOAD, exact section/file/segment offset
+  agreement and no overlapping load page for every instruction or literal. Exclude
+  complete bounded relocation writes, COPY symbol extents, reserved GOT and DT_DEBUG
+  writes. Unsupported loaders, missing tables, TEXTREL/RELR/IRELATIVE, unknown relocation
+  effects or ambiguous mappings explicitly refuse. This is input evidence, not ownership,
+  call effects or instruction coverage.
+
+
+  Consume uniquely proved conditional pinned-library forwarders only when both Arguments
+  ABI words are unchanged and every proof origin is an immutable target instruction.
+  Preserve direct-call selection and existing unknown-value refusals. This admits
+  format setup analysis only, not an output owner, callback pointee validity or
+  whole-call lowering.'
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_has_memory_index:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: offset
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: offset
+      type: int
+    asm_ordinary_edge:
+    - name: function
+      type: scalar
+    - name: source
+      type: scalar
+    - name: kind
+      type: str
+    - name: target
+      type: scalar
+    asm_stack_pointer:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: base
+      type: scalar
+    - name: delta
+      type: int
+    asm_write:
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: offset
+      type: int
+    capstone_detail_error:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: message
+      type: str
+    capstone_opcode:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_operand:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: type_id
+      type: int
+    - name: kind
+      type: str
+    - name: size
+      type: int
+    - name: access
+      type: int
+    - name: avx_bcast
+      type: int
+    - name: avx_zero_opmask
+      type: bool
+    capstone_operand_register:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register_id
+      type: int
+    - name: register
+      type: str
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_register_access:
+    - name: instruction
+      type: scalar
+    - name: origin
+      type: str
+    - name: access
+      type: str
+    - name: position
+      type: int
+    - name: register_id
+      type: int
+    - name: register
+      type: str
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+    elf_dynamic_copy_symbol:
+    - name: symbol
+      type: int
+    - name: value
+      type: int
+    - name: bytes
+      type: int
+    - name: kind
+      type: int
+    - name: binding
+      type: int
+    - name: section
+      type: int
+    elf_dynamic_interpreter:
+    - name: index
+      type: int
+    - name: path
+      type: str
+    elf_dynamic_relocation:
+    - name: table
+      type: str
+    - name: index
+      type: int
+    - name: address
+      type: int
+    - name: kind
+      type: int
+    - name: symbol
+      type: int
+    - name: addend
+      type: int
+    elf_dynamic_tag:
+    - name: index
+      type: int
+    - name: tag
+      type: int
+    - name: value
+      type: int
+    elf_image_abi:
+    - name: type
+      type: int
+    - name: machine
+      type: int
+    - name: osabi
+      type: int
+    - name: abi_version
+      type: int
+    - name: entry
+      type: int
+    elf_program_header:
+    - name: index
+      type: int
+    - name: kind
+      type: int
+    - name: flags
+      type: int
+    - name: offset
+      type: int
+    - name: address
+      type: int
+    - name: file_bytes
+      type: int
+    - name: memory_bytes
+      type: int
+    - name: alignment
+      type: int
+    fcp_argument:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: incoming_register
+      type: str
+    fcp_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: callee
+      type: int
+    - name: library
+      type: str
+    - name: symbol
+      type: str
+    fcp_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: origin
+      type: scalar
+    - name: reason
+      type: str
+    fcp_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    library_function:
+    - name: library
+      type: scalar
+    - name: function
+      type: scalar
+    - name: name
+      type: str
+    - name: symbol
+      type: str
+    link_target:
+    - name: address
+      type: int
+    - name: symbol
+      type: str
+  language: python
+  outputs:
+    fmt_argument_callback:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: argument
+      type: int
+    - name: callback
+      type: int
+    - name: type
+      type: str
+    - name: trait
+      type: str
+    fmt_argument_descriptor:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: argument
+      type: int
+    - name: callback
+      type: int
+    - name: pointer_offset
+      type: int
+    - name: length_offset
+      type: int
+    fmt_argument_piece:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: position
+      type: int
+    - name: argument
+      type: int
+    - name: flags
+      type: int
+    - name: width
+      type: int
+    - name: precision
+      type: int
+    - name: width_indirect
+      type: bool
+    - name: precision_indirect
+      type: bool
+    fmt_argument_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: argument
+      type: int
+    - name: reason
+      type: str
+    fmt_argument_storage:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: argument
+      type: int
+    - name: field
+      type: str
+    - name: value_kind
+      type: str
+    - name: value
+      type: int
+    fmt_argument_storage_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: argument
+      type: int
+    - name: field
+      type: str
+    - name: origin_instruction
+      type: scalar
+    fmt_literal_piece:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: position
+      type: int
+    - name: text
+      type: str
+    fmt_template:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: representation
+      type: str
+    - name: encoded_length
+      type: int
+    fmt_template_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: origin_instruction
+      type: scalar
+    fmt_template_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    fmt_variant_argument:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: argument
+      type: int
+    - name: data_kind
+      type: str
+    - name: data
+      type: int
+    - name: callback
+      type: int
+    - name: type
+      type: str
+    - name: trait
+      type: str
+    - name: pointer_offset
+      type: int
+    - name: length_offset
+      type: int
+    fmt_variant_choice:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: join_instruction
+      type: scalar
+    - name: predecessor_instruction
+      type: scalar
+    fmt_variant_literal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: text
+      type: str
+    fmt_variant_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: origin_instruction
+      type: scalar
+    fmt_variant_partition:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: recovered
+      type: int
+    - name: refused
+      type: int
+    - name: complete
+      type: bool
+    fmt_variant_piece:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: position
+      type: int
+    - name: argument
+      type: int
+    - name: flags
+      type: int
+    - name: width
+      type: int
+    - name: precision
+      type: int
+    - name: width_indirect
+      type: bool
+    - name: precision_indirect
+      type: bool
+    fmt_variant_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: reason
+      type: str
+    fmt_variant_template:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: variant
+      type: int
+    - name: address
+      type: int
+    - name: representation
+      type: str
+    - name: encoded_length
+      type: int
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Pinned core 1.99 format templates, decoded only at identified calls.\n\
+    \nTemplate data and complete argument-word setup are separate evidence. Pinned\n\
+    callbacks or closed descriptor wrappers establish a formatting view, not a\n\
+    nominal owner, pointee initialization, lifetime, formatting effect, or coverage.\n\
+    The explicit descriptor offsets identify the two object words forwarded as the\n\
+    string pointer and length. They do not identify the enclosing object type.\n\
+    \"\"\"\n\nLIBRARIES = {\n    'alloc::fmt::format::format_inner': ('rsi', 'rdx'),\n\
+    \    'core::panicking::panic_fmt': ('rdi', 'rsi'),\n    # Pinned receiver in\
+    \ RDI, by-value fmt::Arguments in RSI/RDX; the\n    # Result<(), io::Error>\
+    \ return is scalar and adds no hidden result pointer.\n    '<std::io::stdio::Stderr\
+    \ as core::io::write::Write>::write_fmt': ('rsi', 'rdx'),\n}\nVOLATILE = {'rax',\
+    \ 'rcx', 'rdx', 'rsi', 'rdi', 'r8', 'r9', 'r10', 'r11'}\nVECTOR_COPIES = {'movaps',\
+    \ 'movups'}\nDEFAULT_FLAGS = 0x60000020\nNO_IMPLICIT_MEMORY = {'mov', 'movabs',\
+    \ 'movzx', 'movsx', 'movsxd', 'lea',\n    'cmp', 'test', 'add', 'sub', 'and',\
+    \ 'or', 'xor', 'not', 'neg', 'inc', 'dec',\n    'shl', 'shr', 'sal', 'sar',\
+    \ 'rol', 'ror', 'bswap', 'bt', 'bts', 'btr', 'btc',\n    'bsr', 'bsf', 'tzcnt',\
+    \ 'lzcnt', 'popcnt', 'imul', 'mul', 'div', 'idiv',\n    'adc', 'sbb', 'shld',\
+    \ 'shrd', 'cwd', 'cdq', 'cqo', 'nop', 'jmp'}\nCONDITIONAL_INSTRUCTIONS = {prefix\
+    \ + condition for prefix in ('j', 'cmov', 'set')\n    for condition in ('a',\
+    \ 'ae', 'b', 'be', 'e', 'ne', 'g', 'ge',\n                      'l', 'le', 'o',\
+    \ 'no', 'p', 'np', 's', 'ns')}\n\n\nclass Refusal(Exception):\n    pass\n\n\n\
+    class PredecessorChoice(Exception):\n    \"\"\"A jointly queried setup needs\
+    \ one shared ordinary predecessor choice.\"\"\"\n    def __init__(self, key,\
+    \ parents):\n        self.key, self.parents = key, tuple(sorted(parents))\n\n\
+    \ndef require(condition, reason):\n    if not condition:\n        raise Refusal(reason)\n\
+    \n\ndef format_loader_model(snapshot):\n    \"\"\"Bound writes and mappings\
+    \ for the ordinary eager GNU x86-64 loader.\n\n    This is the same narrow loader\
+    \ model used by wide_float_calls. Section\n    permissions alone do not establish\
+    \ runtime protection. Unknown relocation\n    dialects, resolver execution,\
+    \ page aliases and incomplete records decline.\n    The model assumes ordinary\
+    \ loader operation, not debugger modifications or\n    runtime changes to page\
+    \ protection.\n    \"\"\"\n    abi = {tuple(row) for row in snapshot['elf_image_abi']}\n\
+    \    require(len(abi) == 1, 'format image has ambiguous ELF ABI')\n    kind,\
+    \ machine, osabi, version, entry = next(iter(abi))\n    require(kind == 2 and\
+    \ machine == 62 and osabi in (0, 3) and version == 0,\n            'format evidence\
+    \ has unsupported loader ABI')\n    headers = [tuple(row) for row in snapshot['elf_program_header']]\n\
+    \    require(headers and {row[0] for row in headers} == set(range(len(headers))),\n\
+    \            'format evidence has incomplete program headers')\n    require(all(row[1]\
+    \ in (0, 1, 2, 3, 4, 5, 6, 7, 0x6474e550,\n                          0x6474e551,\
+    \ 0x6474e552, 0x6474e553) for row in headers),\n            'format evidence\
+    \ has an unmodeled program header')\n    loads = [row for row in headers if\
+    \ row[1] == 1]\n    require(loads and all(row[7] == 4096 and row[3] % 4096 ==\
+    \ row[4] % 4096\n                         and 0 <= row[5] <= row[6] and row[4]\
+    \ + row[6] <= 1 << 64\n                         and row[2] & 4 and not row[2]\
+    \ & ~7 for row in loads),\n            'format evidence has unsupported loader\
+    \ page geometry')\n    interpreters = {path for _, path in snapshot['elf_dynamic_interpreter']}\n\
+    \    require(interpreters == {'/lib64/ld-linux-x86-64.so.2'}\n            and\
+    \ len([row for row in headers if row[1] == 3]) == 1,\n            'format evidence\
+    \ has an unmodeled ELF interpreter')\n    dynamic_rows = [tuple(row) for row\
+    \ in snapshot['elf_dynamic_tag']]\n    require(dynamic_rows and {row[0] for\
+    \ row in dynamic_rows} == set(range(len(dynamic_rows))),\n            'format\
+    \ evidence has incomplete dynamic metadata')\n    tags = {}\n    for index,\
+    \ tag, value in dynamic_rows:\n        tags.setdefault(tag, []).append(value)\n\
+    \    admitted = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,\n      \
+    \          20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33,\n               \
+    \ 0x6ffffef5, 0x6ffffff0, 0x6ffffffb, 0x6ffffffe, 0x6fffffff}\n    require(set(tags)\
+    \ <= admitted and all(len(values) == 1 for tag, values in tags.items() if tag\
+    \ != 1),\n            'format evidence has ambiguous or unmodeled dynamic tags')\n\
+    \    get = lambda tag: tags.get(tag, [None])[0]\n    require(get(30) is not\
+    \ None and get(30) & 8 and not get(30) & 4\n            and get(0x6ffffffb)\
+    \ is not None and get(0x6ffffffb) & 1,\n            'format evidence lacks eager\
+    \ binding or permits text relocations')\n    require(get(9) == 24 and get(20)\
+    \ == 7,\n            'format evidence has an unsupported relocation record format')\n\
+    \    writes = []\n    for name, address_tag, size_tag in (('rela', 7, 8), ('jmprel',\
+    \ 23, 2)):\n        address, size = get(address_tag), get(size_tag)\n      \
+    \  require(type(address) is int and type(size) is int and address >= 0\n   \
+    \             and 0 <= size <= 1048576 and size % 24 == 0,\n               \
+    \ 'format evidence has an incomplete dynamic relocation extent')\n        rows\
+    \ = [tuple(row) for row in snapshot['elf_dynamic_relocation'] if row[0] == name]\n\
+    \        require(len(rows) == size // 24 and {row[1] for row in rows} == set(range(size\
+    \ // 24)),\n                'format evidence has an incomplete raw relocation\
+    \ table')\n        for table, index, destination, relocation, symbol, addend\
+    \ in rows:\n            if relocation == 0:\n                continue\n    \
+    \        if relocation == 5:\n                symbols = {tuple(row) for row\
+    \ in snapshot['elf_dynamic_copy_symbol'] if row[0] == symbol}\n            \
+    \    require(len(symbols) == 1, 'format evidence has ambiguous COPY destination')\n\
+    \                _, value, amount, symbol_kind, binding, section = next(iter(symbols))\n\
+    \                require(addend == 0 and value == destination and symbol_kind\
+    \ == 1\n                        and binding in (1, 2) and 0 < section < 0xff00\
+    \ and amount >= 0,\n                        'format evidence has unsupported\
+    \ COPY destination')\n            else:\n                require(relocation\
+    \ in (1, 2, 4, 6, 7, 8, 9, 10, 11, 16, 17, 18, 24),\n                      \
+    \  'format evidence has an unbounded dynamic relocation effect')\n         \
+    \       amount = 8\n            require(0 <= destination <= destination + amount\
+    \ <= 1 << 64,\n                    'format evidence has an invalid loader write\
+    \ extent')\n            if amount:\n                writes.append((destination,\
+    \ destination + amount))\n    got = get(3)\n    require(type(got) is int and\
+    \ 0 <= got <= (1 << 64) - 24,\n            'format evidence has no reserved\
+    \ GOT write extent')\n    writes.append((got, got + 24))\n    dynamics = [row\
+    \ for row in headers if row[1] == 2]\n    require(len(dynamics) == 1, 'format\
+    \ evidence has an ambiguous dynamic segment')\n    for index, tag, value in\
+    \ dynamic_rows:\n        if tag == 21:\n            address = dynamics[0][4]\
+    \ + 16 * index + 8\n            writes.append((address, address + 8))\n    return\
+    \ loads, writes\n\n\ndef format_protected_span(loads, writes, sections, address,\
+    \ size, executable):\n    require(type(address) is int and type(size) is int\
+    \ and 0 < address\n            and 0 < size and address + size <= 1 << 64,\n\
+    \            'format evidence has an invalid loader interval')\n    end = address\
+    \ + size\n    owners = [row for row in loads if row[4] <= address and end <=\
+    \ row[4] + row[5]]\n    require(len(owners) == 1, 'format evidence lacks a unique\
+    \ initialized load segment')\n    owner = owners[0]\n    require(owner[2] &\
+    \ 4 and not owner[2] & 2 and (not executable or owner[2] & 1),\n           \
+    \ 'format evidence lacks readonly loader permissions')\n    lo = address //\
+    \ 4096 * 4096\n    hi = (end + 4095) // 4096 * 4096\n    require(not any(row[0]\
+    \ != owner[0] and row[4] // 4096 * 4096 < hi\n                    and lo < (row[4]\
+    \ + row[6] + 4095) // 4096 * 4096 for row in loads),\n            'format evidence\
+    \ page overlaps another load mapping')\n    matches = [section for section in\
+    \ sections if section['kind'] != 8\n               and section['flags'] & 2\
+    \ and not section['flags'] & 1\n               and (not executable or section['flags']\
+    \ & 4)\n               and section['address'] <= address and end <= section['address']\
+    \ + section['size']]\n    require(len(matches) == 1, 'format evidence lacks\
+    \ a unique readonly initialized section')\n    section = matches[0]\n    require(section['offset']\
+    \ + address - section['address'] == owner[3] + address - owner[4],\n       \
+    \     'format section and loader mapping disagree on file bytes')\n    require(not\
+    \ any(start < end and address < stop for start, stop in writes),\n         \
+    \   'loader mutation may overlap format evidence')\n\n\ndef decode_template(read,\
+    \ address):\n    \"\"\"Decode one complete program. Length fields, not NULs,\
+    \ delimit text.\"\"\"\n    cursor = address\n    next_argument = 0\n    pieces\
+    \ = []\n\n    def take(count):\n        nonlocal cursor\n        data = read(cursor,\
+    \ count)\n        require(len(data) == count, 'incomplete format template bytes')\n\
+    \        cursor += count\n        return data\n\n    while True:\n        opcode\
+    \ = take(1)[0]\n        if opcode == 0:\n            return cursor - address,\
+    \ pieces\n        if opcode <= 0x80:\n            size = opcode if opcode <\
+    \ 0x80 else int.from_bytes(take(2), 'little')\n            try:\n          \
+    \      text = take(size).decode('utf-8')\n            except UnicodeDecodeError:\n\
+    \                raise Refusal('format literal is not valid UTF-8')\n      \
+    \      pieces.append(('literal', text))\n            continue\n        require(opcode\
+    \ >= 0xc0, 'reserved format template opcode')\n        flags = int.from_bytes(take(4),\
+    \ 'little') if opcode & 1 else DEFAULT_FLAGS\n        width = int.from_bytes(take(2),\
+    \ 'little') if opcode & 2 else 0\n        precision = int.from_bytes(take(2),\
+    \ 'little') if opcode & 4 else 0\n        if opcode & 8:\n            next_argument\
+    \ = int.from_bytes(take(2), 'little')\n        fill = flags & 0x1fffff\n   \
+    \     require(flags < 0x80000000 and fill <= 0x10ffff and not 0xd800 <= fill\
+    \ <= 0xdfff,\n                'invalid format options flags or Unicode fill')\n\
+    \        pieces.append(('argument', next_argument, flags, width, precision,\n\
+    \                       bool(opcode & 16), bool(opcode & 32)))\n        next_argument\
+    \ += 1\n\n\ndef transform(snapshot, binary):\n    out = {name: [] for name in\
+    \ ('fmt_template', 'fmt_literal_piece',\n           'fmt_argument_piece', 'fmt_template_origin',\
+    \ 'fmt_template_refusal',\n           'fmt_argument_storage', 'fmt_argument_callback',\n\
+    \           'fmt_argument_storage_origin', 'fmt_argument_refusal', 'fmt_argument_descriptor')}\n\
+    \    variant_relations = ('fmt_variant_template', 'fmt_variant_argument',\n\
+    \        'fmt_variant_literal', 'fmt_variant_piece', 'fmt_variant_choice',\n\
+    \        'fmt_variant_origin', 'fmt_variant_refusal', 'fmt_variant_partition')\n\
+    \    out.update((name, []) for name in variant_relations)\n    instructions\
+    \ = {i: (f, a, z, m) for f, i, a, z, m in snapshot['asm_inst']}\n    calls =\
+    \ {}\n    for f, i, name in snapshot['asm_call_library']:\n        calls.setdefault((f,\
+    \ i), set()).add(name)\n    # Conditional forwarders are separate upstream call\
+    \ evidence. Demand one\n    # complete identity transport for both Arguments\
+    \ words and retain its\n    # immutable target origins; context instructions\
+    \ never become origins.\n    forwarded = {}\n    for f, i, callee, library,\
+    \ symbol in snapshot['fcp_library']:\n        forwarded.setdefault((f, i), set()).add((callee,\
+    \ library, symbol))\n    forwarded_arguments = {}\n    for f, i, register, incoming\
+    \ in snapshot['fcp_argument']:\n        forwarded_arguments.setdefault((f, i,\
+    \ register), set()).add(incoming)\n    forwarded_origins = {}\n    for f, i,\
+    \ origin, reason in snapshot['fcp_origin']:\n        forwarded_origins.setdefault((f,\
+    \ i), set()).add(origin)\n    forwarded_refused = {(f, i) for f, i, reason in\
+    \ snapshot['fcp_refusal']}\n    call_origins = {}\n    for (f, i), proofs in\
+    \ sorted(forwarded.items()):\n        supported = {library for callee, library,\
+    \ symbol in proofs if library in LIBRARIES}\n        if not supported:\n   \
+    \         continue\n        try:\n            require(len(proofs) == 1 and (f,\
+    \ i) not in forwarded_refused,\n                    'conditional format call\
+    \ has conflicting forwarding evidence')\n            callee, library, symbol\
+    \ = next(iter(proofs))\n            require(i in instructions and instructions[i][0]\
+    \ == f and instructions[i][3] == 'call',\n                    'conditional format\
+    \ forwarding lacks a target CALL')\n            require(all(forwarded_arguments.get((f,\
+    \ i, register)) == {register}\n                        for register in LIBRARIES[library]),\n\
+    \                    'conditional format call does not preserve its Arguments\
+    \ words')\n            origins = forwarded_origins.get((f, i), set())\n    \
+    \        require(i in origins and all(origin in instructions and instructions[origin][0]\
+    \ == f\n                                         for origin in origins),\n \
+    \                   'conditional format forwarding has incomplete or foreign\
+    \ origins')\n            calls.setdefault((f, i), set()).add(library)\n    \
+    \        call_origins[f, i] = origins\n        except Refusal as error:\n  \
+    \          out['fmt_template_refusal'].append((f, i, str(error)))\n    selected\
+    \ = [(f, i, next(iter(names))) for (f, i), names in calls.items()\n        \
+    \        if len(names) == 1 and next(iter(names)) in LIBRARIES]\n    if not\
+    \ selected:\n        return out\n    registers = {(i, p): (r, w, o) for i, p,\
+    \ r, w, o in snapshot['asm_op_reg']}\n    immediates = {(i, p): v for i, p,\
+    \ v in snapshot['asm_op_imm']}\n    writes = {}\n    for i, r, w, o in snapshot['asm_write']:\n\
+    \        writes.setdefault(i, set()).add(r)\n    memory = {(i, p): (scale, disp,\
+    \ width) for i, p, scale, disp, width in snapshot['asm_op_mem']}\n    memory_registers\
+    \ = {(i, p, role): (r, w, o)\n                        for i, p, role, r, w,\
+    \ o in snapshot['asm_mem_reg']}\n    indexed = {i for i, p in snapshot['asm_has_memory_index']\
+    \ if p == 1}\n    segmented = {i for i, p in snapshot['asm_has_memory_segment']\
+    \ if p == 1}\n    nonzero_prefix = {i for i, p, v in snapshot['capstone_prefix']\
+    \ if v != 0}\n    x86 = {(i, key): value for i, key, value in snapshot['capstone_x86']}\n\
+    \    stack = {}\n    for f, i, base, delta in snapshot['asm_stack_pointer']:\n\
+    \        stack.setdefault((f, i), set()).add(delta)\n    entries = {(f, i) for\
+    \ f, i in snapshot['asm_entry']}\n    predecessors = {}\n    for f, i, kind,\
+    \ j in snapshot['asm_ordinary_edge']:\n        predecessors.setdefault((f, j),\
+    \ set()).add(i)\n    joint_choices = None\n\n    def setup_parents(f, instruction):\n\
+    \        parents = predecessors.get((f, instruction), set())\n        if joint_choices\
+    \ is not None and len(parents) > 1:\n            key = (f, instruction)\n  \
+    \          if key not in joint_choices:\n                raise PredecessorChoice(key,\
+    \ parents)\n            chosen = joint_choices[key]\n            require(chosen\
+    \ in parents, 'joint format setup has an invalid predecessor choice')\n    \
+    \        return {chosen}\n        return parents\n    sections = binary.query(operation='sections')['sections']\n\
+    \    relr = any(s['kind'] == 19 for s in sections)\n    loader_error = None\n\
+    \    try:\n        load_segments, loader_writes = format_loader_model(snapshot)\n\
+    \    except Refusal as error:\n        load_segments, loader_writes = [], []\n\
+    \        loader_error = str(error)\n    protected_intervals = set()\n    memo\
+    \ = {}\n    word_memo = {}\n    symbols = {}\n    for address, symbol in snapshot['link_target']:\n\
+    \        symbols.setdefault(address, set()).add(symbol)\n    libraries = {}\n\
+    \    for library, identity, name, symbol in snapshot['library_function']:\n\
+    \        libraries.setdefault(symbol, set()).add(name)\n    callback_memo =\
+    \ {}\n    leaf_memo = {}\n    indexed_operands = set(snapshot['asm_has_memory_index'])\n\
+    \    segmented_operands = set(snapshot['asm_has_memory_segment'])\n    memory_accesses\
+    \ = {}\n    raw_operands = {}\n    for i, position, kind_id, kind, size, access,\
+    \ broadcast, zero in snapshot['capstone_operand']:\n        raw_operands[i,\
+    \ position] = (kind, size, access, broadcast, zero)\n        if kind == 'memory':\n\
+    \            memory_accesses.setdefault(i, []).append((position, access))\n\
+    \    raw_registers = {(i, position): name for i, position, identity, name\n\
+    \                     in snapshot['capstone_operand_register']}\n    register_writes\
+    \ = {}\n    for i, origin, access, position, identity, name in snapshot['capstone_register_access']:\n\
+    \        if origin == 'combined' and access == 'write':\n            register_writes.setdefault(i,\
+    \ set()).add(name)\n    detail_errors = {i for i, field, message in snapshot['capstone_detail_error']}\n\
+    \    vector_memo = {}\n    opcode_bytes = {(i, position): value for i, position,\
+    \ value in snapshot['capstone_opcode']}\n\n    def loader_preserves(address,\
+    \ size, executable=True):\n        require(loader_error is None, loader_error)\n\
+    \        key = (address, size, executable)\n        if key not in protected_intervals:\n\
+    \            format_protected_span(load_segments, loader_writes, sections,\n\
+    \                                  address, size, executable)\n            protected_intervals.add(key)\n\
+    \n    def private_leaf(entry, allow_output=False):\n        \"\"\"Complete affine\
+    \ register/private-word interpretation of a leaf.\n\n        Strict mode admits\
+    \ private red-zone writes only. Constructor mode also\n        records bounded\
+    \ full-word writes through an incoming output pointer;\n        constructor_word\
+    \ must place EVERY output within the caller frame before\n        using any\
+    \ value, establishing disjointness from these private spills.\n        Neither\
+    \ mode admits external reads, calls, branches, SP changes, partial\n       \
+    \ registers or saved-register access. Only defined private words reload.\n \
+    \       This is conditional value evidence, never a generic call-effect proof.\n\
+    \        \"\"\"\n        cache_key = (entry, allow_output)\n        if cache_key\
+    \ in leaf_memo:\n            require(leaf_memo[cache_key] is not None, 'format\
+    \ leaf has no complete transport proof')\n            return leaf_memo[cache_key]\n\
+    \        leaf_memo[cache_key] = None\n        mask = (1 << 64) - 1\n       \
+    \ regs = {name: ({name: 1}, 0) for name in VOLATILE}\n        slots = {}\n \
+    \       output_writes = []\n        cursor = entry\n\n        def affine(terms,\
+    \ displacement=0):\n            coefficients, constant = {}, displacement\n\
+    \            for multiplier, (parts, value) in terms:\n                constant\
+    \ += multiplier * value\n                for name, coefficient in parts.items():\n\
+    \                    coefficients[name] = (coefficients.get(name, 0) + multiplier\
+    \ * coefficient) & mask\n            return {name: coefficient for name, coefficient\
+    \ in coefficients.items() if coefficient}, constant & mask\n\n        for _\
+    \ in range(64):\n            require(cursor - entry < 512, 'format leaf exceeds\
+    \ its complete-body admission bound')\n            spans = [s for s in sections\
+    \ if s['kind'] != 8 and s['flags'] & 6 == 6\n                     and not s['flags']\
+    \ & 1 and s['address'] <= cursor < s['address'] + s['size']]\n            require(len(spans)\
+    \ == 1, 'format leaf leaves immutable executable bytes')\n            rows =\
+    \ binary.decode(cursor, min(32, spans[0]['address'] + spans[0]['size'] - cursor))\n\
+    \            require(rows and rows[0].get('address') == cursor, 'format leaf\
+    \ has incomplete instruction bytes')\n            row = rows[0]\n          \
+    \  require(not row.get('undecoded') and not row.get('detail_error')\n      \
+    \              and row.get('prefix') == [0, 0, 0, 0] and row['x86']['addr_size']\
+    \ == 8\n                    and 0 < row['size'] <= 15 and cursor - entry + row['size']\
+    \ <= 512\n                    and len(bytes.fromhex(row['bytes'])) == row['size'],\n\
+    \                    'format leaf has unsupported or incomplete instruction\
+    \ detail')\n            loader_preserves(cursor, row['size'])\n            ops,\
+    \ names = row['operands'], row['register_names']\n\n            def reg_name(number):\n\
+    \                return names.get(str(number), names.get(number, ''))\n\n  \
+    \          def register(operand):\n                require(operand['type'] ==\
+    \ 1 and operand['size'] == 8,\n                        'format leaf uses a partial\
+    \ register')\n                name = reg_name(operand['register'])\n       \
+    \         require(name in VOLATILE, 'format leaf uses a stack or saved register\
+    \ value')\n                return name\n\n            def private_slot(operand):\n\
+    \                require(operand['type'] == 3 and operand['size'] == 8,\n  \
+    \                      'format leaf memory is not one full private word')\n\
+    \                memory = operand['memory']\n                require(reg_name(memory['base'])\
+    \ == 'rsp' and not memory['index']\n                        and not memory['segment']\
+    \ and memory['scale'] == 1\n                        and -128 <= memory['disp']\
+    \ <= -8 and memory['disp'] % 8 == 0,\n                        'format leaf memory\
+    \ is not disjoint from its return address')\n                return memory['disp']\n\
+    \n            mnemonic = row['mnemonic']\n            if mnemonic == 'ret':\n\
+    \                require(not ops, 'format leaf return adjusts its caller stack')\n\
+    \                result = (regs, tuple(output_writes))\n                leaf_memo[cache_key]\
+    \ = result\n                if not output_writes:\n                    leaf_memo[entry,\
+    \ False] = result\n                    leaf_memo[entry, True] = result\n   \
+    \             return result\n            require(len(ops) == 2, 'format leaf\
+    \ instruction has unsupported arity')\n            if mnemonic in ('mov', 'movabs'):\n\
+    \                if ops[1]['type'] == 1:\n                    value = regs[register(ops[1])]\n\
+    \                elif ops[1]['type'] == 2:\n                    value = ({},\
+    \ ops[1]['immediate'] & mask)\n                else:\n                    slot\
+    \ = private_slot(ops[1])\n                    require(slot in slots, 'format\
+    \ leaf reads an undefined private word')\n                    value = slots[slot]\n\
+    \                if ops[0]['type'] == 1:\n                    regs[register(ops[0])]\
+    \ = value\n                else:\n                    require(ops[1]['type']\
+    \ in (1, 2), 'format leaf has a memory-to-memory move')\n                  \
+    \  destination = ops[0]\n                    if (allow_output and destination['type']\
+    \ == 3\n                            and reg_name(destination['memory']['base'])\
+    \ != 'rsp'):\n                        memory = destination['memory']\n     \
+    \                   base = reg_name(memory['base'])\n                      \
+    \  require(destination['size'] == 8 and not memory['index']\n              \
+    \                  and not memory['segment'] and memory['scale'] == 1 and base\
+    \ in regs,\n                                'format constructor has an unsupported\
+    \ output-pointer store')\n                        parts, constant = regs[base]\n\
+    \                        require(len(parts) == 1 and next(iter(parts.values()))\
+    \ == 1,\n                                'format constructor output pointer\
+    \ is not one unchanged input')\n                        offset = constant +\
+    \ memory['disp']\n                        require(0 <= offset <= 4096 and offset\
+    \ % 8 == 0,\n                                'format constructor output offset\
+    \ is not one bounded aligned word')\n                        output_writes.append((next(iter(parts)),\
+    \ offset, value))\n                    else:\n                        slots[private_slot(destination)]\
+    \ = value\n            elif mnemonic == 'lea':\n                destination\
+    \ = register(ops[0])\n                require(ops[1]['type'] == 3 and ops[1]['size']\
+    \ == 8,\n                        'format leaf LEA is not a full register address')\n\
+    \                memory = ops[1]['memory']\n                require(not memory['segment']\
+    \ and memory['scale'] in (1, 2, 4, 8),\n                        'format leaf\
+    \ LEA has unsupported address arithmetic')\n                terms, constant\
+    \ = [], memory['disp']\n                for number, multiplier in ((memory['base'],\
+    \ 1), (memory['index'], memory['scale'])):\n                    if number:\n\
+    \                        name = reg_name(number)\n                        if\
+    \ name == 'rip' and number == memory['base'] and not memory['index']:\n    \
+    \                        constant += cursor + row['size']\n                \
+    \        else:\n                            require(name in regs, 'format leaf\
+    \ LEA depends on private stack or saved state')\n                          \
+    \  terms.append((multiplier, regs[name]))\n                regs[destination]\
+    \ = affine(terms, constant)\n            else:\n                raise Refusal('format\
+    \ leaf has an unsupported instruction effect')\n            cursor += row['size']\n\
+    \        raise Refusal('format leaf exceeds its complete-body admission bound')\n\
+    \n    def private_call_summary(instruction, allow_output=False):\n        require((instruction,\
+    \ 0) in immediates and instruction not in nonzero_prefix\n                and\
+    \ x86.get((instruction, 'op_count')) == 1\n                and x86.get((instruction,\
+    \ 'addr_size')) == 8,\n                'format transport is not a direct private\
+    \ call')\n        return private_leaf(immediates[instruction, 0], allow_output)\n\
+    \n    def private_call_value(f, instruction, register, visiting):\n        registers,\
+    \ output_writes = private_call_summary(instruction)\n        require(not output_writes,\
+    \ 'format register return crosses an output-pointer writer')\n        return\
+    \ instantiate_affine(f, instruction, registers[register], visiting)\n\n    def\
+    \ instantiate_affine(f, instruction, expression, visiting):\n        coefficients,\
+    \ constant = expression\n        values, origins = {('constant', constant)},\
+    \ {instruction}\n        # A single unchanged pointer can retain its private-stack\
+    \ coordinate.\n        if constant == 0 and len(coefficients) == 1 and next(iter(coefficients.values()))\
+    \ == 1:\n            result, old = value_at(f, instruction, next(iter(coefficients)),\
+    \ visiting)\n            return result, frozenset(origins | set(old))\n    \
+    \    for source, coefficient in sorted(coefficients.items()):\n            incoming,\
+    \ old = value_at(f, instruction, source, visiting)\n            require(all(kind\
+    \ == 'constant' for kind, _ in incoming),\n                    'format leaf\
+    \ arithmetic has a nonconstant pointer input')\n            values = {('constant',\
+    \ (left + coefficient * right) & ((1 << 64) - 1))\n                      for\
+    \ _, left in values for _, right in incoming}\n            origins.update(old)\n\
+    \        return frozenset(values), frozenset(origins)\n\n    def constructor_word(f,\
+    \ instruction, coordinate, visiting):\n        registers, output_writes = private_call_summary(instruction,\
+    \ allow_output=True)\n        deltas = stack.get((f, instruction), set())\n\
+    \        require(len(deltas) == 1, 'format constructor lacks a unique caller\
+    \ stack coordinate')\n        delta = next(iter(deltas))\n        last_value,\
+    \ origins = None, {instruction}\n        for base_register, offset, expression\
+    \ in output_writes:\n            bases, old = value_at(f, instruction, base_register,\
+    \ visiting)\n            require(len(bases) == 1 and next(iter(bases))[0] ==\
+    \ 'stack',\n                    'format constructor output has no unique caller-private\
+    \ address')\n            start = next(iter(bases))[1] + offset\n           \
+    \ require(delta <= start and start + 8 <= 0,\n                    'format constructor\
+    \ output may alias callee storage or leave the caller frame')\n            origins.update(old)\n\
+    \            if start < coordinate + 8 and coordinate < start + 8:\n       \
+    \         require(start == coordinate, 'format constructor output only partially\
+    \ defines the requested word')\n                last_value = expression\n  \
+    \      if last_value is None:\n            return None, frozenset(origins)\n\
+    \        values, old = instantiate_affine(f, instruction, last_value, visiting)\n\
+    \        return values, frozenset(origins | set(old))\n\n    def value_at(f,\
+    \ instruction, register, visiting):\n        key = (f, instruction, register)\n\
+    \        if key in memo:\n            return memo[key]\n        if register\
+    \ == 'rsp':\n            deltas = stack.get((f, instruction), set())\n     \
+    \       require(len(deltas) == 1, 'format setup has no unique stack coordinate')\n\
+    \            return frozenset({('stack', next(iter(deltas)))}), frozenset()\n\
+    \        require(key not in visiting, 'cyclic reaching setup for format argument')\n\
+    \        require((f, instruction) not in entries, 'format argument depends on\
+    \ an entry register')\n        parents = setup_parents(f, instruction)\n   \
+    \     require(parents, 'format argument has no complete predecessor setup')\n\
+    \        values, origins = set(), set()\n        for parent in sorted(parents):\n\
+    \            pf, address, size, mnemonic = instructions[parent]\n          \
+    \  require(pf == f, 'format setup leaves the selected function')\n         \
+    \   loader_preserves(address, size)\n            require(mnemonic not in ('lcall',\
+    \ 'syscall', 'sysenter', 'int', 'int1', 'int3'),\n                    'format\
+    \ setup crosses an unproved external register effect')\n            if mnemonic\
+    \ == 'call' and register in VOLATILE:\n                try:\n              \
+    \      vals, old = private_call_value(f, parent, register, visiting | {key})\n\
+    \                except Refusal:\n                    raise Refusal('format\
+    \ argument crosses a caller-save clobber')\n                values.update(vals)\n\
+    \                origins.update(old)\n                continue\n           \
+    \ if register not in writes.get(parent, set()):\n                vals, old =\
+    \ value_at(f, parent, register, visiting | {key})\n                values.update(vals)\n\
+    \                origins.update(old)\n                continue\n           \
+    \ require(parent not in nonzero_prefix and x86.get((parent, 'addr_size')) ==\
+    \ 8\n                    and x86.get((parent, 'op_count')) == 2,\n         \
+    \           'format setup has unsupported instruction prefixes or arity')\n\
+    \            dest = registers.get((parent, 0))\n            require(dest is\
+    \ not None and dest[0] == register and dest[1] in (32, 64) and dest[2] == 0,\n\
+    \                    'format setup has a partial or unsupported register write')\n\
+    \            width = dest[1]\n            if mnemonic in ('mov', 'movabs') and\
+    \ (parent, 1) in immediates:\n                values.add(('constant', immediates[parent,\
+    \ 1] & ((1 << width) - 1)))\n            elif mnemonic == 'mov' and (parent,\
+    \ 1) in registers:\n                source, source_width, offset = registers[parent,\
+    \ 1]\n                require(source_width == width and offset == 0, 'format\
+    \ register-copy width differs')\n                vals, old = value_at(f, parent,\
+    \ source, visiting | {key})\n                require(width == 64 or all(kind\
+    \ == 'constant' for kind, _ in vals),\n                        'format setup\
+    \ narrows a nonconstant pointer')\n                values.update((kind, value\
+    \ & 0xffffffff if width == 32 else value) for kind, value in vals)\n       \
+    \         origins.update(old)\n            elif mnemonic == 'mov' and width\
+    \ == 64 and (parent, 1) in memory:\n                scale, displacement, source_width\
+    \ = memory[parent, 1]\n                base = memory_registers.get((parent,\
+    \ 1, 'base'))\n                require(source_width == 64 and scale == 1 and\
+    \ base == ('rsp', 64, 0)\n                        and (parent, 1) not in indexed_operands\n\
+    \                        and (parent, 1) not in segmented_operands\n       \
+    \                 and memory_accesses.get(parent) == [(1, 1)],\n           \
+    \             'format reload is not one plain private stack word')\n       \
+    \         deltas = stack.get((f, parent), set())\n                require(len(deltas)\
+    \ == 1, 'format reload lacks a unique stack coordinate')\n                vals,\
+    \ old = stack_word(f, parent, next(iter(deltas)) + displacement,\n         \
+    \                              visiting | {key})\n                values.update(vals)\n\
+    \                origins.update(old)\n            elif mnemonic == 'lea' and\
+    \ width == 64 and (parent, 1) in memory:\n                scale, displacement,\
+    \ _ = memory[parent, 1]\n                require(scale == 1 and parent not in\
+    \ indexed and parent not in segmented,\n                        'format setup\
+    \ has an indexed or segmented LEA')\n                source = memory_registers.get((parent,\
+    \ 1, 'base'))\n                require(source is not None and source[1:] ==\
+    \ (64, 0), 'format LEA base is not a full register')\n                if source[0]\
+    \ == 'rip':\n                    values.add(('constant', (address + size + displacement)\
+    \ & ((1 << 64) - 1)))\n                elif source[0] == 'rsp':\n          \
+    \          deltas = stack.get((f, parent), set())\n                    require(len(deltas)\
+    \ == 1, 'format LEA has no unique stack coordinate')\n                    values.add(('stack',\
+    \ next(iter(deltas)) + displacement))\n                else:\n             \
+    \       vals, old = value_at(f, parent, source[0], visiting | {key})\n     \
+    \               values.update((kind, (value + displacement) & ((1 << 64) - 1)\n\
+    \                                   if kind == 'constant' else value + displacement)\n\
+    \                                  for kind, value in vals)\n              \
+    \      origins.update(old)\n            else:\n                raise Refusal('unsupported\
+    \ format setup register definition: ' + mnemonic)\n            origins.add(parent)\n\
+    \        result = (frozenset(values), frozenset(origins))\n        memo[key]\
+    \ = result\n        return result\n\n    def immutable_read(address, size):\n\
+    \        require(not relr, 'packed relative relocations prevent immutable format\
+    \ evidence')\n        require(type(address) is int and type(size) is int and\
+    \ address > 0 and size >= 0,\n                'invalid format byte range')\n\
+    \        spans = [s for s in sections if s['kind'] != 8 and s['flags'] & 2 and\
+    \ not s['flags'] & 1\n                 and s['address'] <= address and address\
+    \ + size <= s['address'] + s['size']]\n        require(len(spans) == 1, 'format\
+    \ bytes are not uniquely initialized readonly data')\n        span = spans[0]\n\
+    \        loader_preserves(span['address'], span['size'], executable=False)\n\
+    \        if size == 0:\n            return b''\n        # Chunking obeys the\
+    \ native binary-query bound without truncating a piece.\n        data = bytearray()\n\
+    \        for offset in range(0, size, 65536):\n            data.extend(binary.read(address\
+    \ + offset, min(65536, size - offset)))\n        return bytes(data)\n\n    def\
+    \ vector_encoding(instruction, memory_destination=False, memory_source=False):\n\
+    \        mnemonic = instructions[instruction][3]\n        load, store = (0x28,\
+    \ 0x29) if mnemonic == 'movaps' else (0x10, 0x11)\n        allowed = {store}\
+    \ if memory_destination else {load} if memory_source else {load, store}\n  \
+    \      opcode = tuple(opcode_bytes.get((instruction, index), -1) for index in\
+    \ range(4))\n        require(mnemonic in VECTOR_COPIES and opcode[0] == 0x0f\
+    \ and opcode[1] in allowed\n                and opcode[2:] == (0, 0), 'format\
+    \ vector copy has no exact legacy move opcode')\n\n    def vector_register(instruction,\
+    \ operand, access):\n        name = raw_registers.get((instruction, operand),\
+    \ '')\n        require(name in {'xmm' + str(number) for number in range(16)}\n\
+    \                and raw_operands.get((instruction, operand)) == ('register',\
+    \ 16, access, 0, False),\n                'format vector copy has no exact full\
+    \ XMM operand')\n        return name\n\n    def vector_word(f, instruction,\
+    \ register, byte_offset, visiting):\n        key = (f, instruction, register\
+    \ + ':' + str(byte_offset))\n        if key in vector_memo:\n            return\
+    \ vector_memo[key]\n        require(byte_offset in (0, 8) and key not in visiting,\n\
+    \                'format vector word has a partial or cyclic reaching definition')\n\
+    \        require((f, instruction) not in entries,\n                'format vector\
+    \ word depends on an entry register')\n        parents = setup_parents(f, instruction)\n\
+    \        require(parents, 'format vector word lacks complete predecessors')\n\
+    \        values, origins = set(), set()\n        aliases = {prefix + register[3:]\
+    \ for prefix in ('xmm', 'ymm', 'zmm')}\n        for parent in sorted(parents):\n\
+    \            pf, address, size, mnemonic = instructions[parent]\n          \
+    \  require(pf == f and parent not in detail_errors,\n                    'format\
+    \ vector setup leaves the function or lacks register effects')\n           \
+    \ loader_preserves(address, size)\n            require(mnemonic in NO_IMPLICIT_MEMORY\
+    \ | CONDITIONAL_INSTRUCTIONS | VECTOR_COPIES,\n                    'format vector\
+    \ setup crosses an unproved register effect')\n            if not aliases.intersection(register_writes.get(parent,\
+    \ set())):\n                vals, old = vector_word(f, parent, register, byte_offset,\
+    \ visiting | {key})\n            else:\n                require(mnemonic in\
+    \ VECTOR_COPIES and parent not in nonzero_prefix\n                        and\
+    \ x86.get((parent, 'addr_size')) == 8\n                        and x86.get((parent,\
+    \ 'op_count')) == 2\n                        and vector_register(parent, 0,\
+    \ 2) == register,\n                        'format vector word has a partial\
+    \ or unsupported definition')\n                vector_encoding(parent, memory_source=(parent,\
+    \ 1) in memory)\n                if (parent, 1) in raw_registers:\n        \
+    \            source_register = vector_register(parent, 1, 1)\n             \
+    \       vals, old = vector_word(f, parent, source_register, byte_offset, visiting\
+    \ | {key})\n                else:\n                    scale, displacement,\
+    \ width = memory.get((parent, 1), (0, 0, 0))\n                    require(width\
+    \ == 128 and scale == 1\n                            and memory_registers.get((parent,\
+    \ 1, 'base')) == ('rsp', 64, 0)\n                            and (parent, 1)\
+    \ not in indexed_operands\n                            and (parent, 1) not in\
+    \ segmented_operands\n                            and raw_operands.get((parent,\
+    \ 1)) == ('memory', 16, 1, 0, False)\n                            and memory_accesses.get(parent)\
+    \ == [(1, 1)],\n                            'format vector load is not one private\
+    \ 16-byte stack range')\n                    deltas = stack.get((f, parent),\
+    \ set())\n                    require(len(deltas) == 1, 'format vector load\
+    \ lacks a unique stack coordinate')\n                    delta = next(iter(deltas))\n\
+    \                    start = delta + displacement\n                    require(delta\
+    \ <= start and start + 16 <= 0,\n                            'format vector\
+    \ load leaves the allocated private frame')\n                    vals, old =\
+    \ stack_word(f, parent, start + byte_offset, visiting | {key})\n           \
+    \     origins.add(parent)\n            values.update(vals)\n            origins.update(old)\n\
+    \        result = (frozenset(values), frozenset(origins))\n        vector_memo[key]\
+    \ = result\n        return result\n\n    def stack_word(f, instruction, coordinate,\
+    \ visiting):\n        \"\"\"Complete reaching definitions for one private argument-array\
+    \ word.\n\n        Refuse unknown aliasing stores, unproved calls and implicit\
+    \ memory effects.\n        Per-word alternatives are may-values; no pair/path\
+    \ correlation is claimed.\n        \"\"\"\n        key = (f, instruction, coordinate)\n\
+    \        if key in word_memo:\n            return word_memo[key]\n        require(key\
+    \ not in visiting, 'cyclic reaching formatting-argument storage')\n        require((f,\
+    \ instruction) not in entries, 'formatting-argument word reaches function entry')\n\
+    \        deltas = stack.get((f, instruction), set())\n        require(len(deltas)\
+    \ == 1 and next(iter(deltas)) <= coordinate and coordinate + 8 <= 0,\n     \
+    \           'formatting-argument word is not within the allocated private frame')\n\
+    \        parents = setup_parents(f, instruction)\n        require(parents, 'formatting-argument\
+    \ word lacks complete predecessors')\n        values, origins = set(), set()\n\
+    \        for parent in sorted(parents):\n            pf, address, size, mnemonic\
+    \ = instructions[parent]\n            require(pf == f, 'formatting-argument\
+    \ storage leaves the selected function')\n            loader_preserves(address,\
+    \ size)\n            if mnemonic == 'call':\n                # CALL and callee-private\
+    \ slots are below caller RSP. Every\n                # explicit constructor\
+    \ output is separately instantiated and\n                # checked by constructor_word\
+    \ before the queried value is used.\n                parent_deltas = stack.get((f,\
+    \ parent), set())\n                require(len(parent_deltas) == 1 and next(iter(parent_deltas))\
+    \ <= coordinate\n                        and coordinate + 8 <= 0,\n        \
+    \                'formatting-argument word may alias private call storage')\n\
+    \                vals, old = constructor_word(f, parent, coordinate, visiting\
+    \ | {key})\n                origins.update(old)\n                if vals is\
+    \ None:\n                    vals, old = stack_word(f, parent, coordinate, visiting\
+    \ | {key})\n                    origins.update(old)\n                values.update(vals)\n\
+    \                origins.add(parent)\n                continue\n           \
+    \ require(mnemonic in NO_IMPLICIT_MEMORY | CONDITIONAL_INSTRUCTIONS | VECTOR_COPIES,\n\
+    \                    'formatting-argument storage crosses an unproved memory\
+    \ effect')\n            for position, access in memory_accesses.get(parent,\
+    \ ()):\n                require(access == 1 or mnemonic == 'lea' and position\
+    \ == 1 and access == 0\n                        or mnemonic in ({'mov'} | VECTOR_COPIES)\
+    \ and position == 0 and access == 2,\n                        'formatting-argument\
+    \ storage crosses an unsupported memory write or unknown access')\n        \
+    \    if (parent, 0) in memory and mnemonic not in ('cmp', 'test'):\n       \
+    \         scale, displacement, width = memory[parent, 0]\n                base\
+    \ = memory_registers.get((parent, 0, 'base'))\n                require(mnemonic\
+    \ in ({'mov'} | VECTOR_COPIES) and scale == 1 and base == ('rsp', 64, 0)\n \
+    \                       and (parent, 0) not in indexed_operands\n          \
+    \              and (parent, 0) not in segmented_operands\n                 \
+    \       and parent not in nonzero_prefix\n                        and x86.get((parent,\
+    \ 'addr_size')) == 8\n                        and x86.get((parent, 'op_count'))\
+    \ == 2 and width > 0 and width % 8 == 0,\n                        'formatting-argument\
+    \ storage crosses an unknown aliasing store')\n                parent_deltas\
+    \ = stack.get((f, parent), set())\n                require(len(parent_deltas)\
+    \ == 1, 'formatting-argument store lacks a stack coordinate')\n            \
+    \    start = next(iter(parent_deltas)) + displacement\n                end =\
+    \ start + width // 8\n                if mnemonic in VECTOR_COPIES:\n      \
+    \              # Capstone reports some 0F11 MOVUPS memory destinations as\n\
+    \                    # reads. The complete legacy store opcode establishes this\n\
+    \                    # write; neither a generic access flag nor mnemonic alone\
+    \ does.\n                    vector_encoding(parent, memory_destination=True)\n\
+    \                    require(parent not in detail_errors and width == 128\n\
+    \                            and raw_operands.get((parent, 0)) in\n        \
+    \                        (('memory', 16, 1, 0, False), ('memory', 16, 2, 0,\
+    \ False)),\n                            'format vector store is not one complete\
+    \ 16-byte range')\n                    source_register = vector_register(parent,\
+    \ 1, 1)\n                    if start < coordinate + 8 and coordinate < end:\n\
+    \                        require(coordinate - start in (0, 8),\n           \
+    \                     'format vector store only partially defines the requested\
+    \ word')\n                        vals, old = vector_word(f, parent, source_register,\
+    \ coordinate - start,\n                                               visiting\
+    \ | {key})\n                        values.update(vals)\n                  \
+    \      origins.update(old)\n                        origins.add(parent)\n  \
+    \                      continue\n                elif start < coordinate + 8\
+    \ and coordinate < end:\n                    require(start == coordinate and\
+    \ width == 64,\n                            'formatting-argument word has a\
+    \ partial or overlapping store')\n                    loader_preserves(address,\
+    \ size)\n                    if (parent, 1) in immediates:\n               \
+    \         vals, old = {('constant', immediates[parent, 1] & ((1 << 64) - 1))},\
+    \ set()\n                    else:\n                        source = registers.get((parent,\
+    \ 1))\n                        require(source is not None and source[1:] ==\
+    \ (64, 0),\n                                'formatting-argument store has an\
+    \ unsupported value')\n                        vals, old = value_at(f, parent,\
+    \ source[0], visiting | {key})\n                    values.update(vals)\n  \
+    \                  origins.update(old)\n                    origins.add(parent)\n\
+    \                    continue\n            vals, old = stack_word(f, parent,\
+    \ coordinate, visiting | {key})\n            values.update(vals)\n         \
+    \   origins.update(old)\n        result = (frozenset(values), frozenset(origins))\n\
+    \        word_memo[key] = result\n        return result\n\n    def pinned_name(address):\n\
+    \        candidates = symbols.get(address, set())\n        require(len(candidates)\
+    \ == 1, 'formatter target lacks a unique linker identity')\n        names =\
+    \ libraries.get(next(iter(candidates)), set())\n        require(len(names) ==\
+    \ 1, 'formatter target lacks a unique pinned library identity')\n        return\
+    \ next(iter(names))\n\n    def framed_callback_type(entry):\n        \"\"\"\
+    One pinned str formatting call behind a complete private stack frame.\n\n  \
+    \      The pinned fmt::Result has the unit/Error two-variant boolean return\n\
+    \        representation. The sole post-call AL mask retains that canonical tag.\n\
+    \        This identifies a borrowed descriptor view, never its nominal owner.\n\
+    \        \"\"\"\n        regs = {'rdi': ('object', 0), 'rsi': ('formatter',\
+    \ 0)}\n        slots, descriptor_reads = {}, []\n        cursor, delta = entry,\
+    \ 0\n        result, normalized = None, False\n        for _ in range(64):\n\
+    \            spans = [s for s in sections if s['kind'] != 8 and s['flags'] &\
+    \ 6 == 6\n                     and not s['flags'] & 1 and s['address'] <= cursor\
+    \ < s['address'] + s['size']]\n            require(len(spans) == 1 and cursor\
+    \ - entry < 512,\n                    'framed formatter leaves its bounded immutable\
+    \ executable body')\n            decoded = binary.decode(cursor, min(32, spans[0]['address']\
+    \ + spans[0]['size'] - cursor))\n            require(decoded and decoded[0].get('address')\
+    \ == cursor,\n                    'framed formatter has incomplete instruction\
+    \ bytes')\n            row = decoded[0]\n            require(not row.get('undecoded')\
+    \ and not row.get('detail_error')\n                    and row.get('prefix')\
+    \ == [0, 0, 0, 0] and row['x86']['addr_size'] == 8\n                    and\
+    \ 0 < row['size'] <= 15 and cursor - entry + row['size'] <= 512\n          \
+    \          and len(bytes.fromhex(row['bytes'])) == row['size'],\n          \
+    \          'framed formatter has unsupported instruction detail')\n        \
+    \    loader_preserves(cursor, row['size'])\n            ops, names = row['operands'],\
+    \ row['register_names']\n            def name(number):\n                return\
+    \ names.get(str(number), names.get(number, ''))\n            def full_register(operand):\n\
+    \                require(operand['type'] == 1 and operand['size'] == 8\n   \
+    \                     and name(operand['register']) in VOLATILE,\n         \
+    \               'framed formatter uses a partial or saved register')\n     \
+    \           return name(operand['register'])\n            def stack_slot(operand):\n\
+    \                require(operand['type'] == 3 and operand['size'] == 8,\n  \
+    \                      'framed formatter stack access is not a full word')\n\
+    \                memory = operand['memory']\n                coordinate = delta\
+    \ + memory['disp']\n                require(name(memory['base']) == 'rsp' and\
+    \ not memory['index']\n                        and not memory['segment'] and\
+    \ memory['scale'] == 1\n                        and delta <= coordinate and\
+    \ coordinate + 8 <= 0 and coordinate % 8 == 0,\n                        'framed\
+    \ formatter touches unallocated or caller stack storage')\n                return\
+    \ coordinate\n            mnemonic = row['mnemonic']\n            if mnemonic\
+    \ == 'sub':\n                require(cursor == entry and len(ops) == 2 and ops[0]['type']\
+    \ == 1\n                        and ops[0]['size'] == 8 and name(ops[0]['register'])\
+    \ == 'rsp'\n                        and ops[1]['type'] == 2 and 0 < ops[1]['immediate']\
+    \ <= 4096\n                        and ops[1]['immediate'] % 8 == 0,\n     \
+    \                   'framed formatter has no fixed private prologue')\n    \
+    \            delta = -ops[1]['immediate']\n            elif mnemonic == 'mov'\
+    \ and result is None:\n                require(delta < 0 and len(ops) == 2,\
+    \ 'framed formatter move has no private frame')\n                if ops[1]['type']\
+    \ == 1:\n                    value = regs.get(full_register(ops[1]))\n     \
+    \               require(value is not None, 'framed formatter reads an undefined\
+    \ register')\n                else:\n                    require(ops[1]['type']\
+    \ == 3 and ops[1]['size'] == 8,\n                            'framed formatter\
+    \ has an unsupported value read')\n                    memory = ops[1]['memory']\n\
+    \                    if name(memory['base']) == 'rsp':\n                   \
+    \     slot = stack_slot(ops[1])\n                        require(slot in slots,\
+    \ 'framed formatter reads an undefined private word')\n                    \
+    \    value = slots[slot]\n                    else:\n                      \
+    \  require(not memory['index'] and not memory['segment'] and memory['scale']\
+    \ == 1\n                                and regs.get(name(memory['base'])) ==\
+    \ ('object', 0)\n                                and 0 <= memory['disp'] <=\
+    \ 4096 and memory['disp'] % 8 == 0,\n                                'framed\
+    \ formatter has an unsupported descriptor read')\n                        descriptor_reads.append(memory['disp'])\n\
+    \                        value = ('field', memory['disp'])\n               \
+    \ if ops[0]['type'] == 1:\n                    regs[full_register(ops[0])] =\
+    \ value\n                else:\n                    require(ops[1]['type'] ==\
+    \ 1, 'framed formatter has a memory-to-memory move')\n                    slots[stack_slot(ops[0])]\
+    \ = value\n            elif mnemonic == 'call':\n                require(result\
+    \ is None and len(ops) == 1 and ops[0]['type'] == 2\n                      \
+    \  and delta < 0 and (8 + delta) % 16 == 0,\n                        'framed\
+    \ formatter has an unproved call or call-frame alignment')\n               \
+    \ pointer, length = regs.get('rdi'), regs.get('rsi')\n                require(pointer\
+    \ is not None and length is not None and pointer[0] == length[0] == 'field'\n\
+    \                        and pointer != length and regs.get('rdx') == ('formatter',\
+    \ 0)\n                        and len(descriptor_reads) == 2 and set(descriptor_reads)\
+    \ == {pointer[1], length[1]},\n                        'framed formatter does\
+    \ not forward exactly two string descriptor words')\n                target\
+    \ = pinned_name(ops[0]['immediate'])\n                traits = [trait for trait\
+    \ in ('Display', 'Debug')\n                          if target == '<str as core::fmt::'\
+    \ + trait + '>::fmt']\n                require(len(traits) == 1, 'framed formatter\
+    \ call is not pinned str formatting')\n                result = ('&str', traits[0],\
+    \ (pointer[1], length[1]))\n            elif mnemonic == 'and':\n          \
+    \      require(result is not None and not normalized and delta < 0 and len(ops)\
+    \ == 2\n                        and ops[0]['type'] == 1 and ops[0]['size'] ==\
+    \ 1\n                        and name(ops[0]['register']) == 'al'\n        \
+    \                and ops[1]['type'] == 2 and ops[1]['immediate'] == 1,\n   \
+    \                     'framed formatter changes the pinned result representation')\n\
+    \                normalized = True\n            elif mnemonic == 'add':\n  \
+    \              require(result is not None and normalized and delta < 0 and len(ops)\
+    \ == 2\n                        and ops[0]['type'] == 1 and ops[0]['size'] ==\
+    \ 8\n                        and name(ops[0]['register']) == 'rsp'\n       \
+    \                 and ops[1]['type'] == 2 and ops[1]['immediate'] == -delta,\n\
+    \                        'framed formatter does not restore its exact private\
+    \ frame')\n                delta = 0\n            elif mnemonic == 'ret':\n\
+    \                require(result is not None and normalized and delta == 0 and\
+    \ not ops,\n                        'framed formatter does not return the sole\
+    \ normalized format result')\n                return result\n            else:\n\
+    \                raise Refusal('framed formatter has an unsupported additional\
+    \ effect')\n            cursor += row['size']\n        raise Refusal('framed\
+    \ formatter exceeds its complete-body admission bound')\n\n    def callback_type(address):\n\
+    \        if address in callback_memo:\n            return callback_memo[address]\n\
+    \        if address in symbols:\n            name = pinned_name(address)\n \
+    \           for ty in ('bool', 'char', 'i8', 'i16', 'i32', 'i64', 'i128', 'isize',\n\
+    \                       'u8', 'u16', 'u32', 'u64', 'u128', 'usize', 'f32', 'f64',\
+    \ '&str'):\n                for trait in ('Display', 'Debug', 'LowerHex', 'UpperHex',\
+    \ 'Binary', 'Octal', 'LowerExp', 'UpperExp'):\n                    if name ==\
+    \ '<' + ty + ' as core::fmt::' + trait + '>::fmt':\n                       \
+    \ callback_memo[address] = (ty, trait, (0, 8) if ty == '&str' else None)\n \
+    \                       return callback_memo[address]\n            raise Refusal('pinned\
+    \ formatter callback has an unsupported argument type')\n        # Prove a complete\
+    \ descriptor-forwarding wrapper from stripped bytes.\n        # rdi points to\
+    \ the argument object and rsi is the opaque Formatter.\n        regs = {'rdi':\
+    \ ('object', 0), 'rsi': ('formatter', 0)}\n        descriptor_reads = []\n \
+    \       cursor = address\n        while True:\n            spans = [s for s\
+    \ in sections if s['kind'] != 8 and s['flags'] & 6 == 6\n                  \
+    \   and not s['flags'] & 1 and s['address'] <= cursor < s['address'] + s['size']]\n\
+    \            require(len(spans) == 1, 'formatter wrapper leaves immutable executable\
+    \ data')\n            rows = binary.decode(cursor, min(32, spans[0]['address']\
+    \ + spans[0]['size'] - cursor))\n            require(rows and rows[0].get('address')\
+    \ == cursor, 'formatter wrapper has undecoded bytes')\n            row = rows[0]\n\
+    \            require(not row.get('undecoded') and not row.get('detail_error')\
+    \ and\n                    row.get('prefix') == [0, 0, 0, 0] and row['x86']['addr_size']\
+    \ == 8\n                    and 0 < row['size'] <= 15 and len(bytes.fromhex(row['bytes']))\
+    \ == row['size'],\n                    'formatter wrapper has incomplete or\
+    \ unsupported instruction detail')\n            loader_preserves(cursor, row['size'])\n\
+    \            if cursor == address and row['mnemonic'] == 'sub':\n          \
+    \      callback_memo[address] = framed_callback_type(address)\n            \
+    \    return callback_memo[address]\n            ops = row['operands']\n    \
+    \        names = row['register_names']\n\n            def reg_name(number):\n\
+    \                return names.get(str(number), names.get(number, ''))\n\n  \
+    \          def register(operand):\n                require(operand['type'] ==\
+    \ 1 and operand['size'] == 8,\n                        'formatter wrapper uses\
+    \ a partial register')\n                name = reg_name(operand['register'])\n\
+    \                require(name in VOLATILE, 'formatter wrapper modifies or uses\
+    \ an unproved register')\n                return name\n\n            if row['mnemonic']\
+    \ == 'jmp':\n                require(len(ops) == 1 and ops[0]['type'] == 2,\n\
+    \                        'formatter wrapper has an indirect tail')\n       \
+    \         target = pinned_name(ops[0]['immediate'])\n                pointer,\
+    \ length = regs.get('rdi'), regs.get('rsi')\n                require(pointer\
+    \ is not None and length is not None and\n                        pointer[0]\
+    \ == length[0] == 'field' and pointer != length and\n                      \
+    \  regs.get('rdx') == ('formatter', 0),\n                        'formatter\
+    \ wrapper does not forward two distinct string descriptor words')\n        \
+    \        require(len(descriptor_reads) == 2 and set(descriptor_reads) == {pointer[1],\
+    \ length[1]},\n                        'formatter wrapper has additional or\
+    \ repeated descriptor reads')\n                for trait in ('Display', 'Debug'):\n\
+    \                    if target == '<str as core::fmt::' + trait + '>::fmt':\n\
+    \                        callback_memo[address] = ('&str', trait, (pointer[1],\
+    \ length[1]))\n                        return callback_memo[address]\n     \
+    \           raise Refusal('formatter wrapper tail is not pinned string formatting')\n\
+    \            require(row['mnemonic'] == 'mov' and len(ops) == 2,\n         \
+    \           'formatter wrapper has an unsupported effect')\n            destination\
+    \ = register(ops[0])\n            source = ops[1]\n            if source['type']\
+    \ == 1:\n                value = regs.get(register(source))\n              \
+    \  require(value is not None, 'formatter wrapper reads an undefined register')\n\
+    \            else:\n                require(source['type'] == 3 and source['size']\
+    \ == 8,\n                        'formatter wrapper has an unsupported descriptor\
+    \ read')\n                memory_op = source['memory']\n                require(not\
+    \ memory_op['index'] and not memory_op['segment'] and memory_op['scale'] ==\
+    \ 1\n                        and regs.get(reg_name(memory_op['base'])) == ('object',\
+    \ 0)\n                        and 0 <= memory_op['disp'] <= 4096 and memory_op['disp']\
+    \ % 8 == 0,\n                        'formatter wrapper has an unsupported string\
+    \ descriptor word offset')\n                descriptor_reads.append(memory_op['disp'])\n\
+    \                value = ('field', memory_op['disp'])\n            regs[destination]\
+    \ = value\n            cursor += row['size']\n\n    def recover_arguments(f,\
+    \ i, arguments, argument_origins, argument_indices):\n        for index in sorted(argument_indices):\n\
+    \            try:\n                require(len(arguments) == 1 and next(iter(arguments))[0]\
+    \ == 'stack',\n                        'formatting-argument array has no unique\
+    \ private stack address')\n                base = next(iter(arguments))[1]\n\
+    \                data, data_origins = stack_word(f, i, base + index * 16, set())\n\
+    \                callbacks, callback_origins = stack_word(f, i, base + index\
+    \ * 16 + 8, set())\n                require(data and all(kind in ('stack', 'constant')\
+    \ for kind, _ in data)\n                        and callbacks and all(kind ==\
+    \ 'constant' for kind, _ in callbacks),\n                        'formatting\
+    \ argument has an unknown data pointer or callback')\n                for field,\
+    \ values, origins in (('data', data, data_origins), ('callback', callbacks,\
+    \ callback_origins)):\n                    out['fmt_argument_storage'].extend((f,\
+    \ i, index, field, kind, value) for kind, value in sorted(values))\n       \
+    \             out['fmt_argument_storage_origin'].extend((f, i, index, field,\
+    \ origin)\n                        for origin in sorted(origins | argument_origins))\n\
+    \                typed = [(address, *callback_type(address)) for _, address\
+    \ in sorted(callbacks)]\n                out['fmt_argument_callback'].extend((f,\
+    \ i, index, address, ty, trait)\n                    for address, ty, trait,\
+    \ descriptor in typed)\n                out['fmt_argument_descriptor'].extend((f,\
+    \ i, index, address, descriptor[0], descriptor[1])\n                    for\
+    \ address, ty, trait, descriptor in typed if descriptor is not None)\n     \
+    \       except (Refusal, RecursionError) as error:\n                out['fmt_argument_refusal'].append((f,\
+    \ i, index, str(error) if isinstance(error, Refusal)\n                    else\
+    \ 'formatting-argument storage exceeds recursive expansion capacity'))\n\n \
+    \   for f, i, library in sorted(selected):\n        pending = {name: [] for\
+    \ name in ('fmt_template', 'fmt_literal_piece',\n                   'fmt_argument_piece',\
+    \ 'fmt_template_origin')}\n        try:\n            template_reg, args_reg\
+    \ = LIBRARIES[library]\n            templates, template_origins = value_at(f,\
+    \ i, template_reg, set())\n            arguments, argument_origins = value_at(f,\
+    \ i, args_reg, set())\n            require(templates and all(kind == 'constant'\
+    \ for kind, _ in templates),\n                    'format template address is\
+    \ not a complete constant definition')\n            static_tags = {value for\
+    \ kind, value in arguments if kind == 'constant' and value & 1}\n          \
+    \  if static_tags:\n                require(len(arguments) == 1 and len(static_tags)\
+    \ == 1,\n                        'format static lengths or representations disagree\
+    \ across predecessors')\n                mode = 'static_str'\n             \
+    \   length = next(iter(static_tags)) >> 1\n            else:\n             \
+    \   require(arguments and all(value % 2 == 0 for _, value in arguments),\n \
+    \                       'format argument array alignment or representation is\
+    \ unknown')\n                mode = 'program'\n            for _, address in\
+    \ sorted(templates):\n                if mode == 'static_str':\n           \
+    \         try:\n                        pieces = [('literal', immutable_read(address,\
+    \ length).decode('utf-8'))]\n                    except UnicodeDecodeError:\n\
+    \                        raise Refusal('format static string is not valid UTF-8')\n\
+    \                    encoded_length = length\n                else:\n      \
+    \              encoded_length, pieces = decode_template(immutable_read, address)\n\
+    \                pending['fmt_template'].append((f, i, address, mode, encoded_length))\n\
+    \                for index, piece in enumerate(pieces):\n                  \
+    \  if piece[0] == 'literal':\n                        pending['fmt_literal_piece'].append((f,\
+    \ i, address, index, piece[1]))\n                    else:\n               \
+    \         pending['fmt_argument_piece'].append((f, i, address, index, *piece[1:]))\n\
+    \                for origin in sorted(template_origins | argument_origins |\
+    \ {i} | call_origins.get((f, i), set())):\n                    pending['fmt_template_origin'].append((f,\
+    \ i, address, origin))\n            for name, rows in pending.items():\n   \
+    \             out[name].extend(rows)\n            if mode == 'program':\n  \
+    \              recover_arguments(f, i, arguments, argument_origins,\n      \
+    \                            {row[4] for row in pending['fmt_argument_piece']})\n\
+    \        except Refusal as error:\n            out['fmt_template_refusal'].append((f,\
+    \ i, str(error)))\n        except RecursionError:\n            out['fmt_template_refusal'].append((f,\
+    \ i, 'format setup exceeds recursive expansion capacity'))\n\n    def one_variant(f,\
+    \ i, library, variant):\n        \"\"\"Resolve the template and every argument\
+    \ under the SAME path choices.\n\n        Choices select ordinary incoming edges,\
+    \ not predicates or feasibility.\n        No formatting effect, argument pointee\
+    \ validity or source owner follows.\n        \"\"\"\n        rows = {name: []\
+    \ for name in variant_relations}\n        template_reg, args_reg = LIBRARIES[library]\n\
+    \        templates, template_origins = value_at(f, i, template_reg, set())\n\
+    \        arguments, argument_origins = value_at(f, i, args_reg, set())\n   \
+    \     require(len(templates) == 1 and next(iter(templates))[0] == 'constant',\n\
+    \                'joint format setup lacks one template pointer')\n        require(len(arguments)\
+    \ == 1, 'joint format setup lacks one argument representation')\n        address\
+    \ = next(iter(templates))[1]\n        argument_kind, argument_value = next(iter(arguments))\n\
+    \        if argument_kind == 'constant' and argument_value & 1:\n          \
+    \  mode, encoded_length = 'static_str', argument_value >> 1\n            try:\n\
+    \                pieces = [('literal', immutable_read(address, encoded_length).decode('utf-8'))]\n\
+    \            except UnicodeDecodeError:\n                raise Refusal('joint\
+    \ format static string is not valid UTF-8')\n        else:\n            require(argument_kind\
+    \ == 'stack' and argument_value % 2 == 0,\n                    'joint format\
+    \ argument array is not one aligned private stack address')\n            mode\
+    \ = 'program'\n            encoded_length, pieces = decode_template(immutable_read,\
+    \ address)\n        rows['fmt_variant_template'].append((f, i, variant, address,\
+    \ mode, encoded_length))\n        indices = set()\n        for position, piece\
+    \ in enumerate(pieces):\n            if piece[0] == 'literal':\n           \
+    \     rows['fmt_variant_literal'].append((f, i, variant, position, piece[1]))\n\
+    \            else:\n                require(not piece[5] and not piece[6],\n\
+    \                        'joint format setup has an unproved indirect width\
+    \ or precision argument')\n                rows['fmt_variant_piece'].append((f,\
+    \ i, variant, position, *piece[1:]))\n                indices.add(piece[1])\n\
+    \        origins = set(template_origins) | set(argument_origins) | {i} | call_origins.get((f,\
+    \ i), set())\n        for index in sorted(indices):\n            data, data_origins\
+    \ = stack_word(f, i, argument_value + index * 16, set())\n            callbacks,\
+    \ callback_origins = stack_word(f, i, argument_value + index * 16 + 8, set())\n\
+    \            require(len(data) == 1 and next(iter(data))[0] in ('stack', 'constant'),\n\
+    \                    'joint formatting argument lacks one data pointer')\n \
+    \           require(len(callbacks) == 1 and next(iter(callbacks))[0] == 'constant',\n\
+    \                    'joint formatting argument lacks one callback')\n     \
+    \       kind, value = next(iter(data))\n            callback = next(iter(callbacks))[1]\n\
+    \            ty, trait, descriptor = callback_type(callback)\n            pointer_offset,\
+    \ length_offset = descriptor if descriptor is not None else (-1, -1)\n     \
+    \       rows['fmt_variant_argument'].append((f, i, variant, index, kind, value,\n\
+    \                callback, ty, trait, pointer_offset, length_offset))\n    \
+    \        origins.update(data_origins)\n            origins.update(callback_origins)\n\
+    \        rows['fmt_variant_origin'].extend((f, i, variant, origin) for origin\
+    \ in sorted(origins))\n        return rows\n\n    # Lazily split only a join\
+    \ demanded by a template or argument word. Every\n    # query within a case\
+    \ shares the same map; separate queries cannot combine\n    # different incoming\
+    \ edges at the same join. Each split explores EVERY\n    # parent. A refusal\
+    \ keeps its edge choices and prevents a total recovery.\n    # The finite expansion\
+    \ bound is an admission guard, never a partial proof.\n    for f, i, library\
+    \ in sorted(selected):\n        pending_choices = [{}]\n        retained = {name:\
+    \ [] for name in variant_relations}\n        recovered = refused = attempts\
+    \ = 0\n        complete = True\n        try:\n            while pending_choices:\n\
+    \                attempts += 1\n                if attempts > 256:\n       \
+    \             complete = False\n                    break\n                joint_choices\
+    \ = pending_choices.pop()\n                memo.clear()\n                word_memo.clear()\n\
+    \                vector_memo.clear()\n                variant = recovered +\
+    \ refused + 1\n                try:\n                    rows = one_variant(f,\
+    \ i, library, variant)\n                except PredecessorChoice as split:\n\
+    \                    for parent in reversed(split.parents):\n              \
+    \          child = dict(joint_choices)\n                        child[split.key]\
+    \ = parent\n                        pending_choices.append(child)\n        \
+    \            continue\n                except (Refusal, RecursionError) as error:\n\
+    \                    refused += 1\n                    rows = {name: [] for\
+    \ name in variant_relations}\n                    rows['fmt_variant_refusal'].append((f,\
+    \ i, variant,\n                        str(error) if isinstance(error, Refusal)\n\
+    \                        else 'joint format setup exceeds recursive expansion\
+    \ capacity'))\n                else:\n                    recovered += 1\n \
+    \               rows['fmt_variant_choice'].extend((f, i, variant, join, parent)\n\
+    \                    for (owner, join), parent in sorted(joint_choices.items())\
+    \ if owner == f)\n                for name in variant_relations:\n         \
+    \           retained[name].extend(rows[name])\n        finally:\n          \
+    \  joint_choices = None\n            memo.clear()\n            word_memo.clear()\n\
+    \            vector_memo.clear()\n        if complete:\n            for name\
+    \ in variant_relations:\n                out[name].extend(retained[name])\n\
+    \            out['fmt_variant_partition'].append((f, i, recovered, refused,\
+    \ True))\n        else:\n            out['fmt_variant_refusal'].append((f, i,\
+    \ 0, 'joint format setup exceeds finite predecessor expansion'))\n         \
+    \   out['fmt_variant_partition'].append((f, i, 0, 0, False))\n    return out\n"
+inputs:
+- asm_call_library
+- asm_entry
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_edge
+- asm_stack_pointer
+- asm_write
+- capstone_detail_error
+- capstone_opcode
+- capstone_operand
+- capstone_operand_register
+- capstone_prefix
+- capstone_register_access
+- capstone_x86
+- elf_dynamic_copy_symbol
+- elf_dynamic_interpreter
+- elf_dynamic_relocation
+- elf_dynamic_tag
+- elf_image_abi
+- elf_program_header
+- fcp_argument
+- fcp_library
+- fcp_origin
+- fcp_refusal
+- library_function
+- link_target
+outputs:
+- fmt_argument_callback
+- fmt_argument_descriptor
+- fmt_argument_piece
+- fmt_argument_refusal
+- fmt_argument_storage
+- fmt_argument_storage_origin
+- fmt_literal_piece
+- fmt_template
+- fmt_template_origin
+- fmt_template_refusal
+- fmt_variant_argument
+- fmt_variant_choice
+- fmt_variant_literal
+- fmt_variant_origin
+- fmt_variant_partition
+- fmt_variant_piece
+- fmt_variant_refusal
+- fmt_variant_template
+phase: compute
+role: analysis
+vocabulary: []

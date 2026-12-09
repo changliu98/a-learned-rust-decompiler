@@ -1,0 +1,18 @@
+version: 1
+summary: Explicit placement of the pipeline's Rust output in the original source context.
+prose: |-
+  rust_emit_item(Function, Item, Scope, Start, End) identifies every top-level
+  item and inner crate attribute in the selected assembled UTF-8 Rust text.
+  Start is inclusive; End is exclusive. Item is a learner-authored identity.
+  Exactly one item has scope target: the complete function named by the emitted
+  symbol, including its signature, attributes and body. Other scopes are impl
+  (the enclosing impl), module (the enclosing module), crate (crate root), or
+  crate_attribute (an inner crate attribute at the crate root). Missing scopes,
+  duplicate spans or IDs, and nonexistent enclosing scopes are refused by name.
+  Items are inserted verbatim in an isolated copy of the prepared source.
+  A direct caller may bind a different function name; no type/body repair occurs.
+  All statements in the complete artifact, including helper items, still carry
+  rust_emit_span identities and FunctionPlan instruction lineage. A reconstruction step
+  must return an updated item map as well as statement spans and lineage.
+relations:
+  rust_emit_item: function item scope start end

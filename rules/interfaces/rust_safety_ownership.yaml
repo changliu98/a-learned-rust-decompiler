@@ -1,0 +1,62 @@
+control: fixpoint
+group: Rust safety and ownership
+guideline: 'Analyze Rust safety and ownership compositionally. Intrinsic primitive,
+  reference, raw-pointer and array traits follow language semantics; never infer
+  nominal Copy or Drop from field layout. For a canonical standard Option or Result
+  with every payload verified, propagate Copy and no-Drop separately. A declared
+  reference supplies a boundary/reborrow capability, not proof of a loan at a program
+  point. Preserve parameter loan, alias/liveness, return lifetime, move, drop and
+  active-value initialization obligations explicitly. Machine moves do not establish
+  Rust ownership moves. Classify recovered operations and propagate unresolved safety
+  obligations through their actual recovery edges. Unknown operation kinds remain
+  unmodeled, never safe by omission. Existing all-return physical initialization
+  witnesses describe initialized byte extents only: they do not prove valid nominal
+  values, provenance, alignment, ownership or Drop. No instruction coverage or unsafe-removal
+  permission is earned by these metadata facts. Downstream consumers must combine
+  these reusable facts with their body-specific evidence. This is conservative analysis
+  evidence, not a replacement for rustc borrow checking.'
+inputs:
+- declared_field
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+- declared_type_length
+- dev_option_payload
+- dev_result_payload
+- rec_edge
+- rec_node
+- rec_origin
+- rec_unknown
+- rec_value
+- return_region_constructor
+outputs:
+- rust_initialized_return_bytes
+- rust_ownership_field
+- rust_ownership_parameter
+- rust_ownership_parameter_obligation
+- rust_ownership_result
+- rust_ownership_result_obligation
+- rust_ownership_type
+- rust_reborrow_capability
+- rust_safety_function_obligation
+- rust_safety_instruction_obligation
+- rust_safety_node_class
+- rust_safety_node_obligation
+phase: compute
+role: analysis
+vocabulary:
+- rso_classified
+- rso_copy
+- rso_local_obligation
+- rso_no_drop
+- rso_node_class
+- rso_node_kind
+- rso_raw
+- rso_raw_kind
+- rso_reference
+- rso_reference_kind
+- rso_scalar
+- rso_scalar_binary
+- rso_scalar_layout
+- rso_scalar_unary

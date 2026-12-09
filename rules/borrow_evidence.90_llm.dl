@@ -1,0 +1,2481 @@
+# ABI registers are language knowledge; source positions are predicted from live entry uses.
+be_abi(0, "rdi").
+
+be_abi(1, "rsi").
+
+be_abi(2, "rdx").
+
+be_abi(3, "rcx").
+
+be_abi(4, "r8").
+
+be_abi(5, "r9").
+
+be_step_adjust("inc").
+
+be_step_adjust("dec").
+
+be_const_adjust("add").
+
+be_const_adjust("sub").
+
+# Pinned x86-64 SysV caller-save set. This concerns ABI dataflow, not a recovered source type.
+be_caller_saved("rax").
+
+be_caller_saved("rdi").
+
+be_caller_saved("rsi").
+
+be_caller_saved("rdx").
+
+be_caller_saved("rcx").
+
+be_caller_saved("r8").
+
+be_caller_saved("r9").
+
+be_caller_saved("r10").
+
+be_caller_saved("r11").
+
+# Pinned core source declares these arguments as &str. The diverging slice-error
+# helpers receive pointer/length in rdi/rsi. rustc 1.99 probes at O0/O2 show
+# f64 FromStr returns Result through 16-byte hidden storage in rdi; its input
+# string pointer/length are rsi/rdx. Result storage is never string input evidence.
+# These are standard-library identities, never names of supervised target functions.
+be_str_library("core::str::slice_error_fail", "rdi", "rsi").
+
+be_str_library("core::str::slice_error_fail_rt", "rdi", "rsi").
+
+be_str_library("<f64 as core::str::traits::FromStr>::from_str", "rsi", "rdx").
+
+# A fixed element access and an adjacent incoming length tested at that element's
+# boundary support a slice prior even without a variable index. This is type
+# evidence, not a bounds or source-spelling proof; checked readers keep their duties.
+be_fixed_width(8).
+
+be_fixed_width(16).
+
+be_fixed_width(32).
+
+be_fixed_width(64).
+
+be_fixed_branch_kind("je").
+
+be_fixed_branch_kind("jne").
+
+be_fixed_branch_kind("ja").
+
+be_fixed_branch_kind("jae").
+
+be_fixed_branch_kind("jb").
+
+be_fixed_branch_kind("jbe").
+
+# A write-only single-byte incoming address supports a mutable Boolean-reference
+# prior when every live address use is a proved store or full64 register copy.
+# The exact alias analysis below follows entry words rather than register names.
+# Spills, reads, exposed call arguments and unsupported transformations still reject.
+# Raw pointers, byte references and nominal wrappers remain possible.
+bb_set("sete").
+
+bb_set("setne").
+
+bb_set("seta").
+
+bb_set("setae").
+
+bb_set("setb").
+
+bb_set("setbe").
+
+bb_set("setg").
+
+bb_set("setge").
+
+bb_set("setl").
+
+bb_set("setle").
+
+bb_set("seto").
+
+bb_set("setno").
+
+bb_set("sets").
+
+bb_set("setns").
+
+bb_set("setp").
+
+bb_set("setnp").
+
+be_packed_width(128).
+
+# Pinned read-only byte-call ABI knowledge. This is not a new slice/string prior.
+# No callee body or training-record identity is inspected by learned recovery.
+be_byte_read_library("core::slice::memchr::memchr_aligned","rsi","rdx").
+
+# Pinned core/src/slice/memchr.rs gives both helpers (u8, &[u8]) -> Option<usize>.
+# O0/O2 compiler probes keep the needle in DIL and the slice in RSI/RDX;
+# the Option is returned in RAX/RDX, so no hidden argument shifts this pair.
+# These names are toolchain knowledge, never supervised target identities.
+be_byte_read_library("core::slice::memchr::memrchr_aligned","rsi","rdx").
+
+be_byte_needle_library("core::slice::memchr::memchr_aligned","rdi").
+
+be_byte_needle_library("core::slice::memchr::memrchr_aligned","rdi").
+
+# These exact pinned panic_const helpers have no explicit arguments, one
+# track_caller Location word, and no normal return (core/src/panicking.rs).
+# Do not generalize this exception to other diverging calls or panic_fmt.
+br_const_panic_library("core::panicking::panic_const::panic_const_add_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_sub_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_mul_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_div_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_rem_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_neg_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_shr_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_shl_overflow").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_div_by_zero").
+
+br_const_panic_library("core::panicking::panic_const::panic_const_rem_by_zero").
+
+# Closed straight-line primitive updates support byte-array reference priors.
+# Every effect is an adjacent full32/64 MOV load followed by a same-width
+# in-place arithmetic/logical update. Unknown instructions, altered addresses,
+# data uses of an address, prefixes, gaps and existing borrow groupings reject.
+bw_width(32).
+
+bw_width(64).
+
+bw_op("add").
+
+bw_op("sub").
+
+bw_op("and").
+
+bw_op("or").
+
+bw_op("xor").
+
+bwv_xmm("xmm0").
+
+bwv_xmm("xmm1").
+
+bwv_xmm("xmm2").
+
+bwv_xmm("xmm3").
+
+bwv_xmm("xmm4").
+
+bwv_xmm("xmm5").
+
+bwv_xmm("xmm6").
+
+bwv_xmm("xmm7").
+
+bwv_xmm("xmm8").
+
+bwv_xmm("xmm9").
+
+bwv_xmm("xmm10").
+
+bwv_xmm("xmm11").
+
+bwv_xmm("xmm12").
+
+bwv_xmm("xmm13").
+
+bwv_xmm("xmm14").
+
+bwv_xmm("xmm15").
+
+bwv_opcode("paddq",64,"add").
+
+bwv_opcode("paddd",32,"add").
+
+bwv_opcode("psubq",64,"sub").
+
+bwv_opcode("psubd",32,"sub").
+
+bwv_opcode("pand",64,"and").
+
+bwv_opcode("por",64,"or").
+
+bwv_opcode("pxor",64,"xor").
+
+bg_vector_copy("movdqu").
+
+bg_vector_copy("movdqa").
+
+bg_scalar_op("add").
+
+bg_scalar_op("sub").
+
+bg_scalar_op("and").
+
+bg_scalar_op("or").
+
+bg_scalar_op("xor").
+
+bg_scalar_op("adc").
+
+bg_scalar_op("sbb").
+
+bg_carry_op("adc").
+
+bg_carry_op("sbb").
+
+# Checked straight-line success paths may branch only to identified constant
+# arithmetic panic tails. No callee summaries or target identities are inferred.
+bgs_cond("jb").
+
+bgs_cond("jae").
+
+bgs_cond("jo").
+
+bgs_cond("jno").
+
+bgs_const_move("mov").
+
+bgs_const_move("movabs").
+
+# Pinned slice-index failure takes three usize words and a caller Location.
+# Distinguish it from zero-explicit-argument panic_const shortcuts. Every
+# argument position vetoes a candidate if it still carries its input address.
+br_slice_panic_arg("rdi").
+
+br_slice_panic_arg("rsi").
+
+br_slice_panic_arg("rdx").
+
+br_slice_panic_arg("rcx").
+
+# Recover only an observed entry word before a dependent memory lookup whose
+# allocation/bounds are not known. This is a partial source-reference prior:
+# the suffix remains an explicit unknown and receives no memory semantics.
+# Whole-function array rejection remains unchanged for every complete recovery.
+brp_load_op("mov").
+
+brp_load_op("movzx").
+
+brp_plain("mov").
+
+brp_plain("movzx").
+
+brp_plain("nop").
+
+brp_plain("ret").
+
+# A readonly straight-line entry prefix may observe a dense mixed-width object
+# prefix even when later code has no closed alias/effect proof. Its first
+# unsupported continuation remains explicit unknown. No later memory is licensed.
+bmx_saved("rbx").
+
+bmx_saved("rbp").
+
+bmx_saved("r12").
+
+bmx_saved("r13").
+
+bmx_saved("r14").
+
+bmx_saved("r15").
+
+# The initial memory proof remains bmx_selected. This separate region admits
+# only scalar register computations and direct control flow after those reads.
+# No suffix memory, call, original pointer use or stack-address arithmetic is licensed.
+bmc_width(32).
+
+bmc_width(64).
+
+bmc_binary("mov").
+
+bmc_binary("add").
+
+bmc_binary("sub").
+
+bmc_binary("and").
+
+bmc_binary("or").
+
+bmc_binary("xor").
+
+bmc_binary("imul").
+
+bmc_binary("cmp").
+
+bmc_binary("test").
+
+bmc_shift("shl").
+
+bmc_shift("shr").
+
+bmc_unary("inc").
+
+bmc_unary("dec").
+
+bmc_branch("je").
+
+bmc_branch("jne").
+
+bmc_branch("jb").
+
+bmc_branch("jbe").
+
+bmc_branch("ja").
+
+bmc_branch("jae").
+
+bmc_branch("jl").
+
+bmc_branch("jle").
+
+bmc_branch("jg").
+
+bmc_branch("jge").
+
+# The original borrowed register may be reused as an integer only after an exact
+# full-register immediate overwrite. Never infer this from a register name or a
+# later use. x86 writes to a low 32-bit GPR clear the upper half; byte/word writes
+# do not qualify. MOVABS is admitted only in this exact register/immediate form.
+bmk_move("mov",32).
+
+bmk_move("mov",64).
+
+bmk_move("movabs",64).
+
+be_ignored(I) :- asm_inst(F,I,A,S,"nop").
+
+be_zero(I,R) :- asm_inst(F,I,A,S,"xor"), asm_op_reg(I,0,R,W,L), asm_op_reg(I,1,R,W,L).
+
+be_zero(I,R) :- asm_inst(F,I,A,S,"sub"), asm_op_reg(I,0,R,W,L), asm_op_reg(I,1,R,W,L).
+
+be_call(I) :- asm_inst(F,I,A,S,"call").
+
+be_clobber(I,R) :- asm_write(I,R,W,L).
+
+be_live(F,I,R) :- asm_entry(F,I), be_abi(N,R).
+
+# A register is an incoming parameter only when it is read along an entry path before redefinition.
+borrow_live_read(F,I,R,W) :- be_live(F,I,R), asm_read(I,R,W,L), not be_zero(I,R), not be_ignored(I).
+
+be_arg_width(F,R,max(W)) :- borrow_live_read(F,I,R,W).
+
+be_origin_ambiguous(F,I,R) :- be_origin_in(F,I,R,A), be_origin_in(F,I,R,B), A != B.
+
+be_slice_candidate(F,N,P,L,W) :- be_index_access(F,I,P,X,W), be_length_cmp(F,J,L,X), be_abi(N,P), be_abi(M,L), M = N + 1, be_arg_width(F,P,64), be_arg_width(F,L,64).
+
+be_clobber(I,R) :- be_call(I), be_caller_saved(R).
+
+borrow_slice(F,N,P,L,W,"shared") :- be_slice_candidate(F,N,P,L,W), not be_borrow_conflict(F,N), not be_string_head_candidate(F,N), not be_pointer_write(F,P).
+
+borrow_slice(F,N,P,L,W,"mutable") :- be_slice_candidate(F,N,P,L,W), not be_borrow_conflict(F,N), not be_string_head_candidate(F,N), be_pointer_write(F,P).
+
+# Only adjacent original ABI words reaching the actual known call argument registers
+# constitute a string candidate. Constants, allocated buffers and ambiguous origins do not.
+borrow_string_evidence(F,I,N,P,L,Name) :- be_string_transfer(F,I,Name), be_str_library(Name,PR,LR), be_origin_in(F,I,PR,P), be_origin_in(F,I,LR,L), not be_origin_ambiguous(F,I,PR), not be_origin_ambiguous(F,I,LR), be_abi(N,P), be_abi(M,L), M = N + 1.
+
+be_string_candidate(F,N,P,L) :- borrow_string_evidence(F,I,N,P,L,Name).
+
+be_string_head_candidate(F,N) :- be_string_candidate(F,N,P,L).
+
+be_borrow_candidate(F,N,P,L,W) :- be_slice_candidate(F,N,P,L,W).
+
+be_borrow_candidate(F,N,P,L,8) :- be_string_candidate(F,N,P,L).
+
+be_borrow_conflict(F,N) :- be_borrow_candidate(F,N,P,L,W), be_borrow_candidate(F,N,P,L,V), W != V.
+
+be_borrow_conflict(F,N) :- be_borrow_candidate(F,N,P,L,W), be_borrow_candidate(F,M,L,R,V), M = N + 1.
+
+be_borrow_conflict(F,M) :- be_borrow_candidate(F,N,P,L,W), be_borrow_candidate(F,M,L,R,V), M = N + 1.
+
+borrow_string(F,N,P,L,"shared") :- be_string_candidate(F,N,P,L), not be_borrow_conflict(F,N), not be_pointer_write(F,P).
+
+borrow_string(F,N,P,L,"mutable") :- be_string_candidate(F,N,P,L), not be_borrow_conflict(F,N), be_pointer_write(F,P).
+
+# Unlike be_origin_in, these exact-copy facts never survive pointer arithmetic.
+# The explicit non-input alternative at every entry/write prevents an origin on
+# one incoming path from concealing another path with an unrelated value.
+be_input(F,P) :- borrow_slice(F,N,P,L,W,M).
+
+be_input(F,L) :- borrow_slice(F,N,P,L,W,M).
+
+be_input(F,P) :- borrow_string(F,N,P,L,M).
+
+be_input(F,L) :- borrow_string(F,N,P,L,M).
+
+be_enabled(F) :- be_input(F,R).
+
+be_reg(F,R) :- be_enabled(F), asm_inst(F,I,A,S,M), asm_op_reg(I,P,R,W,L).
+
+be_reg(F,R) :- be_enabled(F), asm_inst(F,I,A,S,M), asm_mem_reg(I,P,Role,R,W,L), R != "".
+
+be_reg(F,R) :- be_enabled(F), asm_inst(F,I,A,S,M), asm_write(I,R,W,L).
+
+be_reg(F,R) :- be_input(F,R).
+
+be_exact_in(F,I,R,R) :- asm_entry(F,I), be_input(F,R).
+
+be_copy(F,I,D,S) :- asm_inst(F,I,A,Z,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), be_enabled(F).
+
+be_copy_dest(F,I,D) :- be_copy(F,I,D,S).
+
+be_exact_conflict(F,I,R) :- be_exact_in(F,I,R,A), be_exact_in(F,I,R,B), A != B.
+
+borrow_exact_origin(F,I,R,A) :- be_exact_in(F,I,R,A), be_input(F,A), not be_exact_conflict(F,I,R).
+
+# Grouping retains a non-input alternative at every entry and unsupported write.
+# Otherwise an origin from one CFG predecessor can conceal a constant, loaded,
+# truncated or call-clobbered value from another. This remains offset-tolerant
+# source-type evidence; borrow_exact_origin is the separate exact-copy analysis.
+be_group_reg(F,R) :- asm_entry(F,I), be_abi(N,R).
+
+be_group_reg(F,R) :- asm_entry(F,I), be_caller_saved(R).
+
+be_group_reg(F,R) :- asm_inst(F,I,A,S,M), asm_op_reg(I,P,R,W,L).
+
+be_group_reg(F,R) :- asm_inst(F,I,A,S,M), asm_mem_reg(I,P,Role,R,W,L), R != "".
+
+be_group_reg(F,R) :- asm_inst(F,I,A,S,M), asm_write(I,R,W,L).
+
+be_group_adjust(F,I,R) :- asm_inst(F,I,A,Z,M), be_step_adjust(M), asm_op_reg(I,0,R,64,0).
+
+be_group_adjust(F,I,R) :- asm_inst(F,I,A,Z,M), be_const_adjust(M), asm_op_reg(I,0,R,64,0), asm_op_imm(I,1,V).
+
+be_group_known_write(F,I,R) :- be_group_adjust(F,I,R).
+
+# A fixed nonnegative aligned displacement from an exact original shared base
+# denotes a constant element index. No index register, segment, changed base,
+# width reinterpretation, write or missing bounds proof is silently accepted:
+# consumers must use a checked read at the original dynamic instruction.
+be_has_index(I,P) :- capstone_operand_memory_register(I,P,"index",Id,_), Id != 0.
+
+be_any_pointer(F,P) :- borrow_slice(F,_,P,_,_,_).
+
+be_any_pointer(F,P) :- borrow_string(F,_,P,_,_).
+
+be_pointer_register(F,I,R) :- borrow_exact_origin(F,I,R,P), be_any_pointer(F,P).
+
+be_offset_def_reg(F,I,D) :- be_offset_definition(F,I,D,_,_).
+
+# Unknown entry/write alternatives must survive joins, including a path that
+# reaches the read without forming an adjusted address. Full64 copies alone
+# preserve a recipe; arithmetic, partial writes, reloads and caller-save calls
+# invalidate it. The original exact-copy analysis remains unchanged.
+be_offset_enabled(F) :- be_offset_definition(F,_,_,_,_).
+
+be_offset_conflict(F,I,R) :- be_offset_in(F,I,R,A), be_offset_in(F,I,R,B), A != B.
+
+be_offset_base(F,I,R,A,P) :- be_offset_in(F,I,R,A), be_offset_definition(F,A,_,P,_), not be_offset_conflict(F,I,R).
+
+borrow_offset_read(F,I,Pos,N,P,A,X,Disp) :- be_offset_memory(F,I,Pos,N,P,A,Disp), asm_op_mem(I,Pos,1,Disp,8), asm_mem_reg(I,Pos,"index",X,64,0), X != "", not be_pointer_register(F,I,X).
+
+borrow_offset_read(F,I,Pos,N,P,A,"",Disp) :- be_offset_memory(F,I,Pos,N,P,A,Disp), not be_has_index(I,Pos).
+
+borrow_offset_definition(F,A,P,X) :- borrow_offset_read(F,_,_,_,P,A,_,_), be_offset_definition(F,A,_,P,X).
+
+# Cheap existing grouping origins enable, but never certify, the exact-copy pass.
+be_fixed_possible(F,I,Pos,N,P,L,Index,W,C,B) :- be_fixed_shape(F,I,Pos,R,Index,W), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64), be_fixed_test(F,C,S,Index), be_origin_in(F,C,S,L), be_abi(Next,L), Next = N + 1, be_arg_width(F,L,64), be_fixed_branch(F,C,B).
+
+be_fixed_possible(F,I,Pos,N,P,L,Index,W,C,B) :- be_fixed_shape(F,I,Pos,R,Index,W), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64), be_fixed_test(F,C,S,Bound), Bound = Index + 1, be_origin_in(F,C,S,L), be_abi(Next,L), Next = N + 1, be_arg_width(F,L,64), be_fixed_branch(F,C,B).
+
+be_fixed_enabled(F) :- be_fixed_possible(F,_,_,_,_,_,_,_,_,_).
+
+be_fixed_conflict(F,I,R) :- be_fixed_in(F,I,R,A), be_fixed_in(F,I,R,B), A != B.
+
+be_fixed_pair(F,I,Pos,N,P,L,Index,W,C,B) :- be_fixed_possible(F,I,Pos,N,P,L,Index,W,C,B), be_fixed_shape(F,I,Pos,R,Index,W), be_fixed_test(F,C,S,_), be_fixed_exact(F,I,R,P), be_fixed_exact(F,C,S,L).
+
+be_fixed_both(F,B,I) :- be_fixed_path(F,B,S,I), be_fixed_path(F,B,T,I), S != T.
+
+borrow_fixed_group_evidence(F,I,C,N,P,L,Index,W) :- be_fixed_pair(F,I,Pos,N,P,L,Index,W,C,B), be_fixed_path(F,B,_,I), not be_fixed_both(F,B,I).
+
+be_slice_candidate(F,N,P,L,W) :- borrow_fixed_group_evidence(F,I,C,N,P,L,Index,W).
+
+# Grouping cannot depend on borrow_exact_origin, which itself requires a selected
+# borrow. This gated precursor uses the same strict MOV grammar for all ABI words.
+be_fixed_in(F,I,R,R) :- be_fixed_enabled(F), asm_entry(F,I), be_abi(_,R), be_fixed_need(F,I,R).
+
+# Restrict exact fixed-offset origins to the pointer and length sites queried by
+# be_fixed_pair. Demand follows every original predecessor, the source of every
+# full64 MOV, and the old value of every preserving transfer. Entry alternatives
+# and clobber-generated unknowns remain unchanged at each demanded location.
+# Thus no predecessor alternative can disappear from a queried conflict set.
+be_fixed_need(F,I,R) :- be_fixed_possible(F,I,Pos,_,_,_,Index,W,_,_), be_fixed_shape(F,I,Pos,R,Index,W).
+
+be_fixed_need(F,C,S) :- be_fixed_possible(F,_,_,_,_,_,_,_,C,_), be_fixed_test(F,C,S,_).
+
+be_packed_possible(F,I,Pos,N,P,L,D,W,C,B) :- be_packed_shape(F,I,Pos,R,D,W,End), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64), be_fixed_test(F,C,S,End), be_origin_in(F,C,S,L), be_abi(Next,L), Next = N + 1, be_arg_width(F,L,64), be_fixed_branch(F,C,B).
+
+be_fixed_enabled(F) :- be_packed_possible(F,_,_,_,_,_,_,_,_,_).
+
+be_fixed_need(F,I,R) :- be_packed_possible(F,I,Pos,_,_,_,D,W,_,_), be_packed_shape(F,I,Pos,R,D,W,_).
+
+be_fixed_need(F,C,S) :- be_packed_possible(F,_,_,_,_,_,_,_,C,_), be_fixed_test(F,C,S,_).
+
+be_packed_pair(F,I,Pos,N,P,L,D,W,C,B) :- be_packed_possible(F,I,Pos,N,P,L,D,W,C,B), be_packed_shape(F,I,Pos,R,D,W,_), be_fixed_test(F,C,S,_), be_fixed_exact(F,I,R,P), be_fixed_exact(F,C,S,L).
+
+borrow_packed_group_evidence(F,I,C,N,P,L,D,W) :- be_packed_pair(F,I,Pos,N,P,L,D,W,C,B), be_fixed_path(F,B,_,I), not be_fixed_both(F,B,I).
+
+be_slice_candidate(F,N,P,L,8) :- borrow_packed_group_evidence(F,_,_,N,P,L,_,_).
+
+be_offset_in(F,I,R,"not-offset") :- be_offset_need_in(F,I,R), be_offset_enabled(F), asm_entry(F,I), be_reg(F,R).
+
+be_origin_in(F,I,R,R) :- be_group_need_in(F,I,R), asm_entry(F,I), be_abi(N,R).
+
+# Demand only the coordinates read by grouping consumers. Seeds depend on
+# assembly shapes, never the grouping origins they request. Every predecessor
+# and every copy, adjustment, or unchanged-register dependency is retained.
+# All origins at a queried coordinate survive, including unknown alternatives;
+# this changes private cost, not conflict rejection or any borrow witness.
+be_group_need_in(F,I,PR) :- be_string_transfer(F,I,Name), be_str_library(Name,PR,LR).
+
+be_group_need_in(F,I,LR) :- be_string_transfer(F,I,Name), be_str_library(Name,PR,LR).
+
+be_group_need_in(F,I,R) :- be_fixed_shape(F,I,_,R,_,_).
+
+be_group_need_in(F,I,R) :- be_packed_shape(F,I,_,R,_,_,_).
+
+be_group_need_in(F,I,R) :- be_fixed_test(F,I,R,_).
+
+# Independently proved exact reloads seed the grouping prior. Demand still
+# includes every successor use; an unproved reload retains the existing unknown.
+be_stack_reload_dest(F,I,R) :- asm_stack_reload_origin(F,I,R,A).
+
+be_group_known_write(F,I,R) :- be_stack_reload_dest(F,I,R).
+
+be_fixed_copy_dest(F,I,R) :- be_fixed_enabled(F), be_stack_reload_dest(F,I,R).
+
+be_offset_definition(F,I,D,P,X) :- be_offset_add(F,I,D,P,X).
+
+# A two-point low-byte range tracks all normal predecessors, including unset
+# entry values. Conflicting unknown paths prevent the Boolean proof at a store.
+bb_value_in(F,I,R,false) :- bb_value_reg(F,R), asm_entry(F,I).
+
+bb_store_bool(F,I) :- bb_write_form(F,I,_), asm_op_imm(I,1,V), V >= 0, V <= 1.
+
+bb_store_bool(F,I) :- bb_write_form(F,I,_), asm_op_reg(I,1,R,8,0), bb_value_in(F,I,R,true), not bb_value_in(F,I,R,false).
+
+bb_mem_allowed(F,I,0,"base",R) :- bb_write_form(F,I,R).
+
+bb_pointer_allowed(F,I,R) :- bb_write_form(F,I,R).
+
+bb_bad(F,P,I,"overlapping borrowed input") :- bb_candidate(F,_,P), asm_entry(F,I), be_input(F,P).
+
+bb_rejected(F,R) :- bb_bad(F,R,_,_).
+
+borrow_bool_ref_rejection(F,R,I,Reason) :- bb_bad(F,R,I,Reason).
+
+bc_min(F,C,K,L,R,T) :- bc_min_compare(F,C,L,R,Op), bc_linear(F,C,M), asm_inst(F,M,_,_,"mov"), asm_op_reg(M,0,T,64,0), asm_op_reg(M,1,R,64,0), T != R, T != L, bc_linear(F,M,K), asm_inst(F,K,_,_,Op), asm_op_reg(K,0,T,64,0), asm_op_reg(K,1,L,64,0).
+
+# LEA's base/index order is immaterial at scale1. A separate destination leaves
+# the old cursor available for a byte read before the next outer iteration.
+bc_lea(F,A,Q,P,T) :- asm_inst(F,A,_,_,"lea"), asm_op_reg(A,0,Q,64,0), capstone_x86(A,"addr_size",8), asm_op_mem(A,1,1,0,_), capstone_operand_memory_register(A,1,"segment",0,_), asm_mem_reg(A,1,"base",P,64,0), asm_mem_reg(A,1,"index",T,64,0), P != "", T != "", Q != P, Q != T, Q != "rsp".
+
+bc_lea(F,A,Q,P,T) :- asm_inst(F,A,_,_,"lea"), asm_op_reg(A,0,Q,64,0), capstone_x86(A,"addr_size",8), asm_op_mem(A,1,1,0,_), capstone_operand_memory_register(A,1,"segment",0,_), asm_mem_reg(A,1,"base",T,64,0), asm_mem_reg(A,1,"index",P,64,0), P != "", T != "", Q != P, Q != T, Q != "rsp".
+
+bc_pair(F,C,A,S,P,R,T,Q) :- bc_min(F,C,K,L,R,T), bc_linear(F,K,A), bc_lea(F,A,Q,P,T), P != R, P != T, P != L, P != "rsp", Q != R, bc_linear(F,A,S), asm_inst(F,S,_,_,"sub"), asm_op_reg(S,0,R,64,0), asm_op_reg(S,1,T,64,0), R != "rsp".
+
+# Only the offset-tolerant grouping analysis learns these transfers. In particular
+# be_group_copy also feeds fixed exact origins and MUST remain MOV-only.
+bc_group_transfer(F,A,Q,P) :- bc_pair(F,C,A,S,P,R,T,Q).
+
+bc_group_transfer(F,S,R,R) :- bc_pair(F,C,A,S,P,R,T,Q).
+
+be_group_known_write(F,I,D) :- bc_group_transfer(F,I,D,S).
+
+bc_scan_step(F,I,P,T) :- bc_scan(F,_,_,_,P,_,T,_,I), asm_inst(F,I,_,_,"mov"), not be_clobber(I,P), not be_clobber(I,T).
+
+bc_scan_step(F,I,P,T) :- asm_inst(F,I,_,_,"nop"), bc_scan(F,_,_,_,P,_,T,_,I).
+
+# Extend the demand closure before reading origins: every predecessor, copy,
+# clobber and non-ABI alternative continues to reach these coordinates.
+be_group_need_in(F,I,P) :- bc_read(F,I,C,A,S,P,R).
+
+be_group_need_in(F,C,R) :- bc_pair(F,C,A,S,P,R,T,Q).
+
+borrow_chunk_group_evidence(F,I,C,A,S,N,Pointer,Length) :- bc_read(F,I,C,A,S,P,R), be_origin_in(F,I,P,Pointer), not be_origin_ambiguous(F,I,P), be_origin_in(F,C,R,Length), not be_origin_ambiguous(F,C,R), be_abi(N,Pointer), be_abi(M,Length), M = N + 1, be_arg_width(F,Pointer,64), be_arg_width(F,Length,64).
+
+be_slice_candidate(F,N,P,L,8) :- borrow_chunk_group_evidence(F,I,C,A,S,N,P,L).
+
+be_live(F,J,R) :- be_live(F,I,R), asm_ordinary_edge(F,I,K,J), not be_clobber(I,R).
+
+be_index_access(F,I,P,X,W) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,M), M != "lea", M != "nop", asm_op_mem(I,Pos,Scale,0,W), W = Scale * 8, asm_mem_reg(I,Pos,"base",Base,64,0), asm_mem_reg(I,Pos,"index",X,64,0), X != "", be_origin_in(F,I,Base,P), not be_origin_ambiguous(F,I,Base).
+
+be_length_cmp(F,I,L,X) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,"cmp"), asm_op_reg(I,0,R,64,0), asm_op_reg(I,1,X,64,0), be_origin_in(F,I,R,L), not be_origin_ambiguous(F,I,R).
+
+be_length_cmp(F,I,L,X) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,"cmp"), asm_op_reg(I,1,R,64,0), asm_op_reg(I,0,X,64,0), be_origin_in(F,I,R,L), not be_origin_ambiguous(F,I,R).
+
+be_pointer_write(F,P) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,M), M != "lea", M != "nop", asm_mem_reg(I,Pos,"base",R,64,0), be_origin_in(F,I,R,P), capstone_operand(I,Pos,T,"memory",Bytes,Access,Bcast,Zero), band(Access,2) = 2.
+
+be_string_transfer(F,I,Name) :- asm_call_library(F,I,Name), asm_ordinary_reachable(F,I).
+
+be_string_transfer(F,I,Name) :- asm_tail_library(F,I,Name), asm_ordinary_reachable(F,I).
+
+be_fixed_test(F,C,R,V) :- asm_ordinary_reachable(F,C), asm_inst(F,C,_,_,"cmp"), asm_op_reg(C,0,R,64,0), asm_op_imm(C,1,V), V >= 0.
+
+be_fixed_test(F,C,R,0) :- asm_ordinary_reachable(F,C), asm_inst(F,C,_,_,"test"), asm_op_reg(C,0,R,64,0), asm_op_reg(C,1,R,64,0).
+
+be_fixed_branch(F,C,B) :- be_fixed_test(F,C,_,_), asm_ordinary_edge(F,C,"fallthrough",B), asm_inst(F,B,_,_,M), be_fixed_branch_kind(M), asm_ordinary_edge(F,B,"fallthrough",S), asm_ordinary_edge(F,B,"jump",T), S != T.
+
+be_group_need_in(F,I,Base) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,M), M != "lea", M != "nop", asm_op_mem(I,Pos,Scale,0,W), W = Scale * 8, asm_mem_reg(I,Pos,"base",Base,64,0), asm_mem_reg(I,Pos,"index",X,64,0), X != "".
+
+be_group_need_in(F,I,R) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,"cmp"), asm_op_reg(I,0,R,64,0), asm_op_reg(I,1,X,64,0).
+
+be_group_need_in(F,I,R) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,"cmp"), asm_op_reg(I,1,R,64,0), asm_op_reg(I,0,X,64,0).
+
+be_group_need_in(F,I,R) :- asm_ordinary_reachable(F,I), asm_inst(F,I,A,S,M), M != "lea", M != "nop", asm_mem_reg(I,Pos,"base",R,64,0), capstone_operand(I,Pos,T,"memory",Bytes,Access,Bcast,Zero), band(Access,2) = 2.
+
+# LEA64 pointer plus scalar: no narrowed address, segment, scale or displacement.
+be_offset_lea_form(F,I,D,B,X) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"lea"), asm_op_reg(I,0,D,64,0), D != "rsp", capstone_x86(I,"addr_size",8), asm_op_mem(I,1,1,0,_), capstone_operand_memory_register(I,1,"segment",0,_), asm_mem_reg(I,1,"base",B,64,0), asm_mem_reg(I,1,"index",X,64,0), B != "", X != "".
+
+bb_value_kill(F,I,R) :- bb_value_reg(F,R), asm_ordinary_reachable(F,I), be_clobber(I,R).
+
+bb_value_bool(F,I,R) :- bb_value_reg(F,R), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,W,0), W >= 8, asm_op_imm(I,1,V), V >= 0, V <= 1.
+
+bb_value_bool(F,I,R) :- bb_value_reg(F,R), asm_ordinary_reachable(F,I), be_zero(I,R), asm_op_reg(I,0,R,W,0), W >= 8.
+
+bb_value_bool(F,I,R) :- bb_value_reg(F,R), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), bb_set(M), asm_op_reg(I,0,R,8,0).
+
+bb_value_bool(F,I,R) :- bb_value_reg(F,R), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"and"), asm_op_reg(I,0,R,W,0), W >= 8, asm_op_imm(I,1,1).
+
+bb_has_successor(F,I) :- asm_ordinary_edge(F,I,_,_).
+
+bb_bad(F,R,I,"external tail may observe address") :- bb_candidate(F,_,R), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"jmp"), not bb_has_successor(F,I).
+
+bc_min_compare(F,C,L,R,"cmovb") :- asm_ordinary_reachable(F,C), asm_inst(F,C,_,_,"cmp"), asm_op_reg(C,0,L,64,0), asm_op_reg(C,1,R,64,0), L != R.
+
+bc_min_compare(F,C,L,R,"cmova") :- asm_ordinary_reachable(F,C), asm_inst(F,C,_,_,"cmp"), asm_op_reg(C,0,R,64,0), asm_op_reg(C,1,L,64,0), L != R.
+
+# Observe an unchanged first chunk read through straight fallthrough MOV/NOP
+# setup. Other predecessors still participate in the ordinary origin conflict
+# checks; this is not a path-specific safety or dominance certificate.
+bc_scan(F,C,A,S,P,R,T,Q,J) :- bc_pair(F,C,A,S,P,R,T,Q), asm_ordinary_edge(F,S,"fallthrough",J).
+
+bc_scan(F,C,A,S,P,R,T,Q,J) :- bc_scan(F,C,A,S,P,R,T,Q,I), bc_scan_step(F,I,P,T), asm_ordinary_edge(F,I,"fallthrough",J).
+
+# Grouping origins only seed possible incoming words. They are not used to
+# certify an address: exact MOV-only origins below retain other/conflicting paths.
+bb_candidate(F,N,P) :- bb_write_form(F,I,R), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64).
+
+bba_enabled(F) :- bb_candidate(F,_,_).
+
+bba_in(F,I,R,R) :- bba_enabled(F), asm_entry(F,I), be_abi(_,R).
+
+bba_copy_dest(F,I,D) :- bba_copy(F,I,D,_).
+
+bba_conflict(F,I,R) :- bba_in(F,I,R,A), bba_in(F,I,R,B), A != B.
+
+bba_alias(F,I,R,P) :- bba_in(F,I,R,P), bb_candidate(F,_,P).
+
+# At least one store must have this exact incoming address on every path.
+# A possible alias used at an ambiguous store invalidates that candidate.
+bba_store(F,I,R,P) :- bb_write_form(F,I,R), bba_alias(F,I,R,P), not bba_conflict(F,I,R).
+
+bba_has_store(F,P) :- bba_store(F,I,R,P).
+
+bb_value_reg(F,S) :- bb_write_form(F,I,R), bba_alias(F,I,R,P), asm_op_reg(I,1,S,8,0).
+
+bb_bad(F,P,I,"ambiguous output address") :- bb_write_form(F,I,R), bba_alias(F,I,R,P), not bba_store(F,I,R,P).
+
+bb_bad(F,P,I,"unproved Boolean store") :- bb_write_form(F,I,R), bba_alias(F,I,R,P), not bb_store_bool(F,I).
+
+# Only full64 MOV sources and write-only full32/full64 destinations are ordinary
+# register uses. Partial writes cannot silently lose the high bytes of an alias.
+bba_operand_allowed(F,I,1,S) :- bba_copy(F,I,D,S).
+
+bba_operand_allowed(F,I,Pos,R) :- bba_enabled(F), asm_ordinary_reachable(F,I), asm_op_reg(I,Pos,R,W,0), W >= 32, capstone_operand(I,Pos,_,"register",_,2,_,_).
+
+bb_pointer_allowed(F,I,S) :- bba_copy(F,I,D,S).
+
+bb_bad(F,P,I,"explicit address value use") :- bba_alias(F,I,R,P), asm_op_reg(I,Pos,R,_,_), not bba_operand_allowed(F,I,Pos,R).
+
+bb_bad(F,P,I,"unsupported address use") :- bba_alias(F,I,R,P), asm_mem_reg(I,Pos,Role,R,_,_), not bb_mem_allowed(F,I,Pos,Role,R).
+
+bb_bad(F,P,I,"unsupported implicit address use") :- bba_alias(F,I,R,P), asm_read(I,R,_,_), not bb_pointer_allowed(F,I,R).
+
+# Calls preserve the ABI's callee-saved words. An alias in any caller-saved
+# register is conservatively treated as exposed; spilling an alias was already
+# rejected at its explicit source use. No callee body, stack-argument signature,
+# object validity, uniqueness, ownership or lifetime proof is inferred.
+bb_bad(F,P,I,"call may observe address") :- bba_alias(F,I,R,P), be_call(I), be_caller_saved(R).
+
+bb_bad(F,P,I,"returned address") :- bba_alias(F,I,"rax",P), asm_inst(F,I,_,_,"ret").
+
+borrow_bool_ref(F,N,P) :- bb_candidate(F,N,P), bba_has_store(F,P), not bb_rejected(F,P).
+
+borrow_bool_write(F,I,N,P) :- borrow_bool_ref(F,N,P), bba_store(F,I,R,P), bb_store_bool(F,I).
+
+# Implicit subword writes also leave parts of the old address alive (e.g. LAHF).
+# They must reject before the exact-origin transfer replaces the word with other.
+bb_bad(F,P,I,"partial address overwrite") :- bba_alias(F,I,R,P), asm_write(I,R,W,L), W < 32.
+
+# Packed ranges describe byte sequences, not u128 elements.
+be_packed_width(W) :- be_fixed_width(W).
+
+# A structural fixed array is a source prior for a closed, read-only use of one
+# incoming address. It is not identification of a nominal record or object size.
+br_form(F,I,Pos,R,Index,W) :- be_fixed_shape(F,I,Pos,R,Index,W), capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,1,D,W).
+
+br_candidate(F,N,P) :- br_form(F,I,Pos,R,Index,W), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64).
+
+br_has_read(F,P) :- br_read(F,I,Pos,P,Index,W).
+
+br_mem_allowed(F,I,Pos,"base",R) :- br_form(F,I,Pos,R,Index,W).
+
+br_pointer_allowed(F,I,R) :- br_form(F,I,Pos,R,Index,W).
+
+br_bad(F,P,I,"explicit address use") :- br_alias(F,I,R,P), asm_op_reg(I,Pos,R,_,_), not br_operand_allowed(F,I,Pos,R).
+
+br_bad(F,P,I,"unsupported address use") :- br_alias(F,I,R,P), asm_mem_reg(I,Pos,Role,R,_,_), not br_mem_allowed(F,I,Pos,Role,R).
+
+br_bad(F,P,I,"implicit address use") :- br_alias(F,I,R,P), asm_read(I,R,_,_), not br_pointer_allowed(F,I,R).
+
+br_bad(F,P,I,"returned address") :- br_alias(F,I,"rax",P), asm_inst(F,I,_,_,"ret").
+
+br_function_bad(F,I,"external tail") :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"jmp"), not bb_has_successor(F,I).
+
+br_bad(F,P,I,"borrowed pair already selected") :- br_candidate(F,_,P), asm_entry(F,I), be_input(F,P).
+
+br_rejected(F,P) :- br_bad(F,P,I,Reason).
+
+br_index(F,P,W,Index) :- br_read(F,I,Pos,P,Index,W).
+
+br_last(F,P,W,max(Index)) :- br_index(F,P,W,Index).
+
+br_count(F,P,W,count(Index)) :- br_index(F,P,W,Index).
+
+borrow_array_read(F,I,Pos,N,P,Index,W) :- borrow_array(F,N,P,W,Length), br_read(F,I,Pos,P,Index,W).
+
+borrow_array_rejection(F,P,I,Reason) :- br_bad(F,P,I,Reason).
+
+borrow_fixed_read(F,I,Pos,N,P,Index,W) :- borrow_array_read(F,I,Pos,N,P,Index,W).
+
+# Avoid whole-function alias analysis where a global rejection already decides.
+br_function_bad(F,I,"return stack adjustment") :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"ret"), asm_op_imm(I,_,_).
+
+br_function_blocked(F) :- br_function_bad(F,I,Reason).
+
+br_bad(F,P,I,Reason) :- br_candidate(F,_,P), br_function_bad(F,I,Reason).
+
+br_operand_allowed(F,I,Pos,R) :- asm_ordinary_reachable(F,I), be_zero(I,R), asm_op_reg(I,Pos,R,W,0), W >= 32.
+
+br_pointer_allowed(F,I,R) :- asm_ordinary_reachable(F,I), be_zero(I,R), asm_op_reg(I,0,R,W,0), W >= 32.
+
+# Explicit memory operands do not license hidden reads of the address (SCAS etc.).
+br_bad(F,P,I,"implicit register address use") :- br_alias(F,I,R,P), capstone_register_access(I,"implicit","read",_,_,Name), asm_reg_alias(Name,R,_,_).
+
+# Reuse the all-predecessor MOV-only analysis, retaining every non-input path.
+br_enabled(F) :- br_candidate(F,_,_), not br_function_blocked(F).
+
+br_alias(F,I,R,P) :- br_in(F,I,R,P), br_candidate(F,_,P).
+
+br_read(F,I,Pos,P,Index,W) :- br_form(F,I,Pos,R,Index,W), br_alias(F,I,R,P), not br_conflict(F,I,R).
+
+br_pointer_allowed(F,I,R) :- br_copy(F,I,D,R).
+
+br_bad(F,P,I,"ambiguous read address") :- br_form(F,I,Pos,R,Index,W), br_alias(F,I,R,P), br_conflict(F,I,R).
+
+br_bad(F,P,I,"partial address overwrite") :- br_alias(F,I,R,P), asm_write(I,R,W,L), W < 32, not br_boolean_discard(F,I,R).
+
+br_function_bad(F,I,"function writes nonprivate memory") :- asm_ordinary_reachable(F,I), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,2) = 2, not br_private_store(F,I,Pos).
+
+# Full32/64 zero idioms do not observe their prior pointer bits.
+br_operand_allowed(F,I,1,R) :- br_copy(F,I,D,R).
+
+br_operand_allowed(F,I,Pos,R) :- br_enabled(F), asm_ordinary_reachable(F,I), asm_op_reg(I,Pos,R,W,0), W >= 32, capstone_operand(I,Pos,_,"register",_,2,_,_).
+
+# Array-only origins keep Boolean-reference inference unchanged. Exact reloads
+# come from the independent whole-CFG stack pass; refused reloads stay other.
+br_in(F,I,R,R) :- br_enabled(F), asm_entry(F,I), be_abi(_,R).
+
+br_known_dest(F,I,D) :- br_copy(F,I,D,S).
+
+br_reload(F,I,R,P,D) :- br_enabled(F), asm_stack_reload_origin(F,I,R,P), br_private_access(F,I,1,D,64), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0).
+
+br_known_dest(F,I,R) :- br_reload(F,I,R,P,D).
+
+br_conflict(F,I,R) :- br_in(F,I,R,A), br_in(F,I,R,B), A != B.
+
+br_stack_layout_bad(F) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"lea"), asm_mem_reg(I,_,_,"rsp",_,_).
+
+br_stack_operand(F,I,Pos) :- br_stack_shape(F,I,Pos,D,W).
+
+br_stack_layout_bad(F) :- asm_ordinary_reachable(F,I), asm_mem_reg(I,Pos,_,"rsp",_,_), not br_stack_operand(F,I,Pos).
+
+br_private_access(F,I,Pos,D,W) :- br_stack_shape(F,I,Pos,D,W), not br_stack_layout_bad(F).
+
+br_private_store(F,I,0) :- br_private_access(F,I,0,D,W), asm_inst(F,I,_,_,"mov"), capstone_operand(I,0,_,"memory",_,2,_,_).
+
+# Only exact full64 MOV stores may carry an address. Dead private spills are
+# harmless, but all possible reads of their eight bytes must preserve the word.
+br_spill_form(F,I,R,D) :- br_private_store(F,I,0), br_private_access(F,I,0,D,64), asm_op_reg(I,1,R,64,0).
+
+br_operand_allowed(F,I,1,R) :- br_spill_form(F,I,R,D).
+
+br_pointer_allowed(F,I,R) :- br_spill_form(F,I,R,D).
+
+br_bad(F,P,I,"ambiguous private pointer spill") :- br_spill_form(F,I,R,D), br_alias(F,I,R,P), br_conflict(F,I,R).
+
+br_spill_slot(F,P,D) :- br_spill_form(F,I,R,D), br_alias(F,I,R,P).
+
+br_stack_read_ok(F,I,P,1,D) :- br_reload(F,I,R,P,D).
+
+br_bad(F,P,I,"unsupported spilled pointer read") :- br_spill_slot(F,P,D), br_private_access(F,I,Pos,O,W), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, O * 8 < D * 8 + 64, D * 8 < O * 8 + W, not br_stack_read_ok(F,I,P,Pos,D).
+
+# A SETcc may reuse AL after the last pointer read. Only a linear byte-only
+# suffix ending in AND AL,1; RET discards the residual high pointer bits under
+# the normalized Boolean source-return prior. No wider read/copy/address use,
+# control transfer, call or arbitrary intervening instruction enters this proof.
+br_boolean_tail(F,I) :- asm_inst(F,I,_,_,"and"), asm_op_reg(I,0,"rax",8,0), asm_op_imm(I,1,1), capstone_x86(I,"op_count",2), asm_ordinary_edge(F,I,"fallthrough",J), asm_inst(F,J,_,_,"ret"), capstone_x86(J,"op_count",0).
+
+br_boolean_tail_step(F,I) :- asm_inst(F,I,_,_,"and"), asm_op_reg(I,0,"rax",8,0), asm_op_imm(I,1,1), capstone_x86(I,"op_count",2).
+
+br_boolean_tail_step(F,I) :- br_private_store(F,I,0), br_private_access(F,I,0,D,8), asm_op_reg(I,1,"rax",8,0), capstone_x86(I,"op_count",2).
+
+br_boolean_tail_step(F,I) :- asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rax",8,0), br_private_access(F,I,1,D,8), capstone_x86(I,"op_count",2).
+
+br_boolean_tail(F,I) :- br_boolean_tail_step(F,I), asm_ordinary_edge(F,I,"fallthrough",J), br_boolean_tail(F,J).
+
+br_operand_allowed(F,I,0,"rax") :- br_boolean_discard(F,I,"rax").
+
+# Demand must include wider loads even if no byte use follows the definition.
+be_offset_need_in(F,I,B) :- be_offset_enabled(F), be_offset_packed_shape(F,I,_,B,_,_).
+
+borrow_offset_packed_read(F,I,Pos,N,P,A,"",D,W) :- be_offset_packed_memory(F,I,Pos,N,P,A,D,W), not be_has_index(I,Pos).
+
+borrow_offset_packed_read(F,I,Pos,N,P,A,X,D,W) :- be_offset_packed_memory(F,I,Pos,N,P,A,D,W), asm_op_mem(I,Pos,1,D,W), asm_mem_reg(I,Pos,"index",X,64,0), X != "", not be_pointer_register(F,I,X).
+
+borrow_offset_definition(F,A,P,X) :- borrow_offset_packed_read(F,_,_,_,P,A,_,_,_), be_offset_definition(F,A,_,P,X).
+
+br_boolean_discard(F,I,"rax") :- asm_inst(F,I,_,_,M), bb_set(M), asm_op_reg(I,0,"rax",8,0), capstone_x86(I,"op_count",1), asm_ordinary_edge(F,I,"fallthrough",J), br_boolean_tail(F,J), not br_unproved_boolean_return(F).
+
+# The low-byte discard relies on a Boolean source boundary for the whole
+# function, not merely one path. Every reachable RET must follow AND AL,1 on
+# every incoming edge. A jump directly to RET cannot inherit a sibling mask.
+br_return_mask(F,I) :- asm_inst(F,I,_,_,"and"), asm_op_reg(I,0,"rax",8,0), asm_op_imm(I,1,1), capstone_x86(I,"op_count",2).
+
+br_unproved_boolean_return(F) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"ret"), not br_masked_return(F,I).
+
+# An implicit pointer argument also needs an explicit unknown entry alternative.
+be_reg(F,PR) :- be_enabled(F), be_byte_call(F,_,PR,_).
+
+# Demand the pre-call pointer recipe even when no decoded memory operand uses it.
+# Existing all-predecessor, clobber, conflict and stale-capture guards are unchanged.
+be_offset_need_in(F,I,PR) :- be_offset_enabled(F), be_byte_call(F,I,PR,_).
+
+# Call-only recipes need the same dynamic offset capture as memory-read recipes.
+borrow_offset_definition(F,A,P,X) :- borrow_call_offset_read(F,_,_,_,_,P,A), be_offset_definition(F,A,_,P,X).
+
+# Exact borrow inputs retain identity through a proved full64 reload. A saved
+# incoming word which is not a selected borrow input is explicitly unknown here.
+# Do not alter be_copy_dest: the separate byte-offset recipe pass must still
+# invalidate reloads, since an exact incoming word is not an offset recipe.
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_exact_in(F,NextInstruction,R,A) :- be_enabled(F), asm_stack_reload_origin(F,I,R,A), be_input(F,A), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bb_value_in(F,NextInstruction,R,true) :- bb_value_bool(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bb_value_in(F,NextInstruction,R,false) :- bb_value_kill(F,I,R), not bb_value_bool(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bb_value_in(F,NextInstruction,R,B) :- bb_value_in(F,I,R,B), not bb_value_kill(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bba_in(F,NextInstruction,D,O) :- bba_copy(F,I,D,S), bba_in(F,I,S,O), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bba_in(F,NextInstruction,R,O) :- bba_in(F,I,R,O), not be_clobber(I,R), not bba_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+bba_in(F,NextInstruction,R,"other") :- bba_enabled(F), asm_ordinary_reachable(F,I), be_group_reg(F,R), be_clobber(I,R), not bba_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+br_in(F,NextInstruction,D,O) :- br_copy(F,I,D,S), br_in(F,I,S,O), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+br_in(F,NextInstruction,R,P) :- br_reload(F,I,R,P,D), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+br_in(F,NextInstruction,R,O) :- br_in(F,I,R,O), not be_clobber(I,R), not br_known_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+br_in(F,NextInstruction,R,"other") :- br_enabled(F), asm_ordinary_reachable(F,I), be_group_reg(F,R), be_clobber(I,R), not br_known_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+be_slice_call_name(F,I,Name) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), asm_call_library(F,I,Name).
+
+be_slice_call_name(F,I,Name) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"jmp"), asm_tail_library(F,I,Name).
+
+be_slice_call_conflict(F,I) :- be_slice_call_name(F,I,A), be_slice_call_name(F,I,B), A != B.
+
+be_slice_call_form(F,I,Name,PR,LR) :- be_slice_call_name(F,I,Name), be_byte_read_library(Name,PR,LR), not be_slice_call_conflict(F,I).
+
+# Demand exists before grouping. All predecessor, unknown and call-clobber
+# alternatives continue to participate in the existing origin-conflict check.
+be_group_need_in(F,I,PR) :- be_slice_call_form(F,I,_,PR,_).
+
+be_group_need_in(F,I,LR) :- be_slice_call_form(F,I,_,_,LR).
+
+# A known call's implicit arguments are live uses even in a pure tail wrapper.
+# This changes no clobber rule and does not guess arguments of anonymous callees.
+borrow_live_read(F,I,PR,64) :- be_slice_call_form(F,I,_,PR,_), be_live(F,I,PR).
+
+borrow_live_read(F,I,LR,64) :- be_slice_call_form(F,I,_,_,LR), be_live(F,I,LR).
+
+borrow_live_read(F,I,R,8) :- be_slice_call_form(F,I,Name,_,_), be_byte_needle_library(Name,R), be_live(F,I,R).
+
+# Adjacent original ABI origins support a byte-slice source prior. The existing
+# grouping origins may retain simple pointer/count adjustments; this is not a
+# claim that the call range equals the entire source input. String.as_bytes(),
+# raw parts and other source boundaries remain observational alternatives.
+borrow_slice_call_evidence(F,I,N,P,L,Name) :- be_slice_call_form(F,I,Name,PR,LR), be_origin_in(F,I,PR,P), be_origin_in(F,I,LR,L), not be_origin_ambiguous(F,I,PR), not be_origin_ambiguous(F,I,LR), be_abi(N,P), be_abi(M,L), M = N + 1.
+
+be_slice_candidate(F,N,P,L,8) :- borrow_slice_call_evidence(F,I,N,P,L,Name).
+
+br_stack_layout_bad(F) :- asm_ordinary_reachable(F,I), asm_op_reg(I,_,"rsp",_,_), not br_frame_adjust(F,I).
+
+br_stack_shape(F,I,Pos,D,W) :- asm_ordinary_reachable(F,I), asm_stack_access(F,I,Pos,S,E,D,W), asm_mem_reg(I,Pos,"base","rsp",64,0), asm_op_mem(I,Pos,1,Raw,W), capstone_x86(I,"addr_size",8), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,3) != 0.
+
+br_return_other_predecessor(F,J) :- asm_inst(F,J,_,_,"ret"), asm_ordinary_edge(F,I,_,J), not br_masked_tail(F,I).
+
+br_masked_return(F,J) :- asm_inst(F,J,_,_,"ret"), capstone_x86(J,"op_count",0), asm_ordinary_edge(F,I,"fallthrough",J), br_masked_tail(F,I), not br_return_other_predecessor(F,J).
+
+# A bounded frame changes coordinates, never ownership. SUB is at entry, and a
+# matching ADD must immediately precede RET with unique known before/after RSP.
+# Other stack writes, address escape and nonprivate memory remain rejected.
+br_frame_alloc(F,I,N) :- asm_entry(F,I), asm_inst(F,I,_,_,"sub"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,N), capstone_x86(I,"op_count",2), N > 0, urem(N,8) = 0, asm_stack_pointer(F,I,_,0).
+
+br_frame_release(F,I,N) :- br_frame_alloc(F,_,N), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,N), capstone_x86(I,"op_count",2), asm_stack_pointer(F,I,_,Before), Before = 0 - N, asm_ordinary_edge(F,I,"fallthrough",T), asm_inst(F,T,_,_,"ret"), capstone_x86(T,"op_count",0), asm_stack_pointer(F,T,_,0).
+
+br_frame_adjust(F,I) :- br_frame_alloc(F,I,_).
+
+br_frame_adjust(F,I) :- br_frame_release(F,I,_).
+
+br_stack_return(F,I) :- asm_inst(F,I,_,_,"ret"), asm_stack_pointer(F,I,_,0).
+
+br_stack_layout_bad(F) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"ret"), not br_stack_return(F,I).
+
+br_bad(F,P,I,"array address passed as panic metadata") :- br_const_panic_call(F,I), br_alias(F,I,"rdi",P).
+
+# The Boolean-only tail may jump to a common byte spill/reload suffix and
+# cross the checked stack deallocation. Every normal return still needs its
+# own all-predecessor mask; a sibling masked path cannot justify a bypass.
+br_boolean_tail(F,I) :- br_return_mask(F,I), asm_ordinary_edge(F,I,"fallthrough",E), br_frame_release(F,E,_).
+
+br_boolean_tail(F,I) :- asm_inst(F,I,_,_,"jmp"), asm_op_imm(I,0,_), capstone_x86(I,"op_count",1), asm_ordinary_edge(F,I,"jump",J), br_boolean_tail(F,J).
+
+br_masked_tail(F,I) :- br_return_mask(F,I).
+
+br_release_unmasked(F,I) :- br_frame_release(F,I,_), asm_ordinary_edge(F,P,_,I), not br_return_mask(F,P).
+
+br_masked_tail(F,I) :- br_frame_release(F,I,_), asm_ordinary_edge(F,P,"fallthrough",I), br_return_mask(F,P), not br_release_unmasked(F,I).
+
+br_mixed(F,P) :- br_read(F,I,Pos,P,Index,W), br_read(F,J,Q,P,Other,V), W != V.
+
+br_byte_lane(W,Next) :- br_byte_lane(W,B), Next = B + 1, Next < udiv(W,8).
+
+br_byte_last(F,P,max(D)) :- br_observed_byte(F,P,D).
+
+br_byte_count(F,P,count(D)) :- br_observed_byte(F,P,D).
+
+borrow_array(F,N,P,8,Length) :- br_byte_array(F,N,P,Length).
+
+# An offset-tolerant source association is not an exact pointer. A cursor read
+# therefore exports the actual full64 base register and address terms. Consumers
+# must recover its current scalar address, subtract the original input address
+# modulo 2^64, add the current index/displacement, and perform a checked byte read
+# at this instruction. Existing exact/captured recipes retain priority.
+be_cursor_prior(F,I,Pos) :- borrow_indexed_read(F,I,Pos,_,_,_,_).
+
+be_cursor_prior(F,I,Pos) :- borrow_fixed_read(F,I,Pos,_,_,_,_).
+
+be_cursor_prior(F,I,Pos) :- borrow_offset_read(F,I,Pos,_,_,_,_,_).
+
+# Extend the grouping demand for every shape, independently of type selection.
+# All reaching entry/clobber alternatives still participate in conflict checks.
+be_group_need_in(F,I,B) :- be_cursor_memory(F,I,_,B,_).
+
+borrow_cursor_read(F,I,Pos,N,P,B,"",D) :- be_cursor_source(F,I,Pos,N,P,B,D), not be_has_index(I,Pos).
+
+borrow_cursor_read(F,I,Pos,N,P,B,X,D) :- be_cursor_source(F,I,Pos,N,P,B,D), asm_op_mem(I,Pos,1,D,8), asm_mem_reg(I,Pos,"index",X,64,0), X != "", not be_pointer_register(F,I,X).
+
+# Distinct observed indices must fill zero through their maximum.
+borrow_array(F,N,P,W,Length) :- br_candidate(F,N,P), br_has_read(F,P), br_last(F,P,W,Last), br_count(F,P,W,Length), Length = Last + 1, not br_byte_mode(F,P), not br_rejected(F,P).
+
+# Mixed-width or unaligned closed reads use a byte-array prior only when their union
+# observes every byte from offset zero to the last read. This is an observed
+# prefix, not an allocation extent or a nominal type. Enumerate at most eight
+# lanes per machine read width; large displacements do not create large ranges.
+br_byte_lane(W,0) :- br_byte_mode(F,P), br_byte_read(F,I,Pos,P,D,W).
+
+br_observed_byte(F,P,D) :- br_byte_mode(F,P), br_byte_read(F,I,Pos,P,Offset,W), br_byte_lane(W,B), D = Offset + B.
+
+br_bad(F,P,I,"byte-array reads leave unobserved bytes") :- br_byte_read(F,I,Pos,P,D,W), br_byte_mode(F,P), br_byte_last(F,P,Last), br_byte_count(F,P,Count), Count != Last + 1.
+
+br_byte_array(F,N,P,Length) :- br_candidate(F,N,P), br_byte_mode(F,P), br_byte_last(F,P,Last), br_byte_count(F,P,Length), Length = Last + 1, not br_rejected(F,P).
+
+# Preserve actual machine widths and byte offsets for wider reads. Byte reads
+# already flow through the existing same-width borrow_array_read clause.
+borrow_packed_read(F,I,Pos,N,P,D,W) :- br_byte_array(F,N,P,Length), br_byte_read(F,I,Pos,P,D,W), W > 8.
+
+# Unaligned fixed16/32/64 reads retain byte offsets. The same closed-use guards
+# apply to every alias, and byte-array selection still requires a dense prefix.
+# No alignment or nominal record identity is inferred from x86 memory accesses.
+br_packed_form(F,I,Pos,R,D,W) :- be_packed_shape(F,I,Pos,R,D,W,End), W <= 64, capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,1,D,W).
+
+# Compute only over the materialized nonnegative, positive-width shape.
+br_unaligned_form(F,I,Pos,R,D,W) :- br_packed_form(F,I,Pos,R,D,W), urem(D,udiv(W,8)) != 0.
+
+br_candidate(F,N,P) :- br_unaligned_form(F,I,Pos,R,D,W), be_origin_in(F,I,R,P), be_abi(N,P), be_arg_width(F,P,64).
+
+br_mem_allowed(F,I,Pos,"base",R) :- br_unaligned_form(F,I,Pos,R,D,W).
+
+br_pointer_allowed(F,I,R) :- br_unaligned_form(F,I,Pos,R,D,W).
+
+br_unaligned_read(F,I,Pos,P,D,W) :- br_unaligned_form(F,I,Pos,R,D,W), br_alias(F,I,R,P), not br_conflict(F,I,R).
+
+br_bad(F,P,I,"ambiguous unaligned read address") :- br_unaligned_form(F,I,Pos,R,D,W), br_alias(F,I,R,P), br_conflict(F,I,R).
+
+br_byte_mode(F,P) :- br_mixed(F,P).
+
+br_byte_mode(F,P) :- br_unaligned_read(F,I,Pos,P,D,W).
+
+br_byte_read(F,I,Pos,P,D,W) :- br_read(F,I,Pos,P,Index,W), D = Index * udiv(W,8).
+
+br_byte_read(F,I,Pos,P,D,W) :- br_unaligned_read(F,I,Pos,P,D,W).
+
+bw_load(F,I,R,P,D,W) :- bw_memory(F,I,1,P,D,W,1), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,W,0), R != "rsp".
+
+bw_update(F,I,R,P,D,W,Op) :- bw_memory(F,I,0,P,D,W,3), asm_inst(F,I,_,_,Op), bw_op(Op), asm_op_reg(I,1,R,W,0), R != "rsp".
+
+bw_next(F,I,J) :- asm_edge(F,I,"fallthrough",J), asm_inst(F,I,A,S,_), asm_inst(F,J,B,_,_), B = A + S.
+
+bw_path(F,I) :- bw_pair(F,I,J,K,S,SD,P,D,W,Op), bw_path(F,K).
+
+bw_closed(F) :- asm_entry(F,I), bw_path(F,I), bw_pair(F,I,_,_,_,_,_,_,_,_).
+
+bw_body_pair(F,I,J,K,S,SD,P,D,W,Op) :- bw_closed(F), bw_pair(F,I,J,K,S,SD,P,D,W,Op), bw_path(F,K).
+
+bw_pointer(F,S) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+bw_pointer(F,P) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+bw_range(F,S,SD,W) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+bw_range(F,P,D,W) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+bw_written(F,P) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+bw_bad(F,P,"address overwritten") :- bw_pointer(F,P), asm_ordinary_reachable(F,I), asm_write(I,P,_,_).
+
+bw_bad(F,P,"address used as data") :- bw_pointer(F,P), asm_ordinary_reachable(F,I), asm_op_reg(I,_,P,_,_).
+
+bw_bad(F,P,"borrowed pair already selected") :- bw_pointer(F,P), be_input(F,P).
+
+bw_lane(W,0) :- bw_range(F,P,D,W).
+
+bw_lane(W,B) :- bw_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bw_byte(F,P,B) :- bw_range(F,P,D,W), bw_lane(W,L), B = D + L.
+
+bw_last(F,P,max(B)) :- bw_byte(F,P,B).
+
+bw_count(F,P,count(B)) :- bw_byte(F,P,B).
+
+bw_bad(F,P,"unobserved byte gap") :- bw_last(F,P,L), bw_count(F,P,C), C != L + 1.
+
+bw_rejected(F) :- bw_bad(F,P,Reason).
+
+bw_array(F,N,P,L) :- bw_closed(F), bw_pointer(F,P), be_abi(N,P), bw_count(F,P,L), not bw_rejected(F).
+
+borrow_array(F,N,P,8,L) :- bw_array(F,N,P,L), not bw_written(F,P).
+
+borrow_mut_array(F,N,P,8,L) :- bw_array(F,N,P,L), bw_written(F,P).
+
+borrow_packed_read(F,I,1,N,S,SD,W) :- bw_array(F,N,S,L), bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+borrow_array_update(F,J,N,P,D,W,Op) :- bw_array(F,N,P,L), bw_body_pair(F,I,J,K,S,SD,P,D,W,Op).
+
+borrow_array_update_evidence(F,I,J,S,P,W) :- bw_body_pair(F,I,J,K,S,SD,P,D,W,Op), not bw_rejected(F).
+
+borrow_array_update_rejection(F,P,Reason) :- bw_bad(F,P,Reason).
+
+# Distinguish the branch's two successors and stop at a re-entry to that branch.
+# If both arms can reach a read, the comparison did not separate its path.
+be_fixed_path(F,B,S,S) :- be_fixed_pair(F,_,_,_,_,_,_,_,_,B), asm_ordinary_edge(F,B,_,S), be_fixed_path_need(F,B,S).
+
+be_fixed_path(F,B,S,J) :- be_fixed_path(F,B,S,I), I != B, asm_ordinary_edge(F,I,_,J), be_fixed_path_need(F,B,J).
+
+be_fixed_path(F,B,S,S) :- be_packed_pair(F,_,_,_,_,_,_,_,_,B), asm_ordinary_edge(F,B,_,S), be_fixed_path_need(F,B,S).
+
+# Query locations are known before path separation; neither acceptance nor the
+# conflict result participates in this demand. Follow every ordinary predecessor
+# except through the same branch, exactly matching the existing forward stop.
+be_fixed_path_need(F,B,I) :- be_fixed_pair(F,I,_,_,_,_,_,_,_,B).
+
+be_fixed_path_need(F,B,I) :- be_packed_pair(F,I,_,_,_,_,_,_,_,B).
+
+be_fixed_path_need(F,B,I) :- be_fixed_path_need(F,B,J), asm_ordinary_edge(F,I,_,J), I != B.
+
+bw_pair(F,I,J,K,S,SD,P,D,W,Op) :- bw_load(F,I,R,S,SD,W), bw_next(F,I,T), bw_vector_gap(F,T,J), bw_update(F,J,R,P,D,W,Op), bw_next(F,J,K).
+
+bwv_reg(I,Pos,R) :- capstone_operand_register(I,Pos,_,R), bwv_xmm(R), capstone_operand(I,Pos,_,"register",16,_,0,false).
+
+bwv_math_prefix_bad(I) :- capstone_prefix(I,Pos,V), V != 0, Pos != 2.
+
+bwv_math_prefix_bad(I) :- capstone_prefix(I,2,V), V != 0, V != 102.
+
+bwv_load(F,I,R,P,D) :- bwv_memory(F,I,1,P,D,1), bwv_reg(I,0,R).
+
+bwv_store(F,I,R,P,D) :- bwv_memory(F,I,0,P,D,2), bwv_reg(I,1,R).
+
+bwv_math(F,I,R,Q,W,Op) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), bwv_opcode(M,W,Op), capstone_x86(I,"op_count",2), bwv_reg(I,0,R), bwv_reg(I,1,Q), R != Q, not bwv_math_prefix_bad(I).
+
+bwv_order(F,I,J,A,R,W,Op) :- bwv_load(F,I,R,_,_), bwv_load(F,J,Q,_,_), bwv_math(F,A,R,Q,W,Op).
+
+bwv_order(F,I,J,A,R,W,Op) :- bwv_load(F,I,Q,_,_), bwv_load(F,J,R,_,_), bwv_math(F,A,R,Q,W,Op).
+
+bwv_bundle(F,I,J,A,S,K,P,PD,Q,QD,D,DD,W,Op) :- bwv_load(F,I,_,P,PD), bw_next(F,I,J), bwv_load(F,J,_,Q,QD), bw_next(F,J,A), bwv_order(F,I,J,A,R,W,Op), bw_next(F,A,S), bwv_store(F,S,R,D,DD), bw_next(F,S,K).
+
+bwv_next(F,I,K) :- bwv_bundle(F,I,J,A,S,K,P,PD,Q,QD,D,DD,W,Op).
+
+bw_vector_gap(F,I,I) :- bw_update(F,I,_,_,_,_,_).
+
+bw_vector_gap(F,I,J) :- bwv_next(F,I,K), bw_vector_gap(F,K,J).
+
+bw_path(F,I) :- bwv_next(F,I,K), bw_path(F,K).
+
+bw_closed(F) :- asm_entry(F,I), bw_path(F,I), bwv_next(F,I,_).
+
+bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op) :- bw_closed(F), bwv_bundle(F,I,J,A,S,K,P,PD,Q,QD,D,DD,W,Op).
+
+bw_pointer(F,P) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_range(F,P,PD,128) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_pointer(F,Q) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_range(F,Q,QD,128) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_pointer(F,D) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_range(F,D,DD,128) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+bw_written(F,D) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op).
+
+borrow_packed_read(F,I,1,N,P,PD,128) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op), bw_array(F,N,P,_).
+
+borrow_packed_read(F,J,1,N,Q,QD,128) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op), bw_array(F,N,Q,_).
+
+borrow_vector_math(F,A,W,Op) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op), not bw_rejected(F).
+
+borrow_vector_store(F,S,N,D,DD) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op), bw_array(F,N,D,_).
+
+borrow_vector_update_evidence(F,I,J,A,S) :- bwv_body(F,I,J,A,S,P,PD,Q,QD,D,DD,W,Op), not bw_rejected(F).
+
+bg_math(F,I,R,P,D,W,M) :- bg_math_shape(F,I,R,P,D,W,M), bg_scalar_before(F,I,R,W,_), not bg_carry_op(M).
+
+bg_math(F,I,R,P,D,W,M) :- bg_math_shape(F,I,R,P,D,W,M), bg_scalar_before(F,I,R,W,_), bg_flag_before(F,I), bg_carry_op(M).
+
+bg_flag_write(F,I) :- bg_math_shape(F,I,_,_,_,_,_).
+
+bg_vector_load(F,I,R,P,D) :- bg_enabled(F), bg_vector_memory(F,I,1,P,D,1), asm_inst(F,I,_,_,M), bg_vector_copy(M), bwv_reg(I,0,R).
+
+bg_vector_math_memory(F,I,R,P,D,W,Op) :- bg_enabled(F), bg_vector_memory(F,I,1,P,D,1), asm_inst(F,I,_,_,M), bwv_opcode(M,W,Op), bwv_reg(I,0,R), bg_vector_before(F,I,R,_).
+
+bg_vector_math_register(F,I,R,Q,W,Op) :- bg_enabled(F), bwv_math(F,I,R,Q,W,Op), bg_vector_before(F,I,R,_), bg_vector_before(F,I,Q,_).
+
+bg_vector_math(F,I,R,W,Op) :- bg_vector_math_memory(F,I,R,_,_,W,Op).
+
+bg_vector_math(F,I,R,W,Op) :- bg_vector_math_register(F,I,R,_,W,Op).
+
+bg_vector_clobber(I,R) :- capstone_register_access(I,_,"write",_,_,R), bwv_xmm(R).
+
+bg_vector_store(F,I,R,P,D) :- bg_enabled(F), bg_vector_memory(F,I,0,P,D,2), asm_inst(F,I,_,_,M), bg_vector_copy(M), bwv_reg(I,1,R), bg_vector_before(F,I,R,"computed").
+
+bg_covered(F,I) :- bg_scalar_load(F,I,_,_,_,_).
+
+bg_covered(F,I) :- bg_math(F,I,_,_,_,_,_).
+
+bg_covered(F,I) :- bg_scalar_store(F,I,_,_,_,_).
+
+bg_covered(F,I) :- bg_vector_load(F,I,_,_,_).
+
+bg_covered(F,I) :- bg_vector_math(F,I,_,_,_).
+
+bg_covered(F,I) :- bg_vector_store(F,I,_,_,_).
+
+bg_path(F,I) :- bg_return(F,I).
+
+bg_path(F,I) :- bg_covered(F,I), bw_next(F,I,J), bg_path(F,J).
+
+bg_closed(F) :- bg_enabled(F), asm_entry(F,I), bg_path(F,I).
+
+bg_range(F,P,D,W,"read") :- bg_closed(F), bg_scalar_load(F,_,_,P,D,W).
+
+bg_range(F,P,D,W,"read") :- bg_closed(F), bg_math(F,_,_,P,D,W,_).
+
+bg_range(F,P,D,128,"read") :- bg_closed(F), bg_vector_load(F,_,_,P,D).
+
+bg_range(F,P,D,128,"read") :- bg_closed(F), bg_vector_math_memory(F,_,_,P,D,_,_).
+
+bg_range(F,P,D,W,"write") :- bg_closed(F), bg_scalar_store(F,_,_,P,D,W).
+
+bg_range(F,P,D,128,"write") :- bg_closed(F), bg_vector_store(F,_,_,P,D).
+
+bg_pointer(F,P) :- bg_range(F,P,_,_,_).
+
+bg_lane(W,0) :- bg_range(F,_,_,W,_).
+
+bg_lane(W,B) :- bg_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bg_byte(F,P,B) :- bg_range(F,P,D,W,_), bg_lane(W,L), B = D + L.
+
+bg_last(F,P,max(B)) :- bg_byte(F,P,B).
+
+bg_count(F,P,count(B)) :- bg_byte(F,P,B).
+
+bg_bad(F,"unobserved byte gap") :- bg_last(F,P,L), bg_count(F,P,C), C != L + 1.
+
+bg_bad(F,"output read before construction") :- bg_range(F,"rdi",_,_,"read").
+
+bg_bad(F,"multiple output pointers") :- bg_range(F,P,_,_,"write"), P != "rdi".
+
+bg_bad(F,"borrow grouping conflict") :- bg_pointer(F,P), be_input(F,P).
+
+bg_bad(F,"ordinary instruction outside closed path") :- bg_closed(F), asm_ordinary_reachable(F,I), not bg_path(F,I).
+
+bg_rejected(F) :- bg_bad(F,_).
+
+bg_array(F,N,P,L) :- bg_closed(F), bg_pointer(F,P), be_abi(N,P), bg_count(F,P,L), not bg_rejected(F).
+
+borrow_array(F,N,P,8,L) :- bg_array(F,N,P,L), P != "rdi".
+
+borrow_mut_array(F,0,"rdi",8,L) :- bg_array(F,0,"rdi",L).
+
+borrow_output_array(F,0,"rdi",8,L) :- bg_array(F,0,"rdi",L), L > 16.
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bg_array(F,N,P,_), bg_scalar_load(F,I,_,P,D,W).
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bg_array(F,N,P,_), bg_math(F,I,_,P,D,W,_).
+
+borrow_packed_read(F,I,1,N,P,D,128) :- bg_array(F,N,P,_), bg_vector_load(F,I,_,P,D).
+
+borrow_packed_read(F,I,1,N,P,D,128) :- bg_array(F,N,P,_), bg_vector_math_memory(F,I,_,P,D,_,_).
+
+borrow_array_store(F,I,N,P,D,W) :- bg_array(F,N,P,_), bg_scalar_store(F,I,_,P,D,W).
+
+borrow_vector_math(F,I,W,Op) :- bg_closed(F), bg_vector_math(F,I,_,W,Op), not bg_rejected(F).
+
+borrow_vector_store(F,I,N,P,D) :- bg_array(F,N,P,_), bg_vector_store(F,I,_,P,D).
+
+borrow_output_rejection(F,Reason) :- bg_bad(F,Reason).
+
+# Closed, dense output arithmetic supports a structural byte-array prior.
+# Every stored byte is computed, never an unexplained input padding copy.
+bg_enabled(F) :- bg_raw_scalar_memory(F,I,0,_,_,_,2), asm_inst(F,I,_,_,"mov"), asm_entry(F,E), bg_syntax_path(F,E).
+
+bg_enabled(F) :- bg_raw_vector_memory(F,I,0,_,_,2), asm_inst(F,I,_,_,M), bg_vector_copy(M), asm_entry(F,E), bg_syntax_path(F,E).
+
+bg_scalar_load(F,I,R,P,D,W) :- bg_enabled(F), bg_scalar_memory(F,I,1,P,D,W,1), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,W,0), R != "rsp".
+
+bg_math_shape(F,I,R,P,D,W,M) :- bg_enabled(F), bg_scalar_memory(F,I,1,P,D,W,1), asm_inst(F,I,_,_,M), bg_scalar_op(M), asm_op_reg(I,0,R,W,0), R != "rsp".
+
+bg_scalar_store(F,I,R,P,D,W) :- bg_enabled(F), bg_scalar_memory(F,I,0,P,D,W,2), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,1,R,W,0), bg_scalar_before(F,I,R,W,"computed").
+
+bg_pointer_in(F,I,P,P) :- bg_enabled(F), asm_entry(F,I), be_abi(_,P).
+
+bg_copy(F,I,D,S,P) :- bg_copy_shape(F,I,D,S), bg_pointer_in(F,I,S,P).
+
+bg_pointer_in(F,J,D,P) :- bg_copy(F,I,D,S,P), bw_next(F,I,J).
+
+bg_scalar_memory(F,I,Pos,P,D,W,Access) :- bg_enabled(F), bg_raw_scalar_memory(F,I,Pos,B,D,W,Access), bg_pointer_in(F,I,B,P).
+
+bg_vector_memory(F,I,Pos,P,D,Access) :- bg_enabled(F), bg_raw_vector_memory(F,I,Pos,B,D,Access), bg_pointer_in(F,I,B,P).
+
+bg_covered(F,I) :- bg_copy(F,I,_,_,_).
+
+bg_copy_use(F,I,S) :- bg_copy(F,I,D,S,P).
+
+bg_bad(F,"live address used as data") :- bg_pointer(F,P), bg_pointer_in(F,I,R,P), asm_op_reg(I,Pos,R,_,_), capstone_operand(I,Pos,_,"register",_,Access,_,_), band(Access,1) = 1, not bg_copy_use(F,I,R).
+
+# Keep the exact copy chain on its use: final statement provenance belongs to
+# the checked load/store that consumes the address, not just a function root.
+bg_pointer_origin(F,J,D,P,I) :- bg_copy(F,I,D,S,P), bw_next(F,I,J).
+
+bg_pointer_origin(F,J,D,P,A) :- bg_copy(F,I,D,S,P), bg_pointer_origin(F,I,S,P,A), bw_next(F,I,J).
+
+bg_memory_use(F,I,1,P) :- bg_array(F,_,P,_), bg_scalar_load(F,I,_,P,_,_).
+
+bg_memory_use(F,I,1,P) :- bg_array(F,_,P,_), bg_math(F,I,_,P,_,_,_).
+
+bg_memory_use(F,I,1,P) :- bg_array(F,_,P,_), bg_vector_load(F,I,_,P,_).
+
+bg_memory_use(F,I,1,P) :- bg_array(F,_,P,_), bg_vector_math_memory(F,I,_,P,_,_,_).
+
+bg_memory_use(F,I,0,P) :- bg_array(F,_,P,_), bg_scalar_store(F,I,_,P,_,_).
+
+bg_memory_use(F,I,0,P) :- bg_array(F,_,P,_), bg_vector_store(F,I,_,P,_).
+
+borrow_array_address_origin(F,I,A) :- bg_memory_use(F,I,Pos,P), asm_mem_reg(I,Pos,"base",B,64,0), bg_pointer_origin(F,I,B,P,A).
+
+# A cheap necessary syntax path gates address-state materialization. Semantic
+# acceptance still checks each value, address, carry, range and output effect.
+bg_syntax(F,I) :- bg_raw_scalar_memory(F,I,_,_,_,_,_), asm_inst(F,I,_,_,"mov").
+
+bg_syntax(F,I) :- bg_raw_scalar_memory(F,I,_,_,_,_,_), asm_inst(F,I,_,_,M), bg_scalar_op(M).
+
+bg_syntax(F,I) :- bg_raw_vector_memory(F,I,_,_,_,_), asm_inst(F,I,_,_,M), bg_vector_copy(M).
+
+bg_syntax(F,I) :- bg_raw_vector_memory(F,I,_,_,_,_), asm_inst(F,I,_,_,M), bwv_opcode(M,_,_).
+
+bg_syntax(F,I) :- bwv_math(F,I,_,_,_,_).
+
+bg_syntax_path(F,I) :- bg_syntax(F,I), bw_next(F,I,J), bg_syntax_path(F,J).
+
+be_fixed_need(F,I,R) :- be_fixed_need(F,DemandSuccessor,R), asm_ordinary_edge(F,I,_,DemandSuccessor), not be_clobber(I,R), not be_fixed_copy_dest(F,I,R).
+
+be_offset_need_in(F,I,S) :- be_offset_need_in(F,DemandSuccessor,D), asm_ordinary_edge(F,I,_,DemandSuccessor), be_copy(F,I,D,S).
+
+be_offset_need_in(F,I,R) :- be_offset_need_in(F,DemandSuccessor,R), asm_ordinary_edge(F,I,_,DemandSuccessor), not be_clobber(I,R), not be_copy_dest(F,I,R), not be_offset_def_reg(F,I,R).
+
+be_group_need_in(F,I,R) :- be_group_need_in(F,DemandSuccessor,R), asm_ordinary_edge(F,I,_,DemandSuccessor), not be_clobber(I,R).
+
+be_group_need_in(F,I,R) :- be_group_need_in(F,DemandSuccessor,R), asm_ordinary_edge(F,I,_,DemandSuccessor), be_group_adjust(F,I,R).
+
+be_group_need_in(F,I,S) :- be_group_need_in(F,DemandSuccessor,D), asm_ordinary_edge(F,I,_,DemandSuccessor), bc_group_transfer(F,I,D,S).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_fixed_in(F,NextInstruction,R,A) :- be_fixed_in(F,I,R,A), not be_clobber(I,R), not be_fixed_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_fixed_need(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_offset_in(F,NextInstruction,D,I) :- be_offset_definition(F,I,D,_,_), asm_ordinary_edge(F,I,_,NextInstruction),be_offset_need_in(F,NextInstruction,D).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_offset_in(F,NextInstruction,D,A) :- be_copy(F,I,D,S), be_offset_in(F,I,S,A), asm_ordinary_edge(F,I,_,NextInstruction),be_offset_need_in(F,NextInstruction,D).
+
+# SysV calls preserve incoming origins in callee-saved registers; caller-saved registers are killed.
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,R,A) :- be_origin_in(F,I,R,A), not be_clobber(I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,R,A) :- be_origin_in(F,I,R,A), be_group_adjust(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,R,A) :- asm_stack_reload_origin(F,I,R,A), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_fixed_in(F,NextInstruction,R,A) :- be_fixed_enabled(F), asm_stack_reload_origin(F,I,R,A), asm_ordinary_edge(F,I,_,NextInstruction),be_fixed_need(F,NextInstruction,R).
+
+# Re-executing I overwrites I's capture. Surviving old aliases of I become
+# explicitly unknown; the destination alone receives fresh I. Mixed paths retain
+# both alternatives and fail uniqueness. Captures of other sites are unchanged.
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_offset_in(F,NextInstruction,R,A) :- be_offset_in(F,I,R,A), A != I, not be_clobber(I,R), not be_copy_dest(F,I,R), not be_offset_def_reg(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_offset_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_offset_in(F,NextInstruction,R,"not-offset") :- be_offset_in(F,I,R,I), be_offset_definition(F,I,D,_,_), R != D, not be_clobber(I,R), not be_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_offset_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,D,A) :- bc_group_transfer(F,I,D,S), be_origin_in(F,I,S,A), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,D).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_fixed_in(F,NextInstruction,R,"not-fixed-input") :- be_fixed_enabled(F), asm_ordinary_reachable(F,I), be_group_reg(F,R), be_clobber(I,R), not be_fixed_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_fixed_need(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_offset_in(F,NextInstruction,R,"not-offset") :- be_offset_enabled(F), asm_ordinary_reachable(F,I), be_reg(F,R), be_clobber(I,R), not be_copy_dest(F,I,R), not be_offset_def_reg(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_offset_need_in(F,NextInstruction,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,R,"not-abi-origin") :- asm_ordinary_reachable(F,I), be_group_reg(F,R), be_clobber(I,R), not be_group_known_write(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,R).
+
+# Commutation is valid only for an ordinary full64, scale-one, read-only byte
+# address. Keep the actual scalar base as the eventual byte index.
+be_cursor_commuted(F,I,Pos,B,X,D) :- be_cursor_memory(F,I,Pos,B,D), asm_op_mem(I,Pos,1,D,8), asm_mem_reg(I,Pos,"index",X,64,0), X != "", X != B.
+
+# Demand all reaching alternatives for the pointer in the physical index field.
+be_offset_need_in(F,I,X) :- be_offset_enabled(F), be_cursor_commuted(F,I,_,_,X,_).
+
+# Different current capture sites may name the same original shared byte input.
+# This is source association only; no offset value or capture identity is chosen.
+be_cursor_recipe(F,I,R,P) :- be_offset_in(F,I,R,A), be_offset_definition(F,A,_,P,_).
+
+# Every reaching alternative must be a known recipe, including bypasses and calls.
+be_cursor_recipe_unknown(F,I,R) :- be_offset_in(F,I,R,A), not be_cursor_recipe_site(F,A).
+
+# Never combine recipes from different original pointers.
+be_cursor_recipe_conflict(F,I,R) :- be_cursor_recipe(F,I,R,P), be_cursor_recipe(F,I,R,Q), P != Q.
+
+be_cursor_recipe_source(F,I,R,P) :- be_cursor_recipe(F,I,R,P), not be_cursor_recipe_unknown(F,I,R), not be_cursor_recipe_conflict(F,I,R).
+
+# Explicit existence keys keep all negated variables bound.
+be_cursor_recipe_site(F,A) :- be_offset_definition(F,A,_,_,_).
+
+be_cursor_normal(F,I,Pos) :- be_cursor_source(F,I,Pos,_,_,_,_).
+
+be_cursor_has_recipe(F,I,R) :- be_cursor_recipe(F,I,R,_).
+
+bgs_panic_path(F,I) :- br_const_panic_call(F,I).
+
+bgs_main_edge(F,I,K,J) :- asm_ordinary_edge(F,I,K,J), asm_ordinary_reachable(F,I), not bgs_panic_path(F,I), not bgs_panic_path(F,J).
+
+bgs_split(F,I) :- bgs_main_edge(F,I,_,J), bgs_main_edge(F,I,_,K), J != K.
+
+bgs_next(F,I,J) :- bgs_main_edge(F,I,_,J), not bgs_split(F,I).
+
+bgs_memory_load_shape(F,I,R,B,D,W) :- bg_raw_scalar_memory(F,I,1,B,D,W,1), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,W,0), be_caller_saved(R).
+
+bgs_memory_math_shape(F,I,R,B,D,W,M) :- bg_raw_scalar_memory(F,I,1,B,D,W,1), asm_inst(F,I,_,_,M), bg_scalar_op(M), asm_op_reg(I,0,R,W,0), be_caller_saved(R).
+
+bgs_memory_store_shape(F,I,R,B,D,W) :- bg_raw_scalar_memory(F,I,0,B,D,W,2), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,1,R,W,0), be_caller_saved(R).
+
+# Syntax is an independent necessary gate, before value and pointer states.
+bgs_syntax(F,I) :- bgs_reg_copy(F,I,_,_,_).
+
+bgs_syntax(F,I) :- bgs_reg_math_shape(F,I,_,_,_,_).
+
+bgs_syntax(F,I) :- bgs_cmp_shape(F,I,_,_,_).
+
+bgs_syntax(F,I) :- bgs_stack_load_shape(F,I,_,_,_).
+
+bgs_syntax(F,I) :- bgs_stack_store_shape(F,I,_,_,_).
+
+bgs_syntax(F,I) :- bgs_memory_load_shape(F,I,_,_,_,_).
+
+bgs_syntax(F,I) :- bgs_memory_math_shape(F,I,_,_,_,_,_).
+
+bgs_syntax(F,I) :- bgs_memory_store_shape(F,I,_,_,_,_).
+
+bgs_syntax(F,I) :- bgs_jump_shape(F,I).
+
+bgs_syntax(F,I) :- bgs_branch_shape(F,I).
+
+bgs_syntax_path(F,I) :- bgs_syntax(F,I), bgs_next(F,I,J), bgs_syntax_path(F,J).
+
+bgs_outside(F) :- asm_ordinary_reachable(F,I), not bgs_syntax_path(F,I), not bgs_panic_path(F,I).
+
+bgs_enabled(F) :- asm_entry(F,E), br_frame_alloc(F,E,_), bgs_syntax_path(F,E), bgs_memory_store_shape(F,_,_,_,_,_), not bgs_outside(F).
+
+# A single successful path makes reaching identities exact. Every write kills
+# the former identity; private reloads additionally require the upstream proof.
+bgs_pointer(F,I,P,P) :- bgs_enabled(F), asm_entry(F,I), be_abi(_,P).
+
+bgs_pointer(F,J,R,P) :- bgs_pointer(F,I,R,P), bgs_next(F,I,J), not be_clobber(I,R).
+
+bgs_pointer_copy(F,I,D,S,P) :- bgs_enabled(F), bgs_reg_copy(F,I,D,S,64), bgs_pointer(F,I,S,P).
+
+bgs_pointer(F,J,D,P) :- bgs_pointer_copy(F,I,D,S,P), bgs_next(F,I,J).
+
+bgs_pointer_reload(F,I,R,P) :- bgs_enabled(F), bgs_stack_load_shape(F,I,R,_,64), asm_stack_reload_origin(F,I,R,P).
+
+bgs_pointer(F,J,R,P) :- bgs_pointer_reload(F,I,R,P), bgs_next(F,I,J).
+
+bgs_pointer_spill(F,I,R,D) :- bgs_enabled(F), bgs_stack_store_shape(F,I,R,D,64), bgs_pointer(F,I,R,_).
+
+bgs_load(F,I,R,P,D,W) :- bgs_enabled(F), bgs_memory_load_shape(F,I,R,B,D,W), bgs_pointer(F,I,B,P).
+
+bgs_mem_math(F,I,R,P,D,W,M) :- bgs_enabled(F), bgs_memory_math_shape(F,I,R,B,D,W,M), bgs_pointer(F,I,B,P), bgs_value_in(F,I,R,W,_), not bg_carry_op(M).
+
+bgs_mem_math(F,I,R,P,D,W,M) :- bgs_enabled(F), bgs_memory_math_shape(F,I,R,B,D,W,M), bgs_pointer(F,I,B,P), bgs_value_in(F,I,R,W,_), bgs_flag_in(F,I), bg_carry_op(M).
+
+bgs_reg_math(F,I,D,S,W,M) :- bgs_enabled(F), bgs_reg_math_shape(F,I,D,S,W,M), bgs_value_in(F,I,D,W,_), bgs_value_in(F,I,S,W,_), not bg_carry_op(M).
+
+bgs_reg_math(F,I,D,S,W,M) :- bgs_enabled(F), bgs_reg_math_shape(F,I,D,S,W,M), bgs_value_in(F,I,D,W,_), bgs_value_in(F,I,S,W,_), bgs_flag_in(F,I), bg_carry_op(M).
+
+bgs_numeric_copy(F,I,D,S,W,K) :- bgs_enabled(F), bgs_reg_copy(F,I,D,S,W), bgs_value_in(F,I,S,W,K).
+
+bgs_store(F,I,R,P,D,W) :- bgs_enabled(F), bgs_memory_store_shape(F,I,R,B,D,W), bgs_pointer(F,I,B,P), bgs_value_in(F,I,R,W,"computed").
+
+bgs_numeric_spill(F,I,R,D,W,K) :- bgs_enabled(F), bgs_stack_store_shape(F,I,R,D,W), bgs_value_in(F,I,R,W,K).
+
+bgs_numeric_reload(F,I,R,D,W,K) :- bgs_enabled(F), bgs_stack_load_shape(F,I,R,D,W), bgs_stack_in(F,I,D,W,K).
+
+bgs_stack_slot(F,D,W) :- bgs_enabled(F), bgs_stack_store_shape(F,_,_,D,W).
+
+bgs_stack_kill(F,I,D,W) :- bgs_stack_slot(F,D,W), bgs_stack_store_shape(F,I,_,E,V), D * 8 < E * 8 + V, E * 8 < D * 8 + W.
+
+bgs_stack_in(F,J,D,W,K) :- bgs_numeric_spill(F,I,_,D,W,K), bgs_next(F,I,J).
+
+bgs_stack_in(F,J,D,W,K) :- bgs_stack_in(F,I,D,W,K), bgs_next(F,I,J), not bgs_stack_kill(F,I,D,W).
+
+bgs_value_in(F,J,R,W,"loaded") :- bgs_load(F,I,R,_,_,W), bgs_next(F,I,J).
+
+bgs_value_in(F,J,R,W,"computed") :- bgs_mem_math(F,I,R,_,_,W,_), bgs_next(F,I,J).
+
+bgs_value_in(F,J,R,W,"computed") :- bgs_reg_math(F,I,R,_,W,_), bgs_next(F,I,J).
+
+bgs_value_in(F,J,R,W,K) :- bgs_numeric_copy(F,I,R,_,W,K), bgs_next(F,I,J).
+
+bgs_value_in(F,J,R,W,K) :- bgs_numeric_reload(F,I,R,_,W,K), bgs_next(F,I,J).
+
+bgs_value_in(F,J,R,W,K) :- bgs_value_in(F,I,R,W,K), bgs_next(F,I,J), not be_clobber(I,R).
+
+# A carry consumer must have a defined arithmetic flag. Frame changes invalidate
+# flags, and comparisons define flags only when both operands have numeric values.
+bgs_compare(F,I) :- bgs_enabled(F), bgs_cmp_shape(F,I,D,S,W), bgs_value_in(F,I,D,W,_), bgs_value_in(F,I,S,W,_).
+
+bgs_flag_write(F,I) :- bgs_memory_math_shape(F,I,_,_,_,_,_).
+
+bgs_flag_write(F,I) :- bgs_reg_math_shape(F,I,_,_,_,_).
+
+bgs_flag_write(F,I) :- bgs_cmp_shape(F,I,_,_,_).
+
+bgs_flag_write(F,I) :- br_frame_adjust(F,I).
+
+bgs_flag_in(F,J) :- bgs_mem_math(F,I,_,_,_,_,_), bgs_next(F,I,J).
+
+bgs_flag_in(F,J) :- bgs_reg_math(F,I,_,_,_,_), bgs_next(F,I,J).
+
+bgs_flag_in(F,J) :- bgs_compare(F,I), bgs_next(F,I,J).
+
+bgs_flag_in(F,J) :- bgs_flag_in(F,I), bgs_covered(F,I), bgs_next(F,I,J), not bgs_flag_write(F,I).
+
+bgs_covered(F,I) :- bgs_load(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_mem_math(F,I,_,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_reg_math(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_numeric_copy(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_store(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_numeric_spill(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_numeric_reload(F,I,_,_,_,_).
+
+bgs_covered(F,I) :- bgs_pointer_copy(F,I,_,_,_).
+
+bgs_covered(F,I) :- bgs_pointer_reload(F,I,_,_).
+
+bgs_covered(F,I) :- bgs_pointer_spill(F,I,_,_).
+
+bgs_covered(F,I) :- bgs_compare(F,I).
+
+bgs_covered(F,I) :- bgs_enabled(F), br_frame_adjust(F,I).
+
+bgs_covered(F,I) :- bgs_enabled(F), bgs_jump_shape(F,I).
+
+bgs_covered(F,I) :- bgs_enabled(F), bgs_branch_shape(F,I), bgs_flag_in(F,I).
+
+bgs_path(F,I) :- bgs_covered(F,I), bgs_next(F,I,J), bgs_path(F,J).
+
+bgs_closed(F) :- bgs_enabled(F), asm_entry(F,I), bgs_path(F,I).
+
+# Every successful-path instruction is checked, and every output byte is computed.
+# Input initialization and the disjoint source-reference domain remain type priors.
+bgs_range(F,P,D,W,"read") :- bgs_closed(F), bgs_load(F,_,_,P,D,W).
+
+bgs_range(F,P,D,W,"read") :- bgs_closed(F), bgs_mem_math(F,_,_,P,D,W,_).
+
+bgs_range(F,P,D,W,"write") :- bgs_closed(F), bgs_store(F,_,_,P,D,W).
+
+bgs_lane(W,0) :- bgs_range(F,_,_,W,_).
+
+bgs_lane(W,B) :- bgs_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bgs_byte(F,P,B) :- bgs_range(F,P,D,W,_), bgs_lane(W,L), B = D + L.
+
+bgs_last(F,P,max(B)) :- bgs_byte(F,P,B).
+
+bgs_count(F,P,count(B)) :- bgs_byte(F,P,B).
+
+bgs_bad(F,"unobserved byte gap") :- bgs_last(F,P,L), bgs_count(F,P,C), C != L + 1.
+
+bgs_bad(F,"output read before construction") :- bgs_range(F,"rdi",_,_,"read").
+
+bgs_bad(F,"multiple output pointers") :- bgs_range(F,P,_,_,"write"), P != "rdi".
+
+bgs_bad(F,"borrow grouping conflict") :- bgs_range(F,P,_,_,_), be_input(F,P).
+
+bgs_bad(F,"ordinary instruction outside checked path") :- bgs_closed(F), asm_ordinary_reachable(F,I), not bgs_path(F,I), not bgs_panic_path(F,I).
+
+bgs_rejected(F) :- bgs_bad(F,_).
+
+bgs_array(F,N,P,L) :- bgs_closed(F), bgs_count(F,P,L), be_abi(N,P), not bgs_rejected(F).
+
+borrow_array(F,N,P,8,L) :- bgs_array(F,N,P,L), P != "rdi".
+
+borrow_mut_array(F,0,"rdi",8,L) :- bgs_array(F,0,"rdi",L).
+
+borrow_output_array(F,0,"rdi",8,L) :- bgs_array(F,0,"rdi",L), L > 16.
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bgs_array(F,N,P,_), bgs_load(F,I,_,P,D,W).
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bgs_array(F,N,P,_), bgs_mem_math(F,I,_,P,D,W,_).
+
+borrow_array_store(F,I,N,P,D,W) :- bgs_array(F,N,P,_), bgs_store(F,I,_,P,D,W).
+
+borrow_output_rejection(F,Reason) :- bgs_bad(F,Reason).
+
+bgs_pointer_origin(F,J,D,I) :- bgs_pointer_copy(F,I,D,_,_), bgs_next(F,I,J).
+
+bgs_pointer_origin(F,J,D,A) :- bgs_pointer_copy(F,I,D,S,_), bgs_pointer_origin(F,I,S,A), bgs_next(F,I,J).
+
+bgs_pointer_origin(F,J,R,I) :- bgs_pointer_reload(F,I,R,_), bgs_next(F,I,J).
+
+bgs_pointer_origin(F,J,R,A) :- bgs_pointer_origin(F,I,R,A), bgs_next(F,I,J), not be_clobber(I,R).
+
+bgs_memory_use(F,I,1,P) :- bgs_array(F,_,P,_), bgs_load(F,I,_,P,_,_).
+
+bgs_memory_use(F,I,1,P) :- bgs_array(F,_,P,_), bgs_mem_math(F,I,_,P,_,_,_).
+
+bgs_memory_use(F,I,0,P) :- bgs_array(F,_,P,_), bgs_store(F,I,_,P,_,_).
+
+borrow_array_address_origin(F,I,A) :- bgs_memory_use(F,I,Pos,_), asm_mem_reg(I,Pos,"base",B,64,0), bgs_pointer_origin(F,I,B,A).
+
+# A supported in-place prefix may precede a private reload whose demanded
+# width is not established by the initialized stack value. Keep that boundary
+# unresolved; do not widen the value, invent padding, or claim the suffix.
+bgp_prefix(F,I) :- bgs_enabled(F), asm_entry(F,I).
+
+bgp_prefix(F,J) :- bgp_prefix(F,I), bgs_covered(F,I), bgs_next(F,I,J).
+
+bgp_cut(F,I,D,V,W) :- bgp_prefix(F,I), bgs_stack_load_shape(F,I,R,D,W), bgs_stack_in(F,I,D,V,"computed"), V < W, not bgs_covered(F,I).
+
+bgp_has_cut(F) :- bgp_cut(F,_,_,_,_).
+
+bgp_range(F,I,P,D,W,"read") :- bgp_has_cut(F), bgp_prefix(F,I), bgs_load(F,I,_,P,D,W).
+
+bgp_range(F,I,P,D,W,"read") :- bgp_has_cut(F), bgp_prefix(F,I), bgs_mem_math(F,I,_,P,D,W,_).
+
+bgp_range(F,I,P,D,W,"write") :- bgp_has_cut(F), bgp_prefix(F,I), bgs_store(F,I,_,P,D,W).
+
+bgp_read(F,P) :- bgp_range(F,_,P,_,_,"read").
+
+bgp_write(F,P) :- bgp_range(F,_,P,_,_,"write").
+
+bgp_inplace(F,P) :- bgp_read(F,P), bgp_write(F,P).
+
+bgp_has_inplace(F) :- bgp_inplace(F,_).
+
+bgp_lane(W,0) :- bgp_range(F,_,_,_,W,_).
+
+bgp_lane(W,B) :- bgp_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bgp_byte(F,P,B) :- bgp_range(F,_,P,D,W,_), bgp_lane(W,L), B = D + L.
+
+bgp_last(F,P,max(B)) :- bgp_byte(F,P,B).
+
+bgp_count(F,P,count(B)) :- bgp_byte(F,P,B).
+
+# These array lengths describe only bytes the emitted prefix actually accesses.
+# Reference validity and disjointness are a selected source-domain prior.
+bgp_bad(F,"unobserved byte gap") :- bgp_last(F,P,L), bgp_count(F,P,C), C != L + 1.
+
+bgp_bad(F,"borrow grouping conflict") :- bgp_read(F,P), be_input(F,P).
+
+bgp_bad(F,"borrow grouping conflict") :- bgp_write(F,P), be_input(F,P).
+
+bgp_bad(F,"multiple mutable inputs") :- bgp_inplace(F,P), bgp_write(F,Q), P != Q.
+
+bgp_bad(F,"competing complete output recovery") :- bgp_has_cut(F), bgs_closed(F).
+
+bgp_rejected(F) :- bgp_bad(F,_).
+
+bgp_selected(F) :- bgp_has_inplace(F), not bgp_rejected(F).
+
+bgp_array(F,N,P,L) :- bgp_selected(F), bgp_count(F,P,L), be_abi(N,P).
+
+borrow_array(F,N,P,8,L) :- bgp_array(F,N,P,L), not bgp_write(F,P).
+
+borrow_mut_array(F,N,P,8,L) :- bgp_array(F,N,P,L), bgp_inplace(F,P).
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bgp_array(F,N,P,_), bgp_range(F,I,P,D,W,"read").
+
+borrow_array_store(F,I,N,P,D,W) :- bgp_array(F,N,P,_), bgp_range(F,I,P,D,W,"write").
+
+bgp_memory_use(F,I,1) :- bgp_selected(F), bgp_range(F,I,_,_,_,"read").
+
+bgp_memory_use(F,I,0) :- bgp_selected(F), bgp_range(F,I,_,_,_,"write").
+
+borrow_array_address_origin(F,I,A) :- bgp_memory_use(F,I,Pos), asm_mem_reg(I,Pos,"base",B,64,0), bgs_pointer_origin(F,I,B,A).
+
+# This is a recovery boundary, not evidence that the machine instruction diverges.
+# No normal return, output value, padding value or following instruction is recovered.
+borrow_recovery_stop(F,I,"widened private stack reload has no complete initialized value") :- bgp_selected(F), bgp_cut(F,I,_,_,_).
+
+borrow_prefix_stop_evidence(F,I,D,V,W) :- bgp_selected(F), bgp_cut(F,I,D,V,W).
+
+# Calls and every explicit write reject; no alias analysis is claimed.
+br_function_bad(F,I,"function calls unknown code") :- asm_ordinary_reachable(F,I), be_call(I), not br_const_panic_call(F,I), not br_slice_panic_call(F,I).
+
+# Fixed-RSP leaf frames only: do not expose a stack address, change its base,
+# access caller storage, or treat an address coordinate as a content proof.
+br_stack_layout_bad(F) :- asm_ordinary_reachable(F,I), asm_write(I,"rsp",_,_), asm_inst(F,I,_,_,M), M != "ret", not br_frame_adjust(F,I), not br_const_panic_call(F,I), not br_slice_panic_call(F,I).
+
+br_bad(F,P,I,"array address passed to slice-index panic") :- br_slice_panic_call(F,I), br_slice_panic_arg(R), br_alias(F,I,R,P).
+
+# Multiple distinct aligned reads may observe only part of a fixed array.
+# Keep the exact-address and whole-function closed-use guards. Holes are never
+# loaded, initialized, or assigned provenance by this source-boundary prior.
+# Mixed-width and unaligned byte-array recovery keeps its separate dense guard.
+borrow_sparse_array_evidence(F,N,P,W,Count,Length) :- br_candidate(F,N,P), br_has_read(F,P), br_last(F,P,W,Last), br_count(F,P,W,Count), Count >= 2, Length = Last + 1, Count < Length, not br_byte_mode(F,P), not br_rejected(F,P).
+
+borrow_array(F,N,P,W,Length) :- borrow_sparse_array_evidence(F,N,P,W,_,Length).
+
+be_mc_conflict(F,I) :- asm_call_library(F,I,L), L != "memcpy".
+
+be_mc_call(F,I) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), asm_call_symbol(F,I,"memcpy"), not be_mc_conflict(F,I).
+
+be_reg(F,"rsi") :- be_enabled(F), be_mc_call(F,_).
+
+be_exact_in(F,I,R,"not-borrow-input") :- be_exact_other_need(F,I,R), asm_entry(F,I), be_reg(F,R), not be_input(F,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_exact_in(F,NextInstruction,D,A) :- be_copy(F,I,D,S), be_exact_in(F,I,S,A), A != "not-borrow-input", asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_exact_in(F,NextInstruction,R,A) :- be_exact_in(F,I,R,A), A != "not-borrow-input", not be_clobber(I,R), not be_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_exact_in(F,NextInstruction,R,"not-borrow-input") :- be_exact_other_need(F,NextInstruction,R), be_enabled(F), asm_stack_reload_origin(F,I,R,A), not be_input(F,A), asm_ordinary_edge(F,I,_,NextInstruction).
+
+# Keep every possible selected-input origin at every coordinate. Non-input
+# alternatives matter only where they can conflict with one of those origins;
+# demand all predecessor copy/preservation dependencies before rejecting conflicts.
+# This preserves mixed, cyclic and disconnected incoming paths and all public
+# exact origins; it does not infer any new borrow, bounds or source type.
+be_exact_other_need(F,I,R) :- be_exact_in(F,I,R,A), A != "not-borrow-input".
+
+be_bc_conflict(F,I) :- asm_call_library(F,I,L), L != "bcmp".
+
+be_bc_call(F,I) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), asm_call_symbol(F,I,"bcmp"), not be_bc_conflict(F,I).
+
+be_byte_call(F,I,"rdi","rdx") :- be_bc_call(F,I).
+
+be_byte_call(F,I,"rsi","rdx") :- be_bc_call(F,I).
+
+be_exact_other_need(F,I,S) :- be_exact_other_copy_edge(F,I,J,D,S).
+
+be_exact_other_need(F,I,R) :- be_exact_other_keep_edge(F,I,J,R).
+
+be_exact_in(F,J,D,"not-borrow-input") :- be_exact_other_copy_edge(F,I,J,D,S), be_exact_in(F,I,S,"not-borrow-input").
+
+be_exact_in(F,J,R,"not-borrow-input") :- be_exact_other_keep_edge(F,I,J,R), be_exact_in(F,I,R,"not-borrow-input").
+
+# Share exactly the existing demanded predecessor joins between backward demand
+# and unknown forward propagation. All ordinary predecessors remain represented.
+be_exact_other_copy_edge(F,I,J,D,S) :- be_exact_other_need(F,J,D), asm_ordinary_edge(F,I,_,J), be_copy(F,I,D,S).
+
+be_exact_other_keep_edge(F,I,J,R) :- be_exact_other_need(F,J,R), asm_ordinary_edge(F,I,_,J), not be_clobber(I,R), not be_copy_dest(F,I,R).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+# Factor the demanded successor lookup from its static clobber witnesses.
+# Every original reachable predecessor, register guard and write exception stays.
+be_exact_clobber_successor(F,NextInstruction,R) :- be_enabled(F), asm_ordinary_reachable(F,I), be_reg(F,R), be_clobber(I,R), not be_copy_dest(F,I,R), not be_stack_reload_dest(F,I,R), asm_ordinary_edge(F,I,_,NextInstruction).
+
+be_exact_in(F,NextInstruction,R,"not-borrow-input") :- be_exact_other_need(F,NextInstruction,R), be_exact_clobber_successor(F,NextInstruction,R).
+
+# Keep this first partial prior to a leaf read-only MOV grammar. Calls, writes,
+# joins and entry backedges cannot be hidden by a later cut or a selected type.
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_entry(F,E), E != I.
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_edge(F,_,_,I).
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_edge(F,I,_,K), K != J.
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_edge(F,K,_,J), K != I.
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_edge(F,I,K,J), K != "fallthrough".
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_ordinary_reachable(F,K), asm_inst(F,K,_,_,M), not brp_plain(M).
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_ordinary_reachable(F,K), capstone_operand(K,_,_,"memory",_,Access,_,_), band(Access,2) = 2.
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), asm_ordinary_reachable(F,K), asm_edge(F,K,Kind,_), Kind != "fallthrough".
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), be_input(F,P).
+
+brp_bad(F) :- brp_seed(F,I,J,N,P,R), not br_read(F,I,1,P,0,64).
+
+# Require the original closed-use analysis to reject this address. A complete
+# supported array recovery must keep its existing extent and continuation.
+brp_selected(F,I,J,N,P) :- brp_cut(F,I,J,N,P), br_rejected(F,P), not brp_bad(F).
+
+borrow_array(F,N,P,64,1) :- brp_selected(F,I,J,N,P).
+
+borrow_entry_prefix_evidence(F,I,J,N,P) :- brp_selected(F,I,J,N,P).
+
+borrow_recovery_stop(F,J,"dependent memory lookup has no proved source region or bound") :- brp_selected(F,I,J,N,P).
+
+bmx_allowed(F,I) :- bmx_load(F,I,_,_,_).
+
+# Every prefix edge is the actual adjacent exclusive fallthrough, including its
+# destination's complete raw predecessor set. Suffix backedges cannot enter it.
+bmx_edge_bad(F,I,J) :- asm_edge(F,I,"fallthrough",J), asm_edge(F,I,_,K), K != J.
+
+bmx_edge_bad(F,I,J) :- asm_edge(F,I,"fallthrough",J), asm_edge(F,I,K,J), K != "fallthrough".
+
+bmx_edge_bad(F,I,J) :- asm_edge(F,I,"fallthrough",J), asm_entry(F,J).
+
+bmx_next(F,I,J) :- asm_ordinary_edge(F,I,"fallthrough",J), asm_inst(F,I,A,S,_), asm_inst(F,J,B,_,_), B = A + S, not bmx_edge_bad(F,I,J).
+
+bmx_prefix(F,I) :- asm_entry(F,I), br_function_blocked(F).
+
+bmx_prefix(F,J) :- bmx_prefix(F,I), bmx_allowed(F,I), bmx_next(F,I,J).
+
+bmx_cut(F,I) :- bmx_prefix(F,I), not bmx_allowed(F,I).
+
+bmx_read(F,I,P,D,W) :- bmx_prefix(F,I), bmx_load(F,I,P,D,W).
+
+bmx_mixed(F,P) :- bmx_read(F,_,P,_,W), bmx_read(F,_,P,_,V), W != V.
+
+# Read widths bound lane enumeration; large offsets never create large ranges.
+bmx_lane(W,0) :- bmx_read(_,_,_,_,W).
+
+bmx_lane(W,B) :- bmx_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bmx_byte(F,P,B) :- bmx_read(F,_,P,D,W), bmx_lane(W,L), B = D + L.
+
+bmx_last(F,P,max(B)) :- bmx_byte(F,P,B).
+
+bmx_count(F,P,count(B)) :- bmx_byte(F,P,B).
+
+bmx_bad(F,"multiple entries") :- bmx_prefix(F,_), asm_entry(F,A), asm_entry(F,B), A != B.
+
+bmx_bad(F,"entry backedge") :- bmx_prefix(F,_), asm_entry(F,E), asm_edge(F,_,_,E).
+
+bmx_bad(F,"multiple read inputs") :- bmx_read(F,_,P,_,_), bmx_read(F,_,Q,_,_), P != Q.
+
+bmx_bad(F,"input address overwritten") :- bmx_read(F,_,P,_,_), bmx_prefix(F,I), bmx_allowed(F,I), asm_write(I,P,_,_).
+
+bmx_bad(F,"input address used as scalar data") :- bmx_read(F,_,P,_,_), bmx_prefix(F,I), bmx_allowed(F,I), asm_op_reg(I,_,P,_,_).
+
+bmx_bad(F,"unobserved byte gap") :- bmx_last(F,P,Last), bmx_count(F,P,Count), Count != Last + 1.
+
+bmx_bad(F,"existing slice grouping") :- bmx_read(F,_,P,_,_), be_input(F,P).
+
+bmx_bad(F,"existing update prior") :- bmx_prefix(F,_), bw_array(F,_,_,_).
+
+bmx_bad(F,"existing output prior") :- bmx_prefix(F,_), bg_array(F,_,_,_).
+
+bmx_bad(F,"existing checked output prior") :- bmx_prefix(F,_), bgs_array(F,_,_,_).
+
+bmx_bad(F,"existing in-place prefix prior") :- bmx_prefix(F,_), bgp_selected(F).
+
+bmx_bad(F,"existing dependent entry prior") :- bmx_prefix(F,_), brp_selected(F,_,_,_,_).
+
+bmx_rejected(F) :- bmx_bad(F,_).
+
+bmx_selected(F,C,N,P,L) :- bmx_cut(F,C), bmx_mixed(F,P), bmx_count(F,P,L), be_abi(N,P), not bmx_rejected(F).
+
+borrow_array(F,N,P,8,L) :- bmx_selected(F,_,N,P,L).
+
+borrow_fixed_read(F,I,1,N,P,D,8) :- bmx_selected(F,_,N,P,_), bmx_read(F,I,P,D,8).
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bmx_selected(F,_,N,P,_), bmx_read(F,I,P,D,W), W > 8.
+
+borrow_entry_mixed_read_evidence(F,I,C,N,P,D,W,L) :- bmx_selected(F,C,N,P,L), bmx_read(F,I,P,D,W).
+
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,"nop"), capstone_x86(I,"op_count",N), N <= 1.
+
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,M), bmc_binary(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,_,W,0), bmc_width(W), asm_op_reg(I,1,_,W,0).
+
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,M), bmc_binary(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,_,W,0), bmc_width(W), asm_op_imm(I,1,_).
+
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,M), bmc_shift(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,_,W,0), bmc_width(W), asm_op_imm(I,1,_).
+
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,M), bmc_unary(M), capstone_x86(I,"op_count",1), asm_op_reg(I,0,_,W,0), bmc_width(W).
+
+# Match direct destinations to decoded immediate addresses, and retain every
+# raw successor. Ordinary instructions require their adjacent fallthrough.
+bmc_cond_form(F,I,T,S) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,A,L,M), bmc_branch(M), capstone_x86(I,"op_count",1), asm_op_imm(I,0,Address), asm_inst(F,T,Address,_,_), asm_edge(F,I,"jump",T), End = A + L, asm_inst(F,S,End,_,_), asm_edge(F,I,"fallthrough",S).
+
+bmc_jump_form(F,I,T) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,"jmp"), capstone_x86(I,"op_count",1), asm_op_imm(I,0,Address), asm_inst(F,T,Address,_,_), asm_edge(F,I,"jump",T).
+
+bmc_expected(F,I,"fallthrough",J) :- bmc_plain(F,I), asm_inst(F,I,A,L,_), asm_inst(F,J,B,_,_), B = A + L, asm_edge(F,I,"fallthrough",J).
+
+bmc_expected(F,I,"jump",T) :- bmc_cond_form(F,I,T,_).
+
+bmc_expected(F,I,"fallthrough",S) :- bmc_cond_form(F,I,_,S).
+
+bmc_expected(F,I,"jump",T) :- bmc_jump_form(F,I,T).
+
+bmc_bad_flow(F,I) :- bmc_expected(F,I,_,_), asm_edge(F,I,K,J), not bmc_expected(F,I,K,J).
+
+bmc_bad_flow(F,I) :- bmc_expected(F,I,_,_), asm_flow_outside(F,I,_,_).
+
+# Do not reinterpret the shared input pointer or stack address as integer data,
+# even on an implicit read/write. NOP addressing is architecturally inert.
+bmc_forbidden(F,P) :- bmx_selected(F,_,_,P,_).
+
+bmc_forbidden(F,"rsp") :- bmx_selected(F,_,_,_,_).
+
+bmc_reach(F,C,C) :- bmx_selected(F,C,_,_,_).
+
+bmc_reach(F,C,J) :- bmc_reach(F,C,I), bmc_safe(F,I), bmc_expected(F,I,_,J).
+
+borrow_entry_scalar_evidence(F,C,I) :- bmc_reach(F,C,I), bmc_safe(F,I).
+
+# Exact MOV stores, loads and CMP operands only; LEA is not a memory read.
+bms_form(F,I,0,"store") :- bms_slot(F,I,0,_,_,_,W), asm_inst(F,I,_,_,"mov"), capstone_operand(I,0,_,"memory",B,2,_,_), B * 8 = W, asm_op_imm(I,1,_), capstone_operand(I,1,_,"immediate",B,0,_,_).
+
+bms_form(F,I,0,"store") :- bms_slot(F,I,0,_,_,_,W), asm_inst(F,I,_,_,"mov"), capstone_operand(I,0,_,"memory",B,2,_,_), B * 8 = W, asm_op_reg(I,1,_,W,0), capstone_operand(I,1,_,"register",B,1,_,_).
+
+bms_form(F,I,1,"load") :- bms_slot(F,I,1,_,_,_,W), asm_inst(F,I,_,_,"mov"), capstone_operand(I,1,_,"memory",B,1,_,_), B * 8 = W, asm_op_reg(I,0,_,W,0), capstone_operand(I,0,_,"register",B,2,_,_).
+
+bms_form(F,I,0,"compare") :- bms_slot(F,I,0,_,_,_,W), asm_inst(F,I,_,_,"cmp"), capstone_operand(I,0,_,"memory",B,1,_,_), B * 8 = W, asm_op_imm(I,1,_), capstone_operand(I,1,_,"immediate",B,0,_,_).
+
+bms_form(F,I,0,"compare") :- bms_slot(F,I,0,_,_,_,W), asm_inst(F,I,_,_,"cmp"), capstone_operand(I,0,_,"memory",B,1,_,_), B * 8 = W, asm_op_reg(I,1,_,W,0), capstone_operand(I,1,_,"register",B,1,_,_).
+
+bms_form(F,I,1,"compare") :- bms_slot(F,I,1,_,_,_,W), asm_inst(F,I,_,_,"cmp"), capstone_operand(I,1,_,"memory",B,1,_,_), B * 8 = W, asm_op_reg(I,0,_,W,0), capstone_operand(I,0,_,"register",B,1,_,_).
+
+# RSP may appear only as the proved slot address. Original borrowed input
+# pointers may not be stored, reloaded, modified or used as scalar comparisons.
+bms_bad_register(F,I) :- bms_form(F,I,_,_), asm_op_reg(I,_,R,_,_), bmc_forbidden(F,R).
+
+bms_bad_register(F,I) :- bms_form(F,I,_,_), asm_write(I,"rsp",_,_).
+
+bms_bad_register(F,I) :- bms_form(F,I,_,_), bmx_selected(F,_,_,P,_), asm_read(I,P,_,_).
+
+bms_bad_register(F,I) :- bms_form(F,I,_,_), bmx_selected(F,_,_,P,_), asm_write(I,P,_,_).
+
+# Use the same complete-successor audit as the pure region, but a distinct
+# admission test so no general stack-register exception enters bmc_safe.
+bmc_expected(F,I,"fallthrough",J) :- bms_form(F,I,_,_), asm_inst(F,I,A,L,_), asm_inst(F,J,B,_,_), B = A + L, asm_edge(F,I,"fallthrough",J).
+
+bmc_reach(F,C,J) :- bmc_reach(F,C,I), bms_safe(F,I), bmc_expected(F,I,_,J).
+
+borrow_entry_stack_evidence(F,C,I,P,S,D,W) :- bmc_reach(F,C,I), bms_safe(F,I), bms_form(F,I,P,_), bms_slot(F,I,P,S,_,D,W).
+
+# Register-only unsigned DIV may continue the selected mixed-read region.
+# Its explicit read and both implicit dividend/result words must agree in width.
+# The existing bmc audit rejects pointer/RSP use, prefixes and unexpected flow;
+# scalar recovery separately retains missing values, flags and quotient traps.
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,"div"), capstone_x86(I,"op_count",1), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,W,0), bmc_width(W), capstone_operand(I,0,_,"register",B,1,0,false), B * 8 = W, asm_read(I,R,W,0), asm_read(I,"rax",W,0), asm_read(I,"rdx",W,0), asm_write(I,"rax",W,0), asm_write(I,"rdx",W,0).
+
+# A recovery frontier is an explicit pre-instruction unknown, not machine divergence.
+borrow_recovery_stop(F,I,"continuation after entry reads requires memory, pointer, call or control-flow recovery") :- bmc_reach(F,_,I), not bmc_safe(F,I), not bms_safe(F,I), not bmc_panic_terminal(F,I).
+
+bmc_panic_bad(F,I) :- bmc_panic_form(F,I,_,_), asm_edge(F,I,K,_), K != "fallthrough".
+
+bmc_panic_bad(F,I) :- bmc_panic_form(F,I,J,_), asm_edge(F,I,"fallthrough",Other), Other != J.
+
+bmc_panic_bad(F,I) :- bmc_panic_form(F,I,_,_), asm_flow_outside(F,I,_,_).
+
+bmc_panic_bad(F,I) :- bmc_panic_form(F,I,_,Target), capstone_flow(I,"call",Other), Other != Target.
+
+bmc_panic_terminal(F,I) :- bmc_panic_form(F,I,_,_), not bmc_panic_bad(F,I).
+
+borrow_entry_scalar_evidence(F,C,I) :- bmc_reach(F,C,I), bmc_panic_terminal(F,I).
+
+bmc_bad_register(F,I) :- bmc_expected(F,I,_,_), bmc_forbidden(F,R), asm_inst(F,I,_,_,M), M != "nop", asm_op_reg(I,_,R,_,_), not bmk_scalar_operand(F,I,R).
+
+bmc_bad_register(F,I) :- bmc_expected(F,I,_,_), bmc_forbidden(F,R), asm_inst(F,I,_,_,M), M != "nop", asm_mem_reg(I,_,_,R,_,_), not bmk_scalar_operand(F,I,R).
+
+bmc_bad_register(F,I) :- bmc_expected(F,I,_,_), bmc_forbidden(F,R), asm_inst(F,I,_,_,M), M != "nop", asm_read(I,R,_,_), not bmk_scalar_operand(F,I,R).
+
+bmc_bad_register(F,I) :- bmc_expected(F,I,_,_), bmc_forbidden(F,R), asm_write(I,R,_,_), not bmk_scalar_operand(F,I,R).
+
+bmk_literal_bad(F,I,P) :- bmk_literal_form(F,I,P,_,_), asm_read(I,_,_,_).
+
+bmk_literal_bad(F,I,P) :- bmk_literal_form(F,I,P,_,_), asm_write(I,R,_,_), R != P.
+
+bmk_literal_bad(F,I,P) :- bmk_literal_form(F,I,P,W,_), asm_write(I,P,V,_), W != V.
+
+bmk_literal_bad(F,I,P) :- bmk_literal_form(F,I,P,_,_), asm_write(I,P,_,L), L != 0.
+
+bmk_literal_bad(F,I,P) :- bmk_literal_form(F,I,P,_,V), asm_op_imm(I,1,Other), V != Other.
+
+bmk_literal(F,I,P) :- bmk_literal_form(F,I,P,_,_), not bmk_literal_bad(F,I,P).
+
+bmc_plain(F,I) :- bmk_literal(F,I,_).
+
+# Compute possible entry states on the complete ordinary graph independently of
+# continuation reachability. Every entry starts unknown. Unknown predecessors
+# and backedges remain alternatives; selection cannot erase a conflicting path.
+# Only the audited scalar/control/private-slot grammar preserves a scalar state.
+# Every other effect and every nonliteral write, including CALL and partial GPR
+# writes, resets it to unknown. No pointer, memory or call semantics are added.
+bmk_reset(F,I,P) :- bmk_literal(F,I,P), bmc_expected(F,I,_,_), not bmc_bad_flow(F,I).
+
+bmk_in(F,I,P,"unknown") :- bmx_selected(F,_,_,P,_), asm_entry(F,I).
+
+bmk_in(F,J,P,"scalar") :- bmk_reset(F,I,P), asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,_,J).
+
+bmk_in(F,J,P,State) :- bmk_in(F,I,P,State), bmk_keep(F,I,P), asm_ordinary_edge(F,I,_,J).
+
+bmk_in(F,J,P,"unknown") :- bmx_selected(F,_,_,P,_), asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,_,J), not bmk_reset(F,I,P), not bmk_keep(F,I,P).
+
+# A reset does not consume the old pointer. Subsequent uses require the scalar
+# alternative and absence of unknown on every raw ordinary predecessor.
+# RSP and all original private-stack/memory admission rules stay unchanged.
+bmk_scalar_operand(F,I,P) :- bmk_reset(F,I,P).
+
+bmk_scalar_operand(F,I,P) :- bmk_in(F,I,P,"scalar"), not bmk_in(F,I,P,"unknown").
+
+# Compose each private postinstruction state with its only successor consumer.
+# Preserve the original bw_next domain, width/tag alternatives and clobber guards;
+# states at instructions without a successor have no downstream consumer.
+bg_scalar_before(F,J,R,W,"loaded")  :- bg_scalar_load(F,I,R,_,_,W), bw_next(F,I,J).
+
+bg_scalar_before(F,J,R,W,"computed")  :- bg_math(F,I,R,_,_,W,_), bw_next(F,I,J).
+
+bg_flag_before(F,J)  :- bg_math(F,I,_,_,_,_,_), bw_next(F,I,J).
+
+bg_flag_before(F,J)  :- bg_flag_before(F,I), bg_covered(F,I), not bg_flag_write(F,I), bw_next(F,I,J).
+
+bg_vector_before(F,J,R,"loaded")  :- bg_vector_load(F,I,R,_,_), bw_next(F,I,J).
+
+bg_vector_before(F,J,R,"computed")  :- bg_vector_math(F,I,R,_,_), bw_next(F,I,J).
+
+bg_vector_before(F,J,R,K)  :- bg_vector_before(F,I,R,K), not bg_vector_clobber(I,R), bw_next(F,I,J).
+
+# NEG is a pure full-width wrapping integer operation already lowered by scalar
+# recovery. Decode a single read/write GPR exactly; existing flow, prefix and
+# original-pointer/RSP checks continue to gate admission and all successors.
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,"neg"), capstone_x86(I,"op_count",1), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,W,0), bmc_width(W), capstone_operand(I,0,_,"register",B,3,0,false), B * 8 = W, asm_read(I,R,W,0), asm_write(I,R,W,0).
+
+bc_linear(F,I,J) :- asm_ordinary_edge(F,I,"fallthrough",J), not asm_ordinary_multi_predecessor(F,J).
+
+bmx_edge_bad(F,I,J) :- asm_edge(F,I,"fallthrough",J), asm_multi_predecessor(F,J).
+
+bc_read(F,I,C,A,S,P,R) :- bc_scan(F,C,A,S,P,R,T,Q,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,1,-1,8), asm_mem_reg(I,Pos,"base",P,64,0), asm_mem_reg(I,Pos,"index",T,64,0), capstone_x86(I,"addr_size",8), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+borrow_indexed_read(F,I,Pos,N,P,X,W) :- borrow_slice(F,N,P,L,W,"shared"), asm_ordinary_reachable(F,I), asm_inst(F,I,Addr,S,M), M != "lea", M != "nop", asm_op_mem(I,Pos,Scale,0,W), W = Scale * 8, asm_mem_reg(I,Pos,"base",B,64,0), borrow_exact_origin(F,I,B,P), asm_mem_reg(I,Pos,"index",X,64,0), X != "", not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,T,"memory",Bytes,Access,Bcast,Zero), band(Access,1) = 1, band(Access,2) = 0.
+
+# A shared string is a byte sequence for an exact indexed byte load. UTF-8 code
+# point boundaries do not constrain as_bytes indexing. Preserve read position;
+# this address witness does not establish bounds or the original source spelling.
+borrow_indexed_read(F,I,Pos,N,P,X,8) :- borrow_string(F,N,P,L,"shared"), asm_ordinary_reachable(F,I), asm_inst(F,I,Addr,S,M), M != "lea", M != "nop", asm_op_mem(I,Pos,1,0,8), asm_mem_reg(I,Pos,"base",B,64,0), borrow_exact_origin(F,I,B,P), asm_mem_reg(I,Pos,"index",X,64,0), X != "", not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,T,"memory",Bytes,Access,Bcast,Zero), band(Access,1) = 1, band(Access,2) = 0.
+
+borrow_fixed_read(F,I,Pos,N,P,Index,W) :- borrow_slice(F,N,P,L,W,"shared"), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,D,W), D >= 0, W > 0, W <= 64, urem(D * 8,W) = 0, Index = udiv(D * 8,W), asm_mem_reg(I,Pos,"base",B,64,0), borrow_exact_origin(F,I,B,P), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+borrow_fixed_read(F,I,Pos,N,P,D,8) :- borrow_string(F,N,P,L,"shared"), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,D,8), D >= 0, asm_mem_reg(I,Pos,"base",B,64,0), borrow_exact_origin(F,I,B,P), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+be_fixed_shape(F,I,Pos,B,Index,W) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,D,W), be_fixed_width(W), D >= 0, urem(D,udiv(W,8)) = 0, Index = udiv(D,udiv(W,8)), asm_mem_reg(I,Pos,"base",B,64,0), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+# Only byte-read base coordinates query the private offset-origin graph.
+# Backward demand includes every predecessor and every transfer dependency.
+# Unknown alternatives and distinct recipes therefore still conflict at reads;
+# this restricts work, never the values considered at a queried coordinate.
+be_offset_need_in(F,I,B) :- be_offset_enabled(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,Disp,8), asm_mem_reg(I,Pos,"base",B,64,0), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+bb_write_form(F,I,R) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"mov"), asm_op_mem(I,0,_,0,8), asm_mem_reg(I,0,"base",R,64,0), capstone_x86(I,"addr_size",8), not be_has_index(I,0), not asm_has_memory_segment(I,0), capstone_operand(I,0,_,"memory",1,2,_,_).
+
+# Byte-count guarded packed reads support a byte-sequence prior, not UTF-8 or
+# unique source spelling. Exact original pointer/length copies are required.
+be_packed_shape(F,I,Pos,B,D,W,End) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,D,W), be_packed_width(W), W > 8, D >= 0, End = D + udiv(W,8), asm_mem_reg(I,Pos,"base",B,64,0), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+# Packed reads use the same latest dynamic offset recipe as byte reads. This
+# shape only proves address decomposition; the consumer checks the whole range.
+be_offset_packed_shape(F,I,Pos,B,D,W) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,_,D,W), be_fixed_width(W), W > 8, W <= 64, asm_mem_reg(I,Pos,"base",B,64,0), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+be_byte_call(F,I,PR,LR) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), asm_call_library(F,I,Name), be_byte_read_library(Name,PR,LR), not asm_call_library_conflict(F,I).
+
+br_const_panic_call(F,I) :- asm_inst(F,I,_,_,"call"), asm_call_library(F,I,Name), br_const_panic_library(Name), asm_transfer_diverges(F,I,Name), not asm_call_library_conflict(F,I).
+
+be_cursor_memory(F,I,Pos,B,D) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,_,D,8), asm_mem_reg(I,Pos,"base",B,64,0), B != "", not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+bw_memory(F,I,Pos,P,D,W,Access) :- asm_ordinary_reachable(F,I), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,1,D,W), D >= 0, bw_width(W), asm_mem_reg(I,Pos,"base",P,64,0), be_abi(_,P), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), not asm_nonzero_prefix(I).
+
+bw_path(F,I) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I).
+
+bwv_memory(F,I,Pos,P,D,Access) :- asm_ordinary_reachable(F,I), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_inst(F,I,_,_,"movdqu"), asm_op_mem(I,Pos,1,D,128), D >= 0, asm_mem_reg(I,Pos,"base",P,64,0), be_abi(_,P), not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",16,Access,0,false), not asm_nonzero_prefix(I).
+
+# Exact address identities are local to each instruction of the closed path.
+# Unsupported writes kill them, including a final load into its own address base.
+# Pointer-copy sources and memory addresses are the only admitted pointer reads.
+bg_raw_scalar_memory(F,I,Pos,B,D,W,Access) :- asm_ordinary_reachable(F,I), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,1,D,W), D >= 0, bw_width(W), asm_mem_reg(I,Pos,"base",B,64,0), B != "rsp", not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,0,false), not asm_nonzero_prefix(I).
+
+bg_raw_vector_memory(F,I,Pos,B,D,Access) :- asm_ordinary_reachable(F,I), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_mem(I,Pos,1,D,128), D >= 0, asm_mem_reg(I,Pos,"base",B,64,0), B != "rsp", not be_has_index(I,Pos), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",16,Access,0,false), not bwv_math_prefix_bad(I).
+
+bg_copy_shape(F,I,D,S) :- bg_enabled(F), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), be_caller_saved(D), not asm_nonzero_prefix(I).
+
+bg_return(F,I) :- bg_enabled(F), asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I), bg_pointer_in(F,I,"rax","rdi").
+
+bg_syntax(F,I) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), be_caller_saved(D), not asm_nonzero_prefix(I).
+
+bg_syntax_path(F,I) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I).
+
+bgs_panic_path(F,I) :- asm_inst(F,I,_,_,M), bgs_const_move(M), asm_op_reg(I,0,"rdi",64,0), asm_op_imm(I,1,_), capstone_x86(I,"op_count",2), not asm_nonzero_prefix(I), asm_ordinary_edge(F,I,"fallthrough",J), bgs_panic_path(F,J).
+
+bgs_jump_shape(F,I) :- asm_inst(F,I,_,_,"jmp"), asm_op_imm(I,0,_), capstone_x86(I,"op_count",1), bgs_main_edge(F,I,"jump",_), not asm_nonzero_prefix(I).
+
+bgs_branch_shape(F,I) :- asm_inst(F,I,_,_,M), bgs_cond(M), asm_op_imm(I,0,_), capstone_x86(I,"op_count",1), asm_ordinary_edge(F,I,_,P), bgs_panic_path(F,P), bgs_next(F,I,_), not asm_nonzero_prefix(I).
+
+bgs_reg_copy(F,I,D,S,W) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), asm_op_reg(I,1,S,W,0), bw_width(W), be_caller_saved(D), be_caller_saved(S), not asm_nonzero_prefix(I).
+
+bgs_reg_math_shape(F,I,D,S,W,M) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), bg_scalar_op(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), asm_op_reg(I,1,S,W,0), bw_width(W), be_caller_saved(D), be_caller_saved(S), not asm_nonzero_prefix(I).
+
+bgs_cmp_shape(F,I,D,S,W) :- asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"cmp"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), asm_op_reg(I,1,S,W,0), bw_width(W), be_caller_saved(D), be_caller_saved(S), not asm_nonzero_prefix(I).
+
+bgs_stack_load_shape(F,I,R,D,W) :- br_private_access(F,I,1,D,W), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,R,W,0), bw_width(W), be_caller_saved(R), not asm_nonzero_prefix(I).
+
+bgs_stack_store_shape(F,I,R,D,W) :- br_private_access(F,I,0,D,W), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,1,R,W,0), bw_width(W), be_caller_saved(R), not asm_nonzero_prefix(I).
+
+bgs_syntax(F,I) :- br_frame_adjust(F,I), not asm_nonzero_prefix(I).
+
+bgs_syntax_path(F,I) :- asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0), br_stack_return(F,I), not asm_nonzero_prefix(I).
+
+bgs_path(F,I) :- bgs_enabled(F), asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0), br_stack_return(F,I), bgs_pointer(F,I,"rax","rdi"), not asm_nonzero_prefix(I).
+
+br_slice_panic_call(F,I) :- asm_inst(F,I,_,_,"call"), asm_call_library(F,I,"core::slice::index::slice_index_fail"), asm_transfer_diverges(F,I,"core::slice::index::slice_index_fail"), not asm_call_library_conflict(F,I).
+
+# An exact existing shared byte source for the separately proved fresh allocation
+# copy. This exports neither a new source prior nor an offset/lifetime proof.
+be_mc_conflict(F,I) :- asm_call_symbol_conflict(F,I).
+
+# C bcmp's pointer arguments are readonly byte ranges. These witnesses reuse
+# existing shared inputs; they neither identify new source types nor prove bounds.
+be_bc_conflict(F,I) :- asm_call_symbol_conflict(F,I).
+
+brp_seed(F,I,J,N,P,R) :- asm_entry(F,I), br_form(F,I,1,P,0,64), be_abi(N,P), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0), be_caller_saved(R), R != P, capstone_x86(I,"op_count",2), capstone_operand(I,0,_,"register",8,2,_,_), capstone_operand(I,1,_,"memory",8,1,_,_), not asm_nonzero_prefix(I), asm_ordinary_edge(F,I,"fallthrough",J).
+
+brp_cut(F,I,J,N,P) :- brp_seed(F,I,J,N,P,R), asm_inst(F,J,_,_,M), brp_load_op(M), capstone_x86(J,"op_count",2), capstone_x86(J,"addr_size",8), asm_op_reg(J,0,D,DW,0), be_caller_saved(D), asm_op_mem(J,1,1,Offset,W), Offset >= 0, be_fixed_width(W), asm_mem_reg(J,1,"base",R,64,0), not be_has_index(J,1), not asm_has_memory_segment(J,1), capstone_operand(J,1,_,"memory",Bytes,1,_,_), Bytes * 8 = W, not asm_nonzero_prefix(J).
+
+bmx_load(F,I,P,D,W) :- asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,W,0), R != "rsp", asm_op_mem(I,1,1,D,W), be_fixed_width(W), D >= 0, asm_mem_reg(I,1,"base",P,64,0), be_abi(_,P), not be_has_index(I,1), not asm_has_memory_segment(I,1), capstone_operand(I,0,_,"register",B,2,_,_), capstone_operand(I,1,_,"memory",B,1,_,_), B * 8 = W, not asm_nonzero_prefix(I).
+
+bmx_load(F,I,P,D,W) :- asm_inst(F,I,_,_,"movzx"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,V,0), R != "rsp", asm_op_mem(I,1,1,D,W), be_fixed_width(W), be_fixed_width(V), V > W, D >= 0, asm_mem_reg(I,1,"base",P,64,0), be_abi(_,P), not be_has_index(I,1), not asm_has_memory_segment(I,1), capstone_operand(I,0,_,"register",DB,2,_,_), DB * 8 = V, capstone_operand(I,1,_,"memory",B,1,_,_), B * 8 = W, not asm_nonzero_prefix(I).
+
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"push"), capstone_x86(I,"op_count",1), asm_op_reg(I,0,R,64,0), bmx_saved(R), not asm_nonzero_prefix(I).
+
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"sub"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,V), V > 0, urem(V,8) = 0, not asm_nonzero_prefix(I).
+
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"nop"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I).
+
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), W >= 32, W <= 64, D != "rsp", asm_op_reg(I,1,S,W,0), not asm_nonzero_prefix(I).
+
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), W >= 32, W <= 64, D != "rsp", asm_op_imm(I,1,_), not asm_nonzero_prefix(I).
+
+# LEA below is integer base+displacement only; it never reads its memory spelling.
+bmc_plain(F,I) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,"lea"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,_,64,0), asm_op_mem(I,1,1,_,64), asm_mem_reg(I,1,"base",_,64,0), not be_has_index(I,1), not asm_has_memory_segment(I,1).
+
+bmc_safe(F,I) :- bmc_expected(F,I,_,_), not bmc_bad_flow(F,I), not bmc_bad_register(F,I), not asm_nonzero_prefix(I).
+
+# A selected readonly entry prefix and its scalar continuation have not exported
+# a private stack address. Only fixed current-RSP slots can extend this region.
+# The coordinate is evidence, not a contents proof: scalar recovery still seeds
+# unknown slots and invalidates every overlapping write.
+bms_slot(F,I,P,S,E,D,W) :- bmx_selected(F,_,_,_,_), asm_inst(F,I,_,_,_), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_stack_access(F,I,P,S,E,D,W), bmc_width(W), asm_op_mem(I,P,1,Disp,W), asm_mem_reg(I,P,"base","rsp",64,0), not be_has_index(I,P), not asm_has_memory_segment(I,P), asm_stack_pointer(F,I,_,Current), D = Current + Disp, D >= Current - 128, D * 8 + W <= 0.
+
+bms_safe(F,I) :- bms_form(F,I,_,_), bmc_expected(F,I,"fallthrough",_), not bmc_bad_flow(F,I), not bms_bad_register(F,I), not asm_nonzero_prefix(I).
+
+# A direct, uniquely identified constant-arithmetic panic is a terminal effect.
+# It never licenses a successor or a returning call. The existing scalar panic
+# path preserves its message and origins; every other frontier remains unknown.
+bmc_panic_form(F,I,J,Target) :- bmx_selected(F,_,_,_,_), br_const_panic_call(F,I), asm_inst(F,I,A,L,"call"), capstone_x86(I,"op_count",1), capstone_x86(I,"addr_size",8), capstone_operand(I,0,_,"immediate",8,0,0,false), asm_op_imm(I,0,Target), capstone_flow(I,"call",Target), End = A + L, asm_inst(F,J,End,_,_), asm_edge(F,I,"fallthrough",J), not asm_nonzero_prefix(I).
+
+bmk_literal_form(F,I,P,W,V) :- bmx_selected(F,_,_,P,_), asm_inst(F,I,_,_,M), bmk_move(M,W), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,P,W,0), asm_op_imm(I,1,V), capstone_operand(I,0,_,"register",B,2,0,false), capstone_operand(I,1,_,"immediate",B,0,0,false), B * 8 = W, asm_write(I,P,W,0), not asm_nonzero_prefix(I).
+
+bmk_keep(F,I,P) :- bmx_selected(F,_,_,P,_), bmc_expected(F,I,_,_), not bmc_bad_flow(F,I), not asm_nonzero_prefix(I), not be_clobber(I,P).
+
+be_group_known_write(F,I,D) :- asm_full_register_move(F,I,D,S).
+
+be_fixed_copy_dest(F,I,D) :- be_fixed_enabled(F), asm_full_register_move(F,I,D,_).
+
+be_fixed_exact(F,I,R,A) :- be_fixed_in(F,I,R,A), borrow_abi_register(A), not be_fixed_conflict(F,I,R).
+
+be_fixed_in(F,I,R,"not-fixed-input") :- be_fixed_enabled(F), asm_entry(F,I), be_group_reg(F,R), not borrow_abi_register(R), be_fixed_need(F,I,R).
+
+borrow_packed_read(F,I,Pos,N,P,D,W) :- be_shared_byte_input(F,N,P), be_packed_shape(F,I,Pos,B,D,W,_), borrow_exact_origin(F,I,B,P).
+
+be_origin_in(F,I,R,"not-abi-origin") :- be_group_need_in(F,I,R), asm_entry(F,I), be_group_reg(F,R), not borrow_abi_register(R).
+
+be_offset_definition(F,I,D,P,X) :- be_offset_lea_form(F,I,D,B,X), be_shared_byte_input(F,_,P), borrow_exact_origin(F,I,B,P), not be_pointer_register(F,I,X).
+
+be_offset_definition(F,I,D,P,B) :- be_offset_lea_form(F,I,D,B,X), be_shared_byte_input(F,_,P), borrow_exact_origin(F,I,X,P), not be_pointer_register(F,I,B).
+
+be_offset_add(F,I,D,P,X) :- asm_ordinary_reachable(F,I), be_shared_byte_input(F,_,P), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,D,64,0), D != "rsp", asm_op_reg(I,1,X,64,0), borrow_exact_origin(F,I,D,P), not be_pointer_register(F,I,X).
+
+be_offset_add(F,I,D,P,D) :- asm_ordinary_reachable(F,I), be_shared_byte_input(F,_,P), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,D,64,0), D != "rsp", asm_op_reg(I,1,S,64,0), borrow_exact_origin(F,I,S,P), not be_pointer_register(F,I,D).
+
+bba_in(F,I,R,"other") :- bba_enabled(F), asm_entry(F,I), be_group_reg(F,R), not borrow_abi_register(R).
+
+bba_copy(F,I,D,S) :- bba_enabled(F), asm_ordinary_reachable(F,I), asm_full_register_move(F,I,D,S), D != "rsp".
+
+br_in(F,I,R,"other") :- br_enabled(F), asm_entry(F,I), be_group_reg(F,R), not borrow_abi_register(R).
+
+br_copy(F,I,D,S) :- br_enabled(F), asm_ordinary_reachable(F,I), asm_full_register_move(F,I,D,S), D != "rsp".
+
+be_offset_packed_memory(F,I,Pos,N,P,A,D,W) :- be_shared_byte_input(F,N,P), be_offset_packed_shape(F,I,Pos,B,D,W), be_offset_base(F,I,B,A,P).
+
+# These witnesses describe an address relative to an existing shared byte input.
+# LR names the call-time scalar byte count, not the original input length.
+# Consumers must preserve position, capture at Definition, and check the full range.
+borrow_call_read(F,I,PR,LR,N,P) :- be_byte_call(F,I,PR,LR), be_shared_byte_input(F,N,P), borrow_exact_origin(F,I,PR,P).
+
+borrow_call_offset_read(F,I,PR,LR,N,P,A) :- be_byte_call(F,I,PR,LR), be_shared_byte_input(F,N,P), be_offset_base(F,I,PR,A,P).
+
+be_cursor_source(F,I,Pos,N,P,B,D) :- be_cursor_memory(F,I,Pos,B,D), be_shared_byte_input(F,N,P), be_origin_in(F,I,B,P), not be_origin_ambiguous(F,I,B), not be_cursor_prior(F,I,Pos).
+
+bg_pointer_in(F,J,R,P) :- bg_pointer_in(F,I,R,P), bw_next(F,I,J), not asm_register_written(I,R), not be_call(I).
+
+bg_pointer_origin(F,J,R,P,A) :- bg_pointer_origin(F,I,R,P,A), bw_next(F,I,J), not asm_register_written(I,R), not be_call(I).
+
+# Fuse successor demand with its transfer dependency. The removed private
+# need-out projections were exactly an ordinary edge joined to successor need.
+# Forward-state rules already retain both facts; backward demand uses them
+# directly. Every predecessor, unknown and conflict alternative is unchanged.
+be_fixed_need(F,I,S) :- be_fixed_need(F,DemandSuccessor,D), asm_ordinary_edge(F,I,_,DemandSuccessor), asm_full_register_move(F,I,D,S).
+
+be_group_need_in(F,I,S) :- be_group_need_in(F,DemandSuccessor,D), asm_ordinary_edge(F,I,_,DemandSuccessor), asm_full_register_move(F,I,D,S).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_fixed_in(F,NextInstruction,D,A) :- asm_full_register_move(F,I,D,S), be_fixed_in(F,I,S,A), asm_ordinary_edge(F,I,_,NextInstruction),be_fixed_need(F,NextInstruction,D).
+
+# Compose the unchanged transfer with its sole ordinary-successor consumer.
+be_origin_in(F,NextInstruction,D,A) :- be_origin_in(F,I,S,A), asm_full_register_move(F,I,D,S), asm_ordinary_edge(F,I,_,NextInstruction),be_group_need_in(F,NextInstruction,D).
+
+# Reuse current-address recovery, not a selected capture: subtract the original
+# pointer from the current physical index, add the current physical base and
+# displacement modulo 2^64, then perform the existing instruction-ordered checked
+# byte read. Existing recipes and normal cursor sources retain priority.
+borrow_cursor_read(F,I,Pos,N,P,X,B,D) :- be_cursor_commuted(F,I,Pos,B,X,D), be_shared_byte_input(F,N,P), be_cursor_recipe_source(F,I,X,P), not be_cursor_prior(F,I,Pos), not be_cursor_normal(F,I,Pos), not be_pointer_register(F,I,B), not be_cursor_has_recipe(F,I,B).
+
+borrow_memcpy_source(F,I,N,P) :- be_mc_call(F,I), be_shared_byte_input(F,N,P), borrow_exact_origin(F,I,"rsi",P).
+
+bg_scalar_before(F,J,R,W,K)  :- bg_scalar_before(F,I,R,W,K), not asm_register_written(I,R), bw_next(F,I,J).
+
+# Byte address: incoming pointer + captured offset + optional current index +
+# signed displacement, all modulo 2^64. Checked source indexing is a separate
+# consumer obligation. No memory write, segment, width reinterpretation or
+# scaled register index is newly admitted.
+be_offset_memory(F,I,Pos,N,P,A,Disp) :- be_shared_byte_input(F,N,P), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), M != "lea", M != "nop", asm_op_mem(I,Pos,_,Disp,8), asm_mem_reg(I,Pos,"base",B,64,0), be_offset_base(F,I,B,A,P), not asm_has_memory_segment(I,Pos), capstone_operand(I,Pos,_,"memory",_,Access,_,_), band(Access,1) = 1, band(Access,2) = 0.
+
+# Project exactly the be_abi register domain; the incoming word position is existential, not reinterpreted.
+borrow_abi_register(R) :- be_abi(N,R).
+
+# Common incoming shared-byte domain for offset and packed reads: shared u8 slice or shared str. Neither mutable borrows nor wider slices enter this domain.
+be_shared_byte_input(F,N,P) :- borrow_slice(F,N,P,_,8,"shared").
+
+be_shared_byte_input(F,N,P) :- borrow_string(F,N,P,_,"shared").
+
+# MOV into AL does not read the old low byte. The existing Boolean-only suffix
+# proves that the surviving upper pointer bits are never observed: only low-byte
+# spills/reloads, direct jumps and the checked mask/return epilogue may follow,
+# and every reachable return must have its own all-predecessor Boolean mask.
+# This exception licenses the destination only. Independent source/address-use,
+# escape, implicit-read and memory-effect rejections remain in force.
+br_boolean_discard(F,I,"rax") :- asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rax",8,0), capstone_operand(I,0,_,"register",1,2,_,_), capstone_x86(I,"op_count",2), asm_ordinary_edge(F,I,"fallthrough",J), br_boolean_tail(F,J), not br_unproved_boolean_return(F).
+
+# A scalar register spill in the unique entry corridor may precede the dense
+# borrowed reads. It writes only a fixed current-RSP frame/red-zone slot.
+# The existing whole-prefix pointer-use rejection forbids spilling the selected
+# input address; no load, escaping stack address or suffix effect is admitted.
+bmx_allowed(F,I) :- asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_stack_access(F,I,0,_,_,D,W), bmc_width(W), asm_op_mem(I,0,1,Disp,W), asm_mem_reg(I,0,"base","rsp",64,0), not be_has_index(I,0), not asm_has_memory_segment(I,0), asm_stack_pointer(F,I,_,Current), D = Current + Disp, D >= Current - 128, D * 8 + W <= 0, capstone_operand(I,0,_,"memory",B,2,_,_), B * 8 = W, asm_op_reg(I,1,R,W,0), R != "rsp", capstone_operand(I,1,_,"register",B,1,_,_), not bmx_spill_conflict(F,I), not asm_nonzero_prefix(I).
+
+bmx_spill_conflict(F,I) :- asm_inst(F,I,_,_,"mov"), asm_write(I,_,_,_).
+
+bmx_spill_conflict(F,I) :- asm_inst(F,I,_,_,"mov"), asm_flow_outside(F,I,_,_).
+
+# Branching readonly object prefixes. Exact address states are computed on the
+# entire ordinary CFG, before the recovered prefix is chosen. Every alternative
+# survives. Calls, partial writes and unknown definitions cannot certify a base.
+bro_candidate(F,P) :- br_function_blocked(F), bmx_load(F,_,P,_,_).
+
+bro_register(F,R) :- bro_candidate(F,_), be_group_reg(F,R), R != "rsp".
+
+bro_in(F,P,I,P,"exact") :- bro_candidate(F,P), asm_entry(F,I).
+
+bro_in(F,P,I,R,"other") :- bro_candidate(F,P), asm_entry(F,I), bro_register(F,R), R != P.
+
+bro_copy(F,I,D,S) :- bro_candidate(F,_), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), D != "rsp", S != "rsp", capstone_operand(I,0,_,"register",8,2,0,false), capstone_operand(I,1,_,"register",8,1,0,false), not asm_nonzero_prefix(I).
+
+bro_copy_dest(F,I,D) :- bro_copy(F,I,D,_).
+
+bro_full_write(F,I,R) :- bro_candidate(F,_), asm_inst(F,I,_,_,_), asm_write(I,R,W,0), W >= 32.
+
+bro_full_write(F,I,R) :- bro_candidate(F,_), asm_inst(F,I,_,_,_), be_call(I), be_caller_saved(R).
+
+bro_in(F,P,J,R,A) :- bro_in(F,P,I,R,A), asm_ordinary_edge(F,I,_,J), not be_clobber(I,R), not bro_copy_dest(F,I,R).
+
+bro_in(F,P,J,D,A) :- bro_in(F,P,I,S,A), bro_copy(F,I,D,S), asm_ordinary_edge(F,I,_,J).
+
+bro_in(F,P,J,R,"other") :- bro_candidate(F,P), bro_register(F,R), asm_ordinary_reachable(F,I), bro_full_write(F,I,R), not bro_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,J).
+
+bro_in(F,P,J,R,"tainted") :- bro_in(F,P,I,R,A), A != "other", be_clobber(I,R), not bro_full_write(F,I,R), not bro_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,J).
+
+bro_in(F,P,J,R,"other") :- bro_in(F,P,I,R,"other"), be_clobber(I,R), not bro_full_write(F,I,R), not bro_copy_dest(F,I,R), asm_ordinary_edge(F,I,_,J).
+
+bro_inexact(F,P,I,R) :- bro_in(F,P,I,R,A), A != "exact".
+
+bro_exact(F,P,I,R) :- bro_in(F,P,I,R,"exact"), not bro_inexact(F,P,I,R).
+
+bro_pointer_bits(F,P,I,R) :- bro_in(F,P,I,R,A), A != "other".
+
+# Only exact ordinary MOV/MOVZX reads, with no index or segment. A full register
+# destination may overwrite its address only after the original base was read.
+bro_load_form(F,I,R,B,D,W) :- bro_candidate(F,_), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,V,0), V = W, W >= 32, W <= 64, R != "rsp", asm_op_mem(I,1,1,D,W), D >= 0, asm_mem_reg(I,1,"base",B,64,0), B != "rsp", not be_has_index(I,1), not asm_has_memory_segment(I,1), capstone_operand(I,0,_,"register",Bytes,2,0,false), capstone_operand(I,1,_,"memory",Bytes,1,0,false), Bytes * 8 = W, not asm_nonzero_prefix(I).
+
+bro_load_form(F,I,R,B,D,W) :- bro_candidate(F,_), asm_inst(F,I,_,_,"movzx"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,V,0), V >= 32, V <= 64, R != "rsp", asm_op_mem(I,1,1,D,W), be_fixed_width(W), W < V, D >= 0, asm_mem_reg(I,1,"base",B,64,0), B != "rsp", not be_has_index(I,1), not asm_has_memory_segment(I,1), capstone_operand(I,0,_,"register",DB,2,0,false), DB * 8 = V, capstone_operand(I,1,_,"memory",Bytes,1,0,false), Bytes * 8 = W, not asm_nonzero_prefix(I).
+
+bro_load(F,P,I,D,W) :- bro_load_form(F,I,_,B,D,W), bro_exact(F,P,I,B).
+
+bro_form(F,P,I,"load") :- bro_load(F,P,I,_,_).
+
+bro_form(F,P,I,"copy") :- bro_candidate(F,P), bro_copy(F,I,_,S), bro_exact(F,P,I,S).
+
+# Scalar syntax has no memory operands. The independent register-use audit cuts
+# before any old address bits are observed, including implicit reads and aliases.
+bro_scalar_form(F,I) :- bro_candidate(F,_), asm_inst(F,I,_,_,M), bmc_binary(M), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,_,W,0), bmc_width(W), asm_op_reg(I,1,_,W,0).
+
+bro_scalar_form(F,I) :- bro_candidate(F,_), asm_inst(F,I,_,_,M), bmc_binary(M), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,_,W,0), bmc_width(W), asm_op_imm(I,1,_).
+
+bro_scalar_form(F,I) :- bro_candidate(F,_), asm_inst(F,I,_,_,M), bmc_unary(M), capstone_x86(I,"op_count",1), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,_,W,0), bmc_width(W).
+
+bro_scalar_form(F,I) :- bro_candidate(F,_), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,_,W,0), be_fixed_width(W), asm_op_imm(I,1,_), capstone_operand(I,0,_,"register",B,2,0,false), B * 8 = W, capstone_operand(I,1,_,"immediate",B,0,0,false).
+
+bro_scalar_bad(F,P,I) :- bro_candidate(F,P), bro_scalar_form(F,I), asm_read(I,R,_,_), bro_pointer_bits(F,P,I,R).
+
+bro_scalar_bad(F,P,I) :- bro_candidate(F,P), bro_scalar_form(F,I), asm_op_reg(I,_,"rsp",_,_).
+
+bro_scalar_bad(F,P,I) :- bro_candidate(F,P), bro_scalar_form(F,I), asm_read(I,"rsp",_,_).
+
+bro_scalar_bad(F,P,I) :- bro_candidate(F,P), bro_scalar_form(F,I), asm_write(I,"rsp",_,_).
+
+bro_form(F,P,I,"scalar") :- bro_candidate(F,P), bro_scalar_form(F,I), not bro_scalar_bad(F,P,I), not asm_nonzero_prefix(I).
+
+# Prologue saves only preserve caller state; reading an incoming object address
+# as a saved scalar is forbidden. Other stack accesses and all POPs remain cuts.
+bro_form(F,P,I,"push") :- bro_candidate(F,P), asm_inst(F,I,_,_,"push"), capstone_x86(I,"op_count",1), capstone_x86(I,"addr_size",8), asm_op_reg(I,0,R,64,0), bmx_saved(R), not bro_pointer_bits(F,P,I,R), not asm_nonzero_prefix(I).
+
+bro_form(F,P,I,"frame") :- bro_candidate(F,P), br_frame_adjust(F,I), not asm_nonzero_prefix(I).
+
+bro_form(F,P,I,"nop") :- bro_candidate(F,P), asm_inst(F,I,_,_,"nop"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I).
+
+bro_form(F,P,I,"return") :- bro_candidate(F,P), asm_plain_ret(F,I), br_stack_return(F,I), not bro_pointer_bits(F,P,I,"rax"), not asm_nonzero_prefix(I).
+
+# Complete edge matching: conditional destinations must agree with decoded
+# immediates; only forward edges are admitted. A branch may end at several cuts.
+bro_cond(F,I,T,S) :- bro_candidate(F,_), asm_inst(F,I,A,L,M), bmc_branch(M), capstone_x86(I,"op_count",1), asm_op_imm(I,0,Target), asm_inst(F,T,Target,_,_), asm_edge(F,I,"jump",T), End = A + L, asm_inst(F,S,End,_,_), asm_edge(F,I,"fallthrough",S), not asm_nonzero_prefix(I).
+
+bro_jump(F,I,T) :- bro_candidate(F,_), asm_inst(F,I,_,_,"jmp"), capstone_x86(I,"op_count",1), asm_op_imm(I,0,Target), asm_inst(F,T,Target,_,_), asm_edge(F,I,"jump",T), not asm_nonzero_prefix(I).
+
+bro_form(F,P,I,"branch") :- bro_candidate(F,P), bro_cond(F,I,_,_).
+
+bro_form(F,P,I,"branch") :- bro_candidate(F,P), bro_jump(F,I,_).
+
+bro_expected(F,P,I,"fallthrough",J) :- bro_form(F,P,I,K), K != "branch", K != "return", asm_inst(F,I,A,L,_), asm_inst(F,J,B,_,_), B = A + L, asm_edge(F,I,"fallthrough",J).
+
+bro_expected(F,P,I,"jump",T) :- bro_candidate(F,P), bro_cond(F,I,T,_).
+
+bro_expected(F,P,I,"fallthrough",S) :- bro_candidate(F,P), bro_cond(F,I,_,S).
+
+bro_expected(F,P,I,"jump",T) :- bro_candidate(F,P), bro_jump(F,I,T).
+
+bro_flow_bad(F,P,I) :- bro_form(F,P,I,_), asm_edge(F,I,K,J), not bro_expected(F,P,I,K,J).
+
+bro_flow_bad(F,P,I) :- bro_form(F,P,I,_), asm_flow_outside(F,I,_,_).
+
+bro_flow_bad(F,P,I) :- bro_expected(F,P,I,_,J), asm_inst(F,I,A,_,_), asm_inst(F,J,B,_,_), B <= A.
+
+bro_has_expected(F,P,I) :- bro_expected(F,P,I,_,_).
+
+bro_flow_bad(F,P,I) :- bro_form(F,P,I,K), K != "return", not bro_has_expected(F,P,I).
+
+bro_safe(F,P,I) :- bro_form(F,P,I,_), not bro_flow_bad(F,P,I).
+
+bro_reach(F,P,I) :- bro_candidate(F,P), asm_entry(F,I).
+
+bro_reach(F,P,J) :- bro_reach(F,P,I), bro_safe(F,P,I), bro_expected(F,P,I,_,J).
+
+bro_inside(F,P,I) :- bro_reach(F,P,I), bro_safe(F,P,I).
+
+# The source-domain prior is a single initialized shared byte array. Its minimal
+# extent must be densely observed by the admitted reads, with two access widths.
+# This does not prove the original nominal type, ownership or initialization.
+bro_lane(W,0) :- bro_read(_,_,_,_,W).
+
+bro_lane(W,B) :- bro_lane(W,A), B = A + 1, B < udiv(W,8).
+
+bro_byte(F,P,B) :- bro_read(F,P,_,D,W), bro_lane(W,L), B = D + L.
+
+bro_last(F,P,max(B)) :- bro_byte(F,P,B).
+
+bro_count(F,P,count(B)) :- bro_byte(F,P,B).
+
+bro_mixed(F,P) :- bro_read(F,P,_,_,W), bro_read(F,P,_,_,V), W != V.
+
+bro_bad(F,P,"unobserved byte gap") :- bro_count(F,P,C), bro_last(F,P,L), C != L + 1.
+
+bro_bad(F,P,"entry backedge") :- bro_candidate(F,P), asm_entry(F,I), asm_edge(F,_,_,I).
+
+bro_bad(F,P,"multiple entries") :- bro_candidate(F,P), asm_entry(F,I), asm_entry(F,J), I != J.
+
+bro_bad(F,P,"existing grouping") :- bro_candidate(F,P), be_input(F,P).
+
+bro_bad(F,P,"existing update prior") :- bro_candidate(F,P), bw_array(F,_,_,_).
+
+bro_bad(F,P,"existing output prior") :- bro_candidate(F,P), bg_array(F,_,_,_).
+
+bro_bad(F,P,"existing checked output prior") :- bro_candidate(F,P), bgs_array(F,_,_,_).
+
+bro_bad(F,P,"existing in-place prefix") :- bro_candidate(F,P), bgp_selected(F).
+
+bro_bad(F,P,"existing dependent entry") :- bro_candidate(F,P), brp_selected(F,_,_,_,_).
+
+bro_bad(F,P,"existing mixed entry") :- bro_candidate(F,P), bmx_selected(F,_,_,_,_).
+
+bro_rejected(F,P) :- bro_bad(F,P,_).
+
+bro_possible(F,N,P,L) :- bro_mixed(F,P), bro_count(F,P,L), be_abi(N,P), not bro_rejected(F,P).
+
+bro_conflict(F) :- bro_possible(F,_,P,_), bro_possible(F,_,Q,_), P != Q.
+
+bro_selected(F,N,P,L) :- bro_possible(F,N,P,L), not bro_conflict(F).
+
+borrow_array(F,N,P,8,L) :- bro_selected(F,N,P,L).
+
+borrow_fixed_read(F,I,1,N,P,D,8) :- bro_selected(F,N,P,_), bro_read(F,P,I,D,8).
+
+borrow_packed_read(F,I,1,N,P,D,W) :- bro_selected(F,N,P,_), bro_read(F,P,I,D,W), W > 8.
+
+borrow_array_address_origin(F,I,A) :- bro_selected(F,_,P,_), bro_read(F,P,I,_,_), bro_load_form(F,I,_,B,_,_), bro_address_origin(F,P,I,B,A).
+
+bro_read(F,P,I,D,W) :- bro_emitted(F,P,I), bro_load(F,P,I,D,W).
+
+borrow_recovery_stop(F,I,"readonly object region ends before an unproved effect or transfer") :- bro_selected(F,_,P,_), bro_frontier(F,P,I).
+
+# Exact address-copy lineage is transferred to the concrete load it addresses.
+# This earns coverage only when that load reaches an actual Rust statement.
+bro_address_origin(F,P,J,D,I) :- bro_emitted(F,P,I), bro_copy(F,I,D,S), bro_exact(F,P,I,S), asm_ordinary_edge(F,I,_,J).
+
+bro_address_origin(F,P,J,D,A) :- bro_address_origin(F,P,I,S,A), bro_emitted(F,P,I), bro_copy(F,I,D,S), asm_ordinary_edge(F,I,_,J).
+
+bro_address_origin(F,P,J,R,A) :- bro_address_origin(F,P,I,R,A), bro_emitted(F,P,I), asm_ordinary_edge(F,I,_,J), not be_clobber(I,R), not bro_copy_dest(F,I,R).
+
+# An unknown suffix may join a supported arm. Keep all raw predecessor evidence,
+# but make the shared target a frontier instead of discarding the whole prefix.
+bro_contaminated(F,P,J) :- bro_inside(F,P,J), asm_edge(F,I,_,J), not bro_inside(F,P,I).
+
+bro_contaminated(F,P,J) :- bro_contaminated(F,P,I), bro_inside(F,P,I), bro_expected(F,P,I,_,J).
+
+bro_admitted(F,P,I) :- bro_inside(F,P,I), not bro_contaminated(F,P,I).
+
+bro_emitted_reach(F,P,I) :- bro_candidate(F,P), asm_entry(F,I).
+
+bro_emitted_reach(F,P,J) :- bro_emitted_reach(F,P,I), bro_admitted(F,P,I), bro_expected(F,P,I,_,J).
+
+bro_emitted(F,P,I) :- bro_emitted_reach(F,P,I), bro_admitted(F,P,I).
+
+bro_frontier(F,P,I) :- bro_emitted_reach(F,P,I), not bro_admitted(F,P,I).
+
+# These pinned library identities describe a needle byte and a shared byte
+# range. Keep the original base, or the unique offset captured at its defining
+# instruction. Conflicting range recipes cannot certify an isolated read.
+be_search_range(F,I,P,"base",0) :- be_slice_call_form(F,I,L,"rsi","rdx"), be_byte_needle_library(L,"rdi"), borrow_call_read(F,I,"rsi","rdx",_,P).
+
+be_search_range(F,I,P,"offset",A) :- be_slice_call_form(F,I,L,"rsi","rdx"), be_byte_needle_library(L,"rdi"), borrow_call_offset_read(F,I,"rsi","rdx",_,P,A).
+
+be_search_range_conflict(F,I) :- be_search_range(F,I,P,_,_), be_search_range(F,I,Q,_,_), P != Q.
+
+be_search_range_conflict(F,I) :- be_search_range(F,I,_,K,_), be_search_range(F,I,_,H,_), K != H.
+
+be_search_range_conflict(F,I) :- be_search_range(F,I,_,_,A), be_search_range(F,I,_,_,B), A != B.
+
+be_search_representable(F,I,P) :- be_search_range(F,I,P,"base",0).
+
+be_search_representable(F,I,P) :- be_search_range(F,I,P,"offset",A), borrow_offset_definition(F,A,P,_).
+
+borrow_isolated_byte_search(F,I,P) :- be_search_representable(F,I,P), asm_inst(F,I,_,_,"call"), capstone_x86(I,"op_count",1), not be_search_range_conflict(F,I), not asm_call_library_conflict(F,I), not asm_call_symbol_conflict(F,I), not asm_nonzero_prefix(I).

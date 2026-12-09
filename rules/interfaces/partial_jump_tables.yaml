@@ -1,0 +1,233 @@
+control: imperative
+group: stack and control flow
+guideline: Recover independently byte-verified arms of an absolute indexed memory
+  jump. The index remains an arbitrary full-width value; the finite observation
+  budget is not an index-domain proof. Every selected match retains an unknown default.
+  Existing complete or bounded table proofs take precedence. A full64 unsigned immediate
+  CMP and JA/JAE can also dominate dispatch through one unique sequence of decoded
+  register operations that keep the index unchanged. Require every entry in this
+  bounded domain and every enumerated target to agree before promoting it to a complete
+  table.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_register_written:
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    capstone_operand_memory:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: segment_id
+      type: int
+    - name: base_id
+      type: int
+    - name: index_id
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    jtd_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: index
+      type: int
+    - name: successor
+      type: scalar
+    jtd_complete:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: maximum
+      type: int
+    jtd_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    jtd_table:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "def bounded_dispatch(function, site, index, inst, edges, predecessors,\
+    \ entries, regs, imm, writes, x86, prefix):\n    \"\"\"A unique fallthrough\
+    \ chain from an unsigned immediate guard to JMP.\"\"\"\n    def prior(current):\n\
+    \        incoming=predecessors.get((function,current),set())\n        if (function,current)\
+    \ in entries or len(incoming)!=1:\n            return None\n        kind,previous=next(iter(incoming))\n\
+    \        if kind!='fallthrough' or previous not in inst:\n            return\
+    \ None\n        _,addr,size,_=inst[previous]\n        return previous if addr+size==inst[current][1]\
+    \ else None\n    def shape(i,n):\n        return (x86.get((i,'addr_size'))==8\
+    \ and x86.get((i,'op_count'))==n\n                and all(prefix.get((i,p))==0\
+    \ for p in range(4)))\n    current=site\n    for count in range(33):\n     \
+    \   previous=prior(current)\n        if previous is None:return None\n     \
+    \   op=inst[previous][3]\n        if op in ('ja','jae'):\n            # The\
+    \ existing adjacent guard reader already owns the direct case.\n           \
+    \ if not count or not shape(previous,1):return None\n            successors=edges.get((function,previous),set())\n\
+    \            if (len(successors)!=2 or ('fallthrough',current) not in successors\n\
+    \                    or not any(k=='jump' and j!=current for k,j in successors)):\n\
+    \                return None\n            compare=prior(previous)\n        \
+    \    if (compare is None or inst[compare][3]!='cmp' or not shape(compare,2)\n\
+    \                    or regs.get((compare,0))!=(index,64,0)):\n            \
+    \    return None\n            maximum=imm.get((compare,1))\n            if type(maximum)\
+    \ is not int:return None\n            maximum-=int(op=='jae')\n            return\
+    \ maximum if 0<=maximum<256 else None\n        if (op not in ('mov','movabs','lea','add','sub','and','or','xor','inc','dec')\n\
+    \                or not shape(previous,1 if op in ('inc','dec') else 2)\n  \
+    \              or (previous,0) not in regs or regs[previous,0][0]==index or\
+    \ index in writes.get(previous,())\n                or edges.get((function,previous))!={('fallthrough',current)}):\n\
+    \            return None\n        current=previous\n    return None\n\n\ndef\
+    \ transform(snapshot,binary=None):\n    out={'jtd_table':[],'jtd_case':[],'jtd_refusal':[],'jtd_complete':[]}\n\
+    \    if binary is None:return out\n    inst={i:(f,a,z,m) for f,i,a,z,m in snapshot['asm_inst']}\n\
+    \    mem={(i,p):(s,b,x,k,d) for i,p,s,b,x,k,d in snapshot['capstone_operand_memory']}\n\
+    \    opmem={(i,p):(k,d,w) for i,p,k,d,w in snapshot['asm_op_mem']}\n    mreg={(i,p,k):(r,w,s)\
+    \ for i,p,k,r,w,s in snapshot['asm_mem_reg']}\n    x86={(i,k):v for i,k,v in\
+    \ snapshot['capstone_x86']}\n    prefix={(i,p):v for i,p,v in snapshot['capstone_prefix']}\n\
+    \    edges={}\n    for f,i,k,j in snapshot['asm_edge']:edges.setdefault((f,i),set()).add((k,j))\n\
+    \    predecessors={}\n    for f,i,k,j in snapshot['asm_edge']:predecessors.setdefault((f,j),set()).add((k,i))\n\
+    \    entries=set(map(tuple,snapshot['asm_entry']))\n    regs={(i,p):(r,w,b)\
+    \ for i,p,r,w,b in snapshot['asm_op_reg']}\n    imm={(i,p):n for i,p,n in snapshot['asm_op_imm']}\n\
+    \    writes={}\n    for i,r in snapshot['asm_register_written']:writes.setdefault(i,set()).add(r)\n\
+    \    sections=relocations=None\n    for i,(f,address,size,mnemonic) in sorted(inst.items()):\n\
+    \        form=mem.get((i,0))\n        if (mnemonic!='jmp' or form is None or\
+    \ form[:2]!=(0,0) or not form[2] or\n            form[3]!=8 or opmem.get((i,0))!=(8,form[4],64)):continue\n\
+    \        index=mreg.get((i,0,'index'))\n        if index is None or index[1:]!=(64,0):continue\n\
+    \        if (x86.get((i,'addr_size'))!=8 or x86.get((i,'op_count'))!=1 or\n\
+    \            any(prefix.get((i,p),-1)!=0 for p in range(4))):continue\n    \
+    \    successors=edges.get((f,i),set())\n        if not successors or any(k!='table'\
+    \ for k,j in successors):continue\n        targets={inst[j][1]:j for k,j in\
+    \ successors if inst.get(j,(None,))[0]==f}\n        if len(targets)!=len(successors):continue\n\
+    \        if sections is None:\n            sections=binary.query(operation='sections')['sections']\n\
+    \            relocations=binary.query(operation='relocations')['relocations']\n\
+    \        base=form[4]\n        spans=[s for s in sections if s['kind']!=8 and\
+    \ s['flags']&2 and not s['flags']&1\n               and s['address']<=base<s['address']+s['size']]\n\
+    \        if len(spans)!=1:\n            out['jtd_refusal'].append((f,i,'table\
+    \ is not unique initialized readonly data'));continue\n        span=spans[0]\n\
+    \        if any(span['address']<=r['offset']<span['address']+span['size'] for\
+    \ r in relocations):\n            out['jtd_refusal'].append((f,i,'table section\
+    \ contains loader relocations'));continue\n        count=min(256,(span['address']+span['size']-base)//8)\n\
+    \        if not count:continue\n        data=bytes.fromhex(binary.query(operation='read',address=base,size=count*8)['bytes'])\n\
+    \        if len(data)!=count*8:\n            out['jtd_refusal'].append((f,i,'table\
+    \ byte request was incomplete'));continue\n        arms=[]\n        for n in\
+    \ range(count):\n            target=int.from_bytes(data[n*8:n*8+8],'little')\n\
+    \            if target not in targets:break\n            arms.append((f,i,n,targets[target]))\n\
+    \        if arms:\n            out['jtd_table'].append((f,i,index[0]))\n   \
+    \         out['jtd_case'].extend(arms)\n            maximum=bounded_dispatch(f,i,index[0],inst,edges,predecessors,entries,regs,imm,writes,x86,prefix)\n\
+    \            if maximum is not None and len(arms)>maximum and {r[3] for r in\
+    \ arms[:maximum+1]}==set(targets.values()):\n                out['jtd_complete'].append((f,i,index[0],maximum))\n\
+    \    return out\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_register_written
+- capstone_operand_memory
+- capstone_prefix
+- capstone_x86
+outputs:
+- jtd_case
+- jtd_complete
+- jtd_refusal
+- jtd_table
+phase: compute
+role: analysis
+vocabulary: []

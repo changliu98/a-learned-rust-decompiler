@@ -1,0 +1,49 @@
+# The library module's contract (DESIGN.md 8.3.1).  It names the relations
+# trusted code will publish for the pinned toolchain's core, alloc and std;
+# milestone M5r fills them.  Every library_* relation is reserved.  The
+# revision hashes the relations with their columns, the reserved family and
+# the module version, never the prose.
+version: 1
+
+summary: >-
+  The library knowledge module: the pinned toolchain's core, alloc and std
+  (the toolchain image's rustc and LLVM) published as named facts, one module per rustc
+  version and optimization level. Every library_* relation is reserved and is language knowledge: the
+  anti-enumeration guard reads its cells as vocabulary.
+
+prose: |-
+  The stripped contract withholds the input's symbols; it never withheld the
+  language. The library module is trusted code that publishes the pinned
+  toolchain's core, alloc and std as facts under their own names:
+  library_function(Library, Function, Name, Symbol) for every exported
+  function of the library (Function its address in the library, Name the
+  demangled path, Symbol the mangled export; the dynamic symbol table carries
+  no signature), later with its instructions in the reader's own capstone_*
+  shapes under a library scope;
+  library_type(Lib, Type, Name, Size, Align) for every std type;
+  library_field(Type, Index, Name, Offset, Size) for its fields in layout
+  order; and library_variant(Type, Index, Name, Discriminant) for an enum's
+  variants. Struct field order and enum discriminants are deterministic within
+  one compiler version, so the module is one artifact per rustc version and
+  level, and monomorphized instances are covered by building it from the
+  instantiations the corpus uses.
+
+  The module is program-independent, and the anti-enumeration guard reads
+  every library_* cell as vocabulary, never as program text.
+
+  A compute or resolve stage may read library_*; an emit stage reads only what
+  resolve produced (contracts/resolve.yaml).
+  This contract names the relations and their columns. The module that fills
+  them -- its size, whether it is per-program facts or an index joined
+  cheaply, which instantiations it carries -- is milestone M5r's; until it
+  ships the relations simply have no rows.
+
+relations:
+  library_function: library function name symbol
+  library_type: lib type name size align
+  library_field: type index name offset size
+  library_variant: type index name discriminant
+
+reserved_prefixes: library_
+versions:
+  module: 0

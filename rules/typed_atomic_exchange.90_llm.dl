@@ -1,0 +1,54 @@
+# Both sides of the join carry offsets between actual dereferences, in order.
+# Prove equality of the complete sequences by excluding a missing or differing
+# row in either direction. Do not assume that a prefix is an address match.
+ap_has_parameter(F) :- dap_parameter(F,_,_).
+
+ap_candidate(F,P) :- ae_whole_byte_exchange(F,_,_), dap_signature(F,_,_,"u8",_), not ap_has_parameter(F), dap_place(F,P,_,"::core::sync::atomic::AtomicU8","u8",1).
+
+
+
+
+
+ap_matched(F,P) :- ap_candidate(F,P), not ap_mismatch(F,P).
+
+ap_ambiguous(F) :- ap_matched(F,P), ap_matched(F,Q), P != Q.
+
+ap_binding(F,N,Field,Ref,Operand) :- ap_matched(F,P), not ap_ambiguous(F), dap_place(F,P,Field,_,_,_), dap_signature(F,_,_,_,Ref), ae_whole_byte_exchange(F,N,Operand).
+
+typed_atomic_receiver(F,Field) :- ap_binding(F,_,Field,_,_).
+
+typed_atomic_selected(F) :- typed_atomic_receiver(F,_).
+
+ae_param(F,I,R,T) :- ae_decoded_param(F,I,R,T), not typed_atomic_selected(F).
+
+ae_param(F,0,R,T) :- ap_binding(F,_,_,T,_), ae_decoded_param(F,0,R,_).
+
+ae_statement(F,Root,N,J,S,K) :- ae_decoded_statement(F,Root,N,J,S,K), not typed_atomic_selected(F).
+
+
+
+typed_atomic_operand(F,N,Field,Operand) :- ap_binding(F,N,Field,_,Operand).
+
+ae_origin(F,N,I) :- ae_decoded_origin(F,N,I), not typed_atomic_selected(F).
+
+ae_origin(F,N,I) :- ap_binding(F,N,_,_,_), ae_decoded_origin(F,_,I).
+
+ae_property(F,N,K,V) :- ae_decoded_property(F,N,K,V), not typed_atomic_selected(F).
+
+ae_property(F,N,K,V) :- ap_binding(F,N,_,_,_), ae_decoded_property(F,N,K,V).
+
+ap_candidate(F,P) :- ae_whole_byte_store(F,_,_), dap_signature(F,_,_,"()",_), not ap_has_parameter(F), dap_place(F,P,_,"::core::sync::atomic::AtomicU8","u8",1).
+
+ap_mismatch(F,P) :- ap_candidate(F,P), ap_observed_offset(F,I,A), not dap_offset(F,P,I,A).
+
+ap_mismatch(F,P) :- ap_candidate(F,P), dap_offset(F,P,I,A), not ap_observed_offset(F,I,A).
+
+ap_binding(F,N,Field,Ref,Operand) :- ap_matched(F,P), not ap_ambiguous(F), dap_place(F,P,Field,_,_,_), dap_signature(F,_,_,_,Ref), ae_whole_byte_store(F,N,Operand).
+
+ae_statement(F,R,N,0,"p_0.${field}.swap(${operand}, ::core::sync::atomic::Ordering::SeqCst)","atomic_swap") :- ap_binding(F,N,_,_,_), ae_whole_byte_exchange(F,N,_), ae_root(F,R).
+
+ae_statement(F,R,N,0,"p_0.${field}.store(${operand}, ::core::sync::atomic::Ordering::Release)","byte_store") :- ap_binding(F,N,_,_,_), ae_whole_byte_store(F,N,_), ae_root(F,R).
+
+ap_observed_offset(F,I,A) :- ae_exchange_offset(F,I,A).
+
+ap_observed_offset(F,I,A) :- ae_store_offset(F,I,A).

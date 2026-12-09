@@ -1,0 +1,297 @@
+rso_scalar_layout("()",0).
+
+rso_scalar_layout("bool",1).
+
+rso_scalar_layout("u8",1).
+
+rso_scalar_layout("i8",1).
+
+rso_scalar_layout("u16",2).
+
+rso_scalar_layout("i16",2).
+
+rso_scalar_layout("u32",4).
+
+rso_scalar_layout("i32",4).
+
+rso_scalar_layout("char",4).
+
+rso_scalar_layout("f32",4).
+
+rso_scalar_layout("u64",8).
+
+rso_scalar_layout("i64",8).
+
+rso_scalar_layout("usize",8).
+
+rso_scalar_layout("isize",8).
+
+rso_scalar_layout("f64",8).
+
+rso_scalar_layout("u128",16).
+
+rso_scalar_layout("i128",16).
+
+rso_reference_kind("&","shared").
+
+rso_reference_kind("&[]","shared").
+
+rso_reference_kind("&str","shared").
+
+rso_reference_kind("&dyn","shared").
+
+rso_reference_kind("&mut","exclusive").
+
+rso_reference_kind("&mut []","exclusive").
+
+rso_reference_kind("&mut str","exclusive").
+
+rso_reference_kind("&mut dyn","exclusive").
+
+rso_raw_kind("*const").
+
+rso_raw_kind("*mut").
+
+rso_node_kind("const","scalar").
+
+rso_node_kind("param","scalar").
+
+rso_node_kind("local","scalar").
+
+rso_node_kind("vector_constant","scalar").
+
+rso_node_kind("scalar_float_literal","scalar").
+
+rso_node_kind("select","control").
+
+rso_node_kind("sequence","control").
+
+rso_node_kind("panic","control").
+
+rso_node_kind("bounds_panic","control").
+
+rso_node_kind("slice_index_panic","control").
+
+rso_node_kind("string_index_panic","control").
+
+rso_node_kind("literal_panic","control").
+
+rso_node_kind("return_pair","control").
+
+rso_node_kind("raw_load","read").
+
+rso_node_kind("opaque_raw_vector_load","read").
+
+rso_node_kind("raw_store","write").
+
+rso_node_kind("opaque_raw_vector_store","write").
+
+rso_node_kind("raw_memcpy","copy_bytes").
+
+rso_node_kind("opaque_stack_block_copy","copy_bytes").
+
+rso_node_kind("local_stack_copy","copy_bytes").
+
+rso_node_kind("literal_stack_copy","copy_bytes").
+
+rso_node_kind("fresh_allocation_copy","copy_bytes").
+
+rso_node_kind("global_allocation","allocation").
+
+rso_node_kind("global_deallocation","deallocation").
+
+rso_node_kind("readonly_leaf_call","call").
+
+rso_node_kind("wide_float_call","call").
+
+rso_node_kind("cleanup_abort_call","call").
+
+rso_node_kind("partial_cleanup_call","call").
+
+rso_node_kind("native_unwind_resume","call").
+
+rso_scalar_binary("add").
+
+rso_scalar_binary("sub").
+
+rso_scalar_binary("mul").
+
+rso_scalar_binary("and").
+
+rso_scalar_binary("or").
+
+rso_scalar_binary("xor").
+
+rso_scalar_binary("shl").
+
+rso_scalar_binary("shr").
+
+rso_scalar_binary("sar").
+
+rso_scalar_binary("eq").
+
+rso_scalar_binary("ne").
+
+rso_scalar_binary("ult").
+
+rso_scalar_binary("ule").
+
+rso_scalar_binary("ugt").
+
+rso_scalar_binary("uge").
+
+rso_scalar_binary("slt").
+
+rso_scalar_binary("sle").
+
+rso_scalar_binary("sgt").
+
+rso_scalar_binary("sge").
+
+rso_scalar_binary("land").
+
+rso_scalar_binary("lor").
+
+rso_scalar_unary("trunc").
+
+rso_scalar_unary("zext").
+
+rso_scalar_unary("sext").
+
+rso_scalar_unary("not").
+
+rso_scalar_unary("neg").
+
+rso_scalar(T) :- declared_type(T,"primitive",N,S,_), rso_scalar_layout(N,S).
+
+rso_reference(T,M) :- declared_type(T,K,_,_,_), rso_reference_kind(K,M).
+
+rso_raw(T) :- declared_type(T,K,_,_,_), rso_raw_kind(K).
+
+rso_copy(T) :- rso_scalar(T).
+
+rso_copy(T) :- rso_reference(T,"shared").
+
+rso_copy(T) :- rso_raw(T).
+
+rso_copy(T) :- declared_type(T,"fn",_,_,_).
+
+rso_copy(T) :- declared_type(T,"[;]",_,_,_), declared_type_length(T,L), L >= 0, declared_type_arg(T,0,C), rso_copy(C).
+
+rso_no_drop(T) :- rso_scalar(T).
+
+rso_no_drop(T) :- rso_reference(T,_).
+
+rso_no_drop(T) :- rso_raw(T).
+
+rso_no_drop(T) :- declared_type(T,"fn",_,_,_).
+
+rso_no_drop(T) :- declared_type(T,"[;]",_,_,_), declared_type_length(T,L), L >= 0, declared_type_arg(T,0,C), rso_no_drop(C).
+
+rust_ownership_type(T,"copy") :- rso_copy(T).
+
+rust_ownership_type(T,"no_drop") :- rso_no_drop(T).
+
+rust_ownership_type(T,"shared_borrow") :- rso_reference(T,"shared").
+
+rust_ownership_type(T,"exclusive_borrow") :- rso_reference(T,"exclusive").
+
+rust_ownership_type(T,"raw_pointer") :- rso_raw(T).
+
+rust_ownership_type(T,"copy_forbidden") :- rso_reference(T,"exclusive").
+
+rust_ownership_type(T,"copy_unproven") :- declared_type(T,_,_,_,_), not rso_copy(T), not rso_reference(T,"exclusive").
+
+rust_ownership_type(T,"drop_unproven") :- declared_type(T,_,_,_,_), not rso_no_drop(T).
+
+rust_reborrow_capability(T,"shared") :- rso_reference(T,_).
+
+rust_reborrow_capability(T,"exclusive") :- rso_reference(T,"exclusive").
+
+rust_ownership_parameter(F,I,T,P) :- declared_param(F,I,_,T,_), rust_ownership_type(T,P).
+
+rust_ownership_result(F,T,P) :- declared_result(F,T,_), rust_ownership_type(T,P).
+
+rust_ownership_field(T,I,C,P) :- declared_field(T,I,_,C,_,_,_), rust_ownership_type(C,P).
+
+rust_ownership_parameter_obligation(F,I,"preserve_unique_loan") :- declared_param(F,I,_,T,_), rso_reference(T,"exclusive").
+
+rust_ownership_parameter_obligation(F,I,"preserve_shared_loan") :- declared_param(F,I,_,T,_), rso_reference(T,"shared").
+
+rust_ownership_parameter_obligation(F,I,"move_or_copy_requires_evidence") :- declared_param(F,I,_,T,_), not rso_copy(T).
+
+rust_ownership_parameter_obligation(F,I,"drop_or_transfer_requires_evidence") :- declared_param(F,I,_,T,_), not rso_no_drop(T).
+
+rust_ownership_result_obligation(F,"rust_result_obligation:referent_identity_and_lifetime") :- declared_result(F,T,_), rso_reference(T,_).
+
+rust_ownership_result_obligation(F,"rust_result_obligation:exclusive_result_requires_disjoint_live_loans") :- declared_result(F,T,_), rso_reference(T,"exclusive").
+
+rust_ownership_result_obligation(F,"rust_result_obligation:active_value_initialization_and_validity") :- declared_result(F,T,_), declared_type(T,_,_,_,_).
+
+rust_ownership_result_obligation(F,"rust_result_obligation:owned_result_drop_path") :- declared_result(F,T,_), not rso_no_drop(T).
+
+rust_initialized_return_bytes(F,P,N) :- return_region_constructor(F,P,_,N).
+
+rso_node_class(F,N,C) :- rec_node(F,N,K), rso_node_kind(K,C).
+
+rso_node_class(F,N,"scalar") :- rec_node(F,N,"binary"), rec_value(F,N,"op",Op), rso_scalar_binary(Op).
+
+rso_node_class(F,N,"scalar") :- rec_node(F,N,"unary"), rec_value(F,N,"op",Op), rso_scalar_unary(Op).
+
+rso_classified(F,N) :- rso_node_class(F,N,_).
+
+rust_safety_node_class(F,N,C) :- rso_node_class(F,N,C).
+
+rust_safety_node_class(F,N,"unmodeled") :- rec_node(F,N,_), not rso_classified(F,N).
+
+rso_local_obligation(F,N,"rust_safety_obligation:unmodeled_operation") :- rec_node(F,N,_), not rso_classified(F,N).
+
+rso_local_obligation(F,N,"rust_safety_obligation:unresolved_recovery") :- rec_unknown(F,N,_).
+
+rso_local_obligation(F,N,"rust_safety_obligation:pointer_validity_and_provenance") :- rso_node_class(F,N,"read").
+
+rso_local_obligation(F,N,"rust_safety_obligation:pointer_validity_and_provenance") :- rso_node_class(F,N,"write").
+
+rso_local_obligation(F,N,"rust_safety_obligation:initialized_valid_value") :- rso_node_class(F,N,"read").
+
+rso_local_obligation(F,N,"rust_safety_obligation:alignment_and_bounds") :- rso_node_class(F,N,"read").
+
+rso_local_obligation(F,N,"rust_safety_obligation:alignment_and_bounds") :- rso_node_class(F,N,"write").
+
+rso_local_obligation(F,N,"rust_safety_obligation:loan_aliasing_and_liveness") :- rso_node_class(F,N,"read").
+
+rso_local_obligation(F,N,"rust_safety_obligation:exclusive_access_and_replaced_value_drop") :- rso_node_class(F,N,"write").
+
+rso_local_obligation(F,N,"rust_safety_obligation:source_and_destination_validity") :- rso_node_class(F,N,"copy_bytes").
+
+rso_local_obligation(F,N,"rust_safety_obligation:overlap_initialization_and_ownership_transfer") :- rso_node_class(F,N,"copy_bytes").
+
+rso_local_obligation(F,N,"rust_safety_obligation:allocation_failure_and_extent") :- rso_node_class(F,N,"allocation").
+
+rso_local_obligation(F,N,"rust_safety_obligation:unique_owner_and_exact_deallocation_layout") :- rso_node_class(F,N,"deallocation").
+
+rso_local_obligation(F,N,"rust_safety_obligation:callee_safety_effects_and_drop") :- rso_node_class(F,N,"call").
+
+rust_safety_node_obligation(F,N,O) :- rso_local_obligation(F,N,O).
+
+rust_safety_node_obligation(F,N,O) :- rec_edge(F,N,_,_,C), rust_safety_node_obligation(F,C,O).
+
+rust_safety_instruction_obligation(F,I,O) :- rec_origin(F,N,I), rso_local_obligation(F,N,O).
+
+rust_safety_function_obligation(F,O) :- rso_local_obligation(F,_,O).
+
+rust_safety_function_obligation(F,"rust_safety_obligation:parameter_loan_requires_body_evidence") :- rust_ownership_parameter(F,_,_,"shared_borrow").
+
+rust_safety_function_obligation(F,"rust_safety_obligation:parameter_loan_requires_body_evidence") :- rust_ownership_parameter(F,_,_,"exclusive_borrow").
+
+rust_safety_function_obligation(F,"rust_safety_obligation:ownership_transfer_and_drop_require_body_evidence") :- rust_ownership_parameter(F,_,_,"drop_unproven").
+
+# Standard library impls and drop glue compose recursively. Partial generic
+# evidence and user-defined enums do not produce either property.
+rso_copy(T) :- dev_option_payload(T,A), rso_copy(A).
+
+rso_no_drop(T) :- dev_option_payload(T,A), rso_no_drop(A).
+
+rso_copy(T) :- dev_result_payload(T,A,B), rso_copy(A), rso_copy(B).
+
+rso_no_drop(T) :- dev_result_payload(T,A,B), rso_no_drop(A), rso_no_drop(B).

@@ -1,0 +1,173 @@
+control: imperative
+group: source type hypotheses
+guideline: Transport declared mutable receiver identity and named by-value field
+  paths for a byte-slice argument and I/O Result<usize> return. Each edge retains
+  its cumulative byte offset and exact declared type. Only root-owned or public
+  nested fields are projected. No callee, I/O operation, Option niche, behavior
+  or instruction origin is inferred; consumers must match a complete independent
+  binary effect proof.
+implementation:
+  inputs:
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+  language: python
+  outputs:
+    dip_record:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Declared mutable I/O receiver fields; no operation is inferred.\n\
+    \nThe selected source signature supplies borrowing and result types. A consumer\n\
+    must separately prove the complete I/O effect and match its field offset/type.\n\
+    Only the root's own fields and public nested fields can be projected here.\n\
+    \"\"\"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\nPATH = IDENT + r\"\
+    (?:::\" + IDENT + r\")*\"\nKEYWORDS = set(\"abstract as async await become box\
+    \ break const continue crate do dyn else enum extern false final fn for gen\
+    \ if impl in let loop macro match mod move mut override priv pub ref return\
+    \ self Self static struct super trait true try type typeof union unsafe unsized\
+    \ use virtual where while yield\".split())\n\ndef field_identifier(name):\n\
+    \    if (re.fullmatch(IDENT, name) is None or re.fullmatch(r\"__[0-9]+\", name)\
+    \ is not None\n            or name in (\"self\", \"Self\", \"super\", \"crate\"\
+    )):\n        return None\n    return (\"r#\" if name in KEYWORDS else \"\")\
+    \ + name\n\ndef transform(snapshot, binary=None):\n    result = {\"dip_record\"\
+    : []}\n    types = {row[0]: tuple(row[1:]) for row in snapshot.get(\"declared_type\"\
+    , ())}\n    args = {}\n    for owner, index, argument in snapshot.get(\"declared_type_arg\"\
+    , ()):\n        args.setdefault(owner, []).append((index, argument))\n    for\
+    \ owner in args:\n        args[owner].sort()\n    fields = {}\n    for owner,\
+    \ index, name, field, offset, size, access in snapshot.get(\"declared_field\"\
+    , ()):\n        fields.setdefault(owner, []).append((index, name, field, offset,\
+    \ size, access))\n    params = {}\n    for function, index, name, node, text\
+    \ in snapshot.get(\"declared_param\", ()):\n        params.setdefault(function,\
+    \ []).append((index, node))\n    returns = {}\n    for function, node, text\
+    \ in snapshot.get(\"declared_result\", ()):\n        returns.setdefault(function,\
+    \ []).append(node)\n    owners = {}\n    for function, kind, header in snapshot.get(\"\
+    declared_impl\", ()):\n        owners.setdefault(function, []).append((kind,\
+    \ header))\n    def single_arg(node):\n        values = args.get(node, ())\n\
+    \        return values[0][1] if len(values) == 1 and values[0][0] == 0 else\
+    \ None\n    for function, parameters in params.items():\n        parameters\
+    \ = sorted(parameters)\n        if [p[0] for p in parameters] != [0, 1] or len(returns.get(function,\
+    \ ())) != 1:\n            continue\n        receiver_node, buffer_node = parameters[0][1],\
+    \ parameters[1][1]\n        receiver, buffer = types.get(receiver_node), types.get(buffer_node)\n\
+    \        if receiver is None or receiver[0] != \"&mut\" or receiver[2:] != (8,\
+    \ 8):\n            continue\n        root = single_arg(receiver_node)\n    \
+    \    root_type = types.get(root)\n        if (root_type is None or root_type[0]\
+    \ != \"struct\" or root in args\n                or root_type[2] <= 0 or root_type[3]\
+    \ <= 0):\n            continue\n        if buffer is None or buffer[0] not in\
+    \ (\"&[]\", \"&mut []\") or buffer[2:] != (16, 8):\n            continue\n \
+    \       element = types.get(single_arg(buffer_node))\n        if element is\
+    \ None or element[:3] != (\"primitive\", \"u8\", 1):\n            continue\n\
+    \        returned = returns[function][0]\n        return_type = types.get(returned)\n\
+    \        return_args = args.get(returned, ())\n        if (return_type is None\
+    \ or return_type[:2] !=\n                (\"enum\", \"core::result::Result<usize,\
+    \ core::io::error::Error>\") or\n                [i for i, _ in return_args]\
+    \ != [0, 1]):\n            continue\n        ok, error = (types.get(node) for\
+    \ _, node in return_args)\n        if ok is None or ok[:3] != (\"primitive\"\
+    , \"usize\", 8) or error is None or error[:2] != (\"struct\", \"core::io::error::Error\"\
+    ):\n            continue\n        if len(owners.get(function, ())) != 1:\n \
+    \           continue\n        kind, header = owners[function][0]\n        pattern\
+    \ = (r\"impl\\s+(\" + IDENT + r\")\" if kind == \"inherent\" else\n        \
+    \           r\"impl\\s+\" + PATH + r\"\\s+for\\s+(\" + IDENT + r\")\" if kind\
+    \ == \"trait\" else \"\")\n        match = re.fullmatch(pattern, header.strip())\
+    \ if pattern else None\n        if match is None:\n            continue\n  \
+    \      spelling = match[1]\n        if not (root_type[1] == spelling or root_type[1].endswith(\"\
+    ::\" + spelling)):\n            continue\n        # Edges are by-value struct\
+    \ fields, never references, pointers or enum\n        # payload assumptions.\
+    \ Public nested fields discharge Rust privacy;\n        # only the root's own\
+    \ fields may use its original module's visibility.\n        pending = [(root,\
+    \ (), 0, frozenset())]\n        selected = []\n        visits = 0\n        while\
+    \ pending and visits < 256:\n            node, path, base, seen = pending.pop()\n\
+    \            visits += 1\n            ty = types.get(node)\n            if ty\
+    \ is None or ty[0] != \"struct\" or node in seen or len(path) >= 16:\n     \
+    \           continue\n            for index, name, field, offset, size, access\
+    \ in sorted(fields.get(node, ())):\n                ident = field_identifier(name)\n\
+    \                child = types.get(field)\n                if (ident is None\
+    \ or child is None or size <= 0 or size != child[2] or\n                   \
+    \     child[3] <= 0 or ty[3] < child[3] or offset % child[3] != 0 or\n     \
+    \                   not 0 <= offset < offset + size <= ty[2] or\n          \
+    \              base + offset + size > root_type[2] or\n                    \
+    \    path and access != \"public\"):\n                    continue\n       \
+    \         child_path = path + (ident,)\n                child_offset = base\
+    \ + offset\n                # Terminal type identity is data, not a library\
+    \ call choice.\n                # Do not expose whitespace/control characters\
+    \ in the TSV.\n                if any(c in child[1] for c in \"\\t\\r\\n\"):\n\
+    \                    continue\n                selected.append((\".\".join(child_path),\
+    \ child_offset, size, child[1]))\n                if child[0] == \"struct\"\
+    :\n                    pending.append((field, child_path, child_offset, seen\
+    \ | {node}))\n        if pending or not selected or len({row[0] for row in selected})\
+    \ != len(selected):\n            continue\n        lines = [\"declared-mutable-byte-io-fields-v1\"\
+    , \"spelling\\t\" + spelling,\n                 \"buffer\\t\" + (\"&[u8]\" if\
+    \ buffer[0] == \"&[]\" else \"&mut [u8]\"),\n                 \"size\\t\" +\
+    \ str(root_type[2]), \"align\\t\" + str(root_type[3])]\n        lines.extend(\"\
+    field\\t\" + \"\\t\".join(str(value) for value in row) for row in sorted(selected))\n\
+    \        result[\"dip_record\"].append((function, \"\\n\".join(lines)))\n  \
+    \  return result\n\n"
+inputs:
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+outputs:
+- dip_record
+phase: compute
+role: analysis
+vocabulary: []

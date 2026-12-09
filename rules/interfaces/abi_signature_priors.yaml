@@ -1,0 +1,437 @@
+control: imperative
+group: source type hypotheses
+guideline: Predict source-boundary grouping from stripped ordinary CFG, independently
+  decoded jump-table edges, incoming register and stack words, named C memory operations
+  and recursively read private callees. These are probabilistic ABI hypotheses,
+  not effect, ownership, initialization, nominal type or instruction-coverage certificates.
+  Record every observed input use, pointer range, output alias and existing type/component
+  binding; unresolved callees and returns remain explicit. No source identity, oracle
+  outcome or function label is read. Follow explicit byte-descriptor copies, private
+  output stores, scalar return aliases and format argument descriptors. Pinned Unix
+  Command and OpenOptions signatures constrain adjacent OsStr/Path words. Front/back
+  iterator extents support pointer/length grouping. Constant flags prune only decidable
+  branches; compare unpruned input needs before predicting an incidental incoming
+  word as dead. Every root hypothesis remains separate from effect coverage.
+implementation:
+  inputs:
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_jump_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: index
+      type: int
+    - name: successor
+      type: scalar
+    recovered_abi:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: component
+      type: str
+    recovered_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: type
+      type: str
+    recovered_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: str
+  language: python
+  outputs:
+    abi_signature_prior:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\nimport collections\nimport struct\n\nABI_REGS = ('rdi','rsi','rdx','rcx','r8','r9')\n\
+    VOLATILE = ('rax','rcx','rdx','rsi','rdi','r8','r9','r10','r11')\nREG_ALIASES\
+    \ = {}\nfor family in [('rax','eax','ax','al','ah'),('rbx','ebx','bx','bl','bh'),\n\
+    \               ('rcx','ecx','cx','cl','ch'),('rdx','edx','dx','dl','dh'),\n\
+    \               ('rdi','edi','di','dil'),('rsi','esi','si','sil'),\n       \
+    \        ('rbp','ebp','bp','bpl'),('rsp','esp','sp','spl')]:\n    for spelling\
+    \ in family: REG_ALIASES[spelling] = family[0]\nfor n in range(8,16):\n    for\
+    \ suffix in ('','d','w','b'): REG_ALIASES['r'+str(n)+suffix] = 'r'+str(n)\n\n\
+    def canonical(name):\n    return REG_ALIASES.get(name,name)\n\ndef arg_number(value):\n\
+    \    return value[1] if value and value[0] in ('a','p') else None\n\nclass AbiSignaturePriors:\n\
+    \    \"\"\"Source-boundary hypotheses from complete raw target instructions.\n\
+    \n    This is deliberately separate from any effect, initialization, ownership\
+    \ or\n    coverage certificate. Retaining a spilled input over a call is a source-ABI\n\
+    \    prior, not a theorem that the callee cannot mutate a caller frame.\n  \
+    \  \"\"\"\n    def __init__(self,binary,prune_constants=True,edges=None):\n\
+    \        self.extra_edges=edges or {}\n        self.prune_constants=prune_constants\n\
+    \        self.binary=binary\n        self.meta=binary.query(operation='metadata')\n\
+    \        self.sections=binary.query(operation='sections')['sections']\n    \
+    \    self.links={}\n        for row in binary.query(operation='relocations')['relocations']:\n\
+    \            if row.get('symbol'): self.links[row['offset']]=row['symbol']\n\
+    \        self.cache={};self.active=set();self.bounds_cache={};self.table=None\n\
+    \n    def pointer(self,data,p,enc,address,base=0):\n        if enc & 0x80 or\
+    \ (enc & 0x70) not in (0,0x10,0x30): raise ValueError('unsupported pointer')\n\
+    \        widths={0:(8,False),2:(2,False),3:(4,False),4:(8,False),10:(2,True),11:(4,True),12:(8,True)}\n\
+    \        if enc&15 not in widths: raise ValueError('unsupported pointer scalar')\n\
+    \        size,signed=widths[enc&15]\n        if p+size>len(data):raise ValueError('truncated\
+    \ pointer')\n        value=int.from_bytes(data[p:p+size],'little',signed=signed)\n\
+    \        if enc&0x70==0x10:value+=address+p\n        elif enc&0x70==0x30:value+=base\n\
+    \        return value,p+size\n\n    def leb(self,data,p,signed=False):\n   \
+    \     value=0\n        for n in range(10):\n            b=data[p];p+=1;value|=(b&127)<<(7*n)\n\
+    \            if not b&128:\n                if signed and b&64:value-=1<<(7*(n+1))\n\
+    \                return value,p\n        raise ValueError('oversized LEB')\n\
+    \n    def record(self,address):\n        size=int.from_bytes(self.binary.read(address,4),'little')\n\
+    \        if not 4<=size<=65536:raise ValueError('unsupported record')\n    \
+    \    return self.binary.read(address,4+size)\n\n    def bounds(self,address):\n\
+    \        if address in self.bounds_cache:return self.bounds_cache[address]\n\
+    \        if self.table is None:\n            h=next(s for s in self.sections\
+    \ if s['name']=='.eh_frame_hdr')\n            base=h['address'];data=self.binary.read(base,h['size'])\n\
+    \            if data[0]!=1:raise ValueError('unsupported header')\n        \
+    \    frame,p=self.pointer(data,4,data[1],base,base)\n            count,p=self.pointer(data,p,data[2],base,base)\n\
+    \            if count>65536:raise ValueError('oversized table')\n          \
+    \  table=[]\n            for _ in range(count):\n                start,p=self.pointer(data,p,data[3],base,base)\n\
+    \                fde,p=self.pointer(data,p,data[3],base,base)\n            \
+    \    table.append((start,fde))\n            if p!=len(data) or table!=sorted(set(table)):raise\
+    \ ValueError('ambiguous table')\n            self.table=dict(table)\n      \
+    \  fde_address=self.table.get(address)\n        if fde_address is None:return\
+    \ None\n        fde=self.record(fde_address)\n        cie_address=fde_address+4-int.from_bytes(fde[4:8],'little')\n\
+    \        cie=self.record(cie_address)\n        if cie[4:8]!=b'\\0'*4 or cie[8]\
+    \ not in (1,3):raise ValueError('unsupported CIE')\n        end=cie.index(0,9);augmentation=cie[9:end];p=end+1\n\
+    \        if not augmentation.startswith(b'z'):raise ValueError('unsupported\
+    \ CIE augmentation')\n        _,p=self.leb(cie,p);_,p=self.leb(cie,p,True)\n\
+    \        if cie[8]==1:p+=1\n        else:_,p=self.leb(cie,p)\n        n,p=self.leb(cie,p);stop=p+n;encoding=0\n\
+    \        for key in augmentation[1:]:\n            enc=cie[p];p+=1\n       \
+    \     if key==ord('R'):encoding=enc\n            elif key==ord('L'):pass\n \
+    \           elif key==ord('P'):\n                # The personality is not interpreted\
+    \ as program data.\n                _,p=self.pointer(cie,p,enc&127,cie_address)\n\
+    \            else:raise ValueError('unsupported CIE field')\n        if p!=stop:raise\
+    \ ValueError('CIE extent')\n        start,p=self.pointer(fde,8,encoding,fde_address)\n\
+    \        size,p=self.pointer(fde,p,encoding&15,fde_address)\n        if start!=address\
+    \ or size<=0:return None\n        result=(start,size);self.bounds_cache[address]=result;return\
+    \ result\n\n    def summary(self,entry,ranges=None,depth=0):\n        if entry\
+    \ in self.cache:return self.cache[entry]\n        empty={'need':[], 'read':[],\
+    \ 'write':[], 'stores':[], 'returns':[], 'pairs':[], 'calls':[], 'widths':{},\
+    \ 'ranges':[], 'fields_read':[], 'value_stores':[], 'return_values':[], 'structured_ranges':[],\
+    \ 'format_arrays':[], 'format_descriptors':[]}\n        if entry in self.active\
+    \ or depth>6:return empty\n        self.active.add(entry)\n        try:\n  \
+    \          if ranges is None:\n                bounds=self.bounds(entry)\n \
+    \               if bounds is None:return empty\n                ranges=[bounds]\n\
+    \            ins=[i for a,n in ranges for i in self.binary.decode(a,n)]\n  \
+    \          rows={i['address']:i for i in ins}\n            if entry not in rows:return\
+    \ empty\n            need=set();ptr_read=set();ptr_write=set();stores=set();returns=set();pairs=set();calls=set();widths={};ranges_seen=set();comparisons=set();uses={};fields_read=set();value_stores=set();return_values=set();structured_ranges=set();format_arrays=set();format_descriptors=set();pruned_edges=set()\n\
+    \            leaders={entry}\n            for row in ins:\n                if\
+    \ row['mnemonic'].startswith('j'):\n                    target=row['operands'][0].get('immediate')\
+    \ if row['operands'] else None\n                    if target in rows:leaders.add(target)\n\
+    \                    nxt=row['address']+row['size']\n                    if\
+    \ nxt in rows:leaders.add(nxt)\n            def regname(i,n):return canonical(i['register_names'].get(str(n),''))\n\
+    \            def operand_reg(i,o):return regname(i,o.get('register',0))\n  \
+    \          def use(value,bits=64):\n                n=arg_number(value)\n  \
+    \              if n is not None:\n                    need.add(n);widths[n]=max(bits,widths.get(n,0));uses.setdefault(n,set()).add(i['id'])\n\
+    \            def location(i,o,state):\n                m=o.get('memory',{})\n\
+    \                if i['register_names'].get(str(m.get('base',0)))=='rip' and\
+    \ not m.get('index',0):return ('c',i['address']+i['size']+m['disp'])\n     \
+    \           base=state.get(regname(i,m.get('base',0)))\n                index=state.get(regname(i,m.get('index',0)));disp=m.get('disp',0)\n\
+    \                use(base);use(index)\n                if base and base[0]=='a':\n\
+    \                    n=arg_number(index)\n                    if n==base[1]+1\
+    \ and m.get('scale')==1:pairs.add((base[1],n,'address extent'))\n          \
+    \      if m.get('index',0):\n                    if index and index[0]=='c':disp+=index[1]*m.get('scale',1)\n\
+    \                    else:return ('unknown',arg_number(base),disp)\n       \
+    \         if base and base[0]=='s':return ('s',base[1]+disp)\n             \
+    \   if base and base[0]=='a':return ('a',base[1],base[2]+disp)\n           \
+    \     return None\n            def read(i,o,state):\n                if o.get('type')==1:\n\
+    \                    value=state.get(operand_reg(i,o));use(value,o['size']*8);return\
+    \ value\n                if o.get('type')==2:return ('c',o['immediate'])\n \
+    \               if o.get('type')==3:\n                    m=o.get('memory',{})\n\
+    \                    if i['register_names'].get(str(m.get('base',0)))=='rip'\
+    \ and not m.get('index',0):\n                        slot=i['address']+i['size']+m['disp']\n\
+    \                        if slot in self.links:return ('link',slot,self.links[slot])\n\
+    \                    loc=location(i,o,state)\n                    if loc and\
+    \ loc[0]=='s':\n                        value=state.get(('m',loc[1],o['size']))\n\
+    \                        if value is None and o['size']==16:\n             \
+    \               low,high=state.get(('m',loc[1],8)),state.get(('m',loc[1]+8,8))\n\
+    \                            if low is not None and high is not None:value=('packet',low,high)\n\
+    \                        if value is None and loc[1]>=8 and loc[1]%8==0 and\
+    \ o['size']<=8:\n                            value=('a',6+(loc[1]-8)//8,0)\n\
+    \                        use(value,o['size']*8)\n                        return\
+    \ value\n                    if loc and loc[0] in ('a','unknown') and loc[1]\
+    \ is not None:\n                        ptr_read.add(loc[1]);fields_read.add((loc[1],loc[2],o['size']))\n\
+    \                        if o['size']==16:return ('packet',('f',loc[1],loc[2],8),('f',loc[1],loc[2]+8,8))\n\
+    \                        return ('f',loc[1],loc[2],o['size'])\n            \
+    \    return None\n            def write_mem(i,o,value,state):\n            \
+    \    loc=location(i,o,state)\n                if loc and loc[0]=='s':\n    \
+    \                a=loc[1];z=a+o['size']\n                    for key in list(state):\n\
+    \                        if isinstance(key,tuple) and key[0]=='m' and key[1]<z\
+    \ and a<key[1]+key[2]:state.pop(key,None)\n                    if value is not\
+    \ None:\n                        state[('m',a,o['size'])]=value\n          \
+    \              if o['size']==16 and value[0]=='packet':\n                  \
+    \          state[('m',a,8)]=value[1];state[('m',a+8,8)]=value[2]\n         \
+    \       elif loc and loc[0] in ('a','unknown') and loc[1] is not None:\n   \
+    \                 ptr_write.add(loc[1]);stores.add((loc[1],loc[2],o['size'],i['id']))\n\
+    \                    if value and value[0] in ('a','p','f','c'):value_stores.add((loc[1],loc[2],o['size'],value))\n\
+    \                    elif value and value[0]=='packet' and o['size']==16:\n\
+    \                        for offset,v in [(0,value[1]),(8,value[2])]:\n    \
+    \                        if v and v[0] in ('a','p','f','c'):value_stores.add((loc[1],loc[2]+offset,8,v))\n\
+    \            def put_reg(i,o,value,state):\n                name=operand_reg(i,o)\n\
+    \                if value and o['size']<8 and value[0]=='a':value=('p',value[1],o['size']*8)\n\
+    \                if value is None:state.pop(name,None)\n                else:state[name]=value\n\
+    \            start={reg:('a',n,0) for n,reg in enumerate(ABI_REGS)};start['rsp']=('s',0)\n\
+    \            incoming={entry:start};queue=collections.deque([entry]);queued={entry}\n\
+    \            while queue:\n                address=queue.popleft();queued.remove(address);i=rows[address];state=dict(incoming[address]);before=dict(state)\n\
+    \                op=i['mnemonic'];ops=i['operands'];next_address=address+i['size']\n\
+    \                if any(regname(i,n) in ('rflags','eflags','flags') for n in\
+    \ i.get('register_access',{}).get('write',[])):\n                    state.pop('@zf',None)\n\
+    \                successors=[next_address] if next_address in rows else []\n\
+    \                if op.startswith('j'):\n                    target=ops[0].get('immediate')\
+    \ if ops else None\n                    successors=([target] if target in rows\
+    \ else [])+([] if op=='jmp' else successors)\n                    if entry==self.meta['target_entry']\
+    \ and op=='jmp' and target is None:\n                        successors=list(self.extra_edges.get(address,()))\n\
+    \                    zf=before.get('@zf')\n                    if self.prune_constants\
+    \ and type(zf) is bool and op in ('je','jz','jne','jnz'):\n                \
+    \        taken=zf if op in ('je','jz') else not zf\n                       \
+    \ pruned_edges.add((i['id'],target if taken else next_address,next_address if\
+    \ taken else target))\n                        successors=([target] if target\
+    \ in rows else []) if taken else ([next_address] if next_address in rows else\
+    \ [])\n                    # Conditional flags were computed by earlier instructions.\n\
+    \                if op.startswith('ret'):\n                    value=state.get('rax');use(value)\n\
+    \                    for reg in ('rax','rdx'):\n                        v=state.get(reg)\n\
+    \                        if v and v[0] in ('a','p','f','c'):return_values.add((reg,v))\n\
+    \                    if value and value[0]=='a':returns.add((value[1],value[2]))\n\
+    \                    else:returns.add((-1,0))\n                    successors=[]\n\
+    \                elif op=='call':\n                    # A front/back byte iterator\
+    \ stores pointer, length, zero,\n                    # length. This repeated\
+    \ extent is a source grouping prior.\n                    for key,left in list(state.items()):\n\
+    \                        if not isinstance(key,tuple) or key[0]!='m' or key[2]!=8:continue\n\
+    \                        offset=key[1];right=state.get(('m',offset+8,8))\n \
+    \                       a,b=arg_number(left),arg_number(right)\n           \
+    \             if a is not None and b==a+1 and state.get(('m',offset+16,8))==('c',0)\
+    \ and state.get(('m',offset+24,8))==right:\n                            pairs.add((a,b,'packed\
+    \ front/back extent'))\n                    target=ops[0].get('immediate') if\
+    \ ops else None;symbol=None\n                    if ops and ops[0]['type']==1:\n\
+    \                        value=state.get(operand_reg(i,ops[0]))\n          \
+    \              if value and value[0]=='c':target=value[1]\n                \
+    \        elif value and value[0]=='link':symbol=value[2]\n                 \
+    \   if ops and ops[0].get('memory',{}).get('base'):\n                      \
+    \  m=ops[0]['memory'];base_name=i['register_names'].get(str(m['base']))\n  \
+    \                      if base_name=='rip':\n                            slot=next_address+m['disp'];symbol=self.links.get(slot)\n\
+    \                            if symbol is None:\n                          \
+    \      try:target=int.from_bytes(self.binary.read(slot,8),'little')\n      \
+    \                          except ValueError:pass\n                    callee=empty\n\
+    \                    if target is not None and symbol is None:\n           \
+    \             try:\n                            thunk=self.binary.read(target,6)\n\
+    \                            if thunk[:2]==bytes([255,37]):\n              \
+    \                  slot=target+6+int.from_bytes(thunk[2:6],'little',signed=True)\n\
+    \                                symbol=self.links.get(slot)\n             \
+    \           except ValueError:pass\n                    if target is not None\
+    \ and symbol is None:\n                        try:callee=self.summary(target,depth=depth+1)\n\
+    \                        except (ValueError,KeyError,StopIteration,IndexError):pass\n\
+    \                    name=(symbol or '').split('@',1)[0]\n                 \
+    \   if '11OpenOptions' in name and name.endswith('5__open') and '_3std2fs' in\
+    \ name:\n                        callee=dict(empty,need=[0,1,2,3],read=[1,2],write=[0],returns=[[0,0]],pairs=[(2,3,'pinned\
+    \ OpenOptions Path')])\n                    elif '_3std3sys7process4unix6common'\
+    \ in name and (name.endswith('7Command3arg') or name.endswith('7Command3new')):\n\
+    \                        callee=dict(empty,need=[0,1,2],read=[0,1],write=[0],pairs=[(1,2,'pinned\
+    \ Unix Command OsStr')],returns=[[0,0]] if name.endswith('3new') else [])\n\
+    \                    elif name in ('memcpy','memmove','memset'):\n         \
+    \               callee=dict(empty,need=[0,1,2],read=[] if name=='memset' else\
+    \ [1],write=[0],returns=[[0,0]],ranges=[(0,2)]+([] if name=='memset' else [(1,2)]))\n\
+    \                    elif name in ('memcmp','bcmp'):\n                     \
+    \   callee=dict(empty,need=[0,1,2],read=[0,1],ranges=[(0,2),(1,2)])\n      \
+    \              elif name in ('memchr','memrchr'):\n                        callee=dict(empty,need=[0,1,2],read=[0],ranges=[(0,2)])\n\
+    \                    elif name in ('read','write','pread64','pwrite64'):\n \
+    \                       callee=dict(empty,need=[0,1,2]+([3] if name in ('pread64','pwrite64')\
+    \ else []),read=[1],ranges=[(1,2)])\n                    def argument(n):\n\
+    \                        if n<6:return state.get(ABI_REGS[n])\n            \
+    \            sp=state.get('rsp')\n                        return state.get(('m',sp[1]+8*(n-6),8))\
+    \ if sp and sp[0]=='s' else None\n                    def origin(v):\n     \
+    \                   if not v:return None\n                        if v[0]=='c':return\
+    \ v\n                        if v[0] in ('a','p'):\n                       \
+    \     own=argument(v[1])\n                            if v[0]=='a' and v[2]\
+    \ and own and own[0]=='a':return ('a',own[1],own[2]+v[2])\n                \
+    \            return own\n                        if v[0]=='f':\n           \
+    \                 base=argument(v[1])\n                            if base and\
+    \ base[0]=='s':return state.get(('m',base[1]+v[2],v[3]))\n                 \
+    \           if base and base[0]=='a':return ('f',base[1],base[2]+v[2],v[3])\n\
+    \                        return None\n                    calls.add((i['id'],target\
+    \ or 0,symbol or '',len(callee['need'])))\n                    for n in callee['need']:use(argument(n))\n\
+    \                    for role,outset in [('read',ptr_read),('write',ptr_write)]:\n\
+    \                        for n in callee[role]:\n                          \
+    \  value=argument(n);a=arg_number(value)\n                            if a is\
+    \ not None:outset.add(a)\n                    for a,b,reason in callee['pairs']:\n\
+    \                        av,bv=arg_number(argument(a)),arg_number(argument(b))\n\
+    \                        if av is not None and bv==av+1:pairs.add((av,bv,'forwarded\
+    \ '+reason))\n                    for a,b in callee.get('ranges',[]):\n    \
+    \                    av,bv=arg_number(argument(a)),arg_number(argument(b))\n\
+    \                        if av is not None and bv is not None:ranges_seen.add((av,bv))\n\
+    \                        left,right=argument(a),argument(b)\n              \
+    \          if left and right and left[0] in ('a','f') and right[0] in ('a','f'):structured_ranges.add((left,right))\n\
+    \                    for left,right in callee.get('structured_ranges',()):\n\
+    \                        av,bv=origin(left),origin(right)\n                \
+    \        if av and bv and av[0] in ('a','f') and bv[0] in ('a','f'):\n     \
+    \                       structured_ranges.add((av,bv))\n                   \
+    \         a,b=arg_number(av),arg_number(bv)\n                            if\
+    \ a is not None and b==a+1:pairs.add((a,b,'forwarded descriptor range'))\n \
+    \                   spans_by_arg={}\n                    for n,offset,size in\
+    \ callee.get('fields_read',()):\n                        v=argument(n)\n   \
+    \                     spans_by_arg.setdefault(n,set()).update(range(offset,offset+size))\n\
+    \                        if v and v[0]=='a':fields_read.add((v[1],v[2]+offset,size))\n\
+    \                    for n,offsets in spans_by_arg.items():\n              \
+    \          v=argument(n)\n                        if v and v[0]=='s' and set(range(16))<=offsets:\n\
+    \                            left=state.get(('m',v[1],8));right=state.get(('m',v[1]+8,8))\n\
+    \                            a,b=arg_number(left),arg_number(right)\n      \
+    \                      if a is not None and b==a+1:pairs.add((a,b,'borrowed\
+    \ packed descriptor'))\n                    arrays=[argument(2)] if 'format_inner'\
+    \ in name else [origin(v) for v in callee.get('format_descriptors',())]+[argument(n)\
+    \ for n in callee.get('format_arrays',())]\n                    for array in\
+    \ arrays:\n                        if array and array[0] in ('a','f'):format_descriptors.add(array)\n\
+    \                        if array and array[0]=='a' and array[2]==0:format_arrays.add(array[1])\n\
+    \                        if array and array[0]=='s':\n                     \
+    \       cursor=array[1]\n                            while ('m',cursor,8) in\
+    \ state and ('m',cursor+8,8) in state:\n                                data,formatter=state[('m',cursor,8)],state[('m',cursor+8,8)]\n\
+    \                                if not (data and data[0]=='s' and formatter\
+    \ and formatter[0]=='c'):break\n                                try:fmt=self.summary(formatter[1],depth=depth+1)\n\
+    \                                except (ValueError,KeyError,StopIteration,IndexError):fmt=empty\n\
+    \                                offsets=set()\n                           \
+    \     for n,o,z in fmt.get('fields_read',()):\n                            \
+    \        if n==0:offsets.update(range(o,o+z))\n                            \
+    \    for offset in offsets:\n                                    if offset%8\
+    \ or not set(range(offset,offset+16))<=offsets:continue\n                  \
+    \                  a=arg_number(state.get(('m',data[1]+offset,8)));b=arg_number(state.get(('m',data[1]+offset+8,8)))\n\
+    \                                    if a is not None and b==a+1:pairs.add((a,b,'paired\
+    \ formatter fields'))\n                                cursor+=16\n        \
+    \            writes={}\n                    for n,offset,size,value in callee.get('value_stores',()):\n\
+    \                        base=argument(n);v=origin(value)\n                \
+    \        if base and base[0]=='s' and v is not None:writes.setdefault((base[1]+offset,size),set()).add(v)\n\
+    \                        elif base and base[0]=='a' and v is not None and v[0]\
+    \ in ('a','p','f','c'):value_stores.add((base[1],base[2]+offset,size,v))\n \
+    \                   for (offset,size),values in writes.items():\n          \
+    \              if len(values)==1:state[('m',offset,size)]=next(iter(values))\n\
+    \                        else:state.pop(('m',offset,size),None)\n          \
+    \          if name in ('memcpy','memmove'):\n                        dst,src,count=argument(0),argument(1),argument(2)\n\
+    \                        if dst and src and count and dst[0]==src[0]=='s' and\
+    \ count[0]=='c' and 0<=count[1]<=65536:\n                            copied=[(key[1]-src[1],key[2],v)\
+    \ for key,v in state.items() if isinstance(key,tuple) and key[0]=='m' and src[1]<=key[1]\
+    \ and key[1]+key[2]<=src[1]+count[1]]\n                            for offset,size,value\
+    \ in copied:state[('m',dst[1]+offset,size)]=value\n                    returned={}\n\
+    \                    for reg,value in callee.get('return_values',()):\n    \
+    \                    v=origin(value)\n                        if v is not None:returned.setdefault(reg,set()).add(v)\n\
+    \                    result=None\n                    if len(callee['returns'])==1:\n\
+    \                        n,off=callee['returns'][0]\n                      \
+    \  if n>=0 and off==0:result=argument(n)\n                    for name in VOLATILE:state.pop(name,None)\n\
+    \                    state.pop('@zf',None)\n                    if result is\
+    \ not None:state['rax']=result\n                    for reg,values in returned.items():\n\
+    \                        if len(values)==1:state[reg]=next(iter(values))\n \
+    \               elif op=='cmp' and len(ops)==2:\n                    left,right=read(i,ops[0],state),read(i,ops[1],state)\n\
+    \                    a,b=arg_number(left),arg_number(right)\n              \
+    \      if a is not None and b is not None and a!=b:comparisons.add((min(a,b),max(a,b)))\n\
+    \                    if left is not None and right is not None and left==right:state['@zf']=True\n\
+    \                    elif left and right and left[0]==right[0]=='c':\n     \
+    \                   mask=(1<<(ops[0]['size']*8))-1;state['@zf']=(left[1]&mask)==(right[1]&mask)\n\
+    \                elif op=='test' and len(ops)==2:\n                    left,right=read(i,ops[0],state),read(i,ops[1],state)\n\
+    \                    if left and right and left[0]==right[0]=='c':state['@zf']=(left[1]&right[1]&((1<<(ops[0]['size']*8))-1))==0\n\
+    \                elif op=='push' and ops:\n                    value=read(i,ops[0],state);sp=state.get('rsp')\n\
+    \                    if sp and sp[0]=='s':\n                        state['rsp']=('s',sp[1]-8)\n\
+    \                        if value is not None:state[('m',sp[1]-8,8)]=value\n\
+    \                elif op=='pop' and ops:\n                    sp=state.get('rsp');value=state.get(('m',sp[1],8))\
+    \ if sp and sp[0]=='s' else None\n                    put_reg(i,ops[0],value,state)\n\
+    \                    if sp and sp[0]=='s':state['rsp']=('s',sp[1]+8)\n     \
+    \           elif op=='leave':\n                    sp=state.get('rbp');state.pop('rbp',None)\n\
+    \                    if sp and sp[0]=='s':state['rsp']=('s',sp[1]+8)\n     \
+    \               else:state.pop('rsp',None)\n                elif op in ('mov','movabs','movzx','movsx','movsxd','movups','movaps','movdqu','movdqa')\
+    \ and len(ops)==2:\n                    value=read(i,ops[1],state)\n       \
+    \             if op in ('movzx','movsx','movsxd') and value and value[0]=='a':value=('p',value[1],ops[1]['size']*8)\n\
+    \                    if ops[0]['type']==1:put_reg(i,ops[0],value,state)\n  \
+    \                  elif ops[0]['type']==3:write_mem(i,ops[0],value,state)\n\
+    \                elif op=='lea' and len(ops)==2:\n                    loc=location(i,ops[1],state)\n\
+    \                    value=loc if loc and loc[0] in ('s','a','c') else None\n\
+    \                    put_reg(i,ops[0],value,state)\n                elif op\
+    \ in ('add','sub') and len(ops)==2 and ops[0]['type']==1:\n                \
+    \    left,right=read(i,ops[0],state),read(i,ops[1],state);value=None\n     \
+    \               if left and right and right[0]=='c':\n                     \
+    \   delta=right[1]*(1 if op=='add' else -1)\n                        if left[0]=='s':value=('s',left[1]+delta)\n\
+    \                        elif left[0]=='a':value=('a',left[1],left[2]+delta)\n\
+    \                        elif left[0]=='c':value=('c',left[1]+delta)\n     \
+    \               if left and right and left[0]=='a' and arg_number(right)==left[1]+1\
+    \ and op=='add':pairs.add((left[1],right[1],'pointer end'))\n              \
+    \      put_reg(i,ops[0],value,state)\n                elif op in ('xor','sub')\
+    \ and len(ops)==2 and ops[0].get('register')==ops[1].get('register') and ops[0]['type']==1:\n\
+    \                    put_reg(i,ops[0],('c',0),state);state['@zf']=True\n   \
+    \             else:\n                    for j,o in enumerate(ops):\n      \
+    \                  # Capstone occasionally omits access bits for byte TEST.\n\
+    \                        if o.get('access',0)&1 or op in ('cmp','test'):read(i,o,state)\n\
+    \                        if o['type']==3 and o.get('access',0)&2:write_mem(i,o,None,state)\n\
+    \                    for n in i.get('register_access',{}).get('write',[]):state.pop(regname(i,n),None)\n\
+    \                for successor in successors:\n                    old=incoming.get(successor)\n\
+    \                    if old is None:new=state\n                    else:new={k:v\
+    \ for k,v in old.items() if state.get(k)==v}\n                    if old!=new:\n\
+    \                        incoming[successor]=dict(new)\n                   \
+    \     if successor not in queued:queue.append(successor);queued.add(successor)\n\
+    \            output_values={}\n            for base,offset,size,value in value_stores:\n\
+    \                if size==8:output_values.setdefault((base,offset),set()).add(value)\n\
+    \            for (base,offset),values in output_values.items():\n          \
+    \      if len(values)!=1:continue\n                left=next(iter(values));right_values=output_values.get((base,offset+8),set())\n\
+    \                if len(right_values)!=1:continue\n                right=next(iter(right_values));a,b=arg_number(left),arg_number(right)\n\
+    \                if a is not None and b==a+1 and output_values.get((base,offset+16))=={('c',0)}\
+    \ and output_values.get((base,offset+24))=={right}:\n                    pairs.add((a,b,'constructed\
+    \ front/back extent'))\n            for a,b in ranges_seen:\n              \
+    \  if b==a+1:pairs.add((a,b,'bounded memory call'))\n                for x,y\
+    \ in comparisons:\n                    other=y if x==b else x if y==b else None\n\
+    \                    if other==a+1:pairs.add((a,other,'compared memory extents'))\n\
+    \            result={'need':sorted(need),'read':sorted(ptr_read),'write':sorted(ptr_write),'stores':sorted(stores),\n\
+    \                    'returns':sorted(returns),'pairs':sorted(pairs),'calls':sorted(calls),'widths':widths,\n\
+    \                    'instructions':len(ins),'reachable':len(incoming),'entry':entry,\n\
+    \                    'ranges':sorted(ranges_seen),'fields_read':sorted(fields_read),'value_stores':sorted(value_stores),'return_values':sorted(return_values),'structured_ranges':sorted(structured_ranges),'format_arrays':sorted(format_arrays),'format_descriptors':sorted(format_descriptors),'pruned_edges':sorted(pruned_edges,key=repr),'comparisons':sorted(comparisons),'uses':{k:sorted(v)\
+    \ for k,v in uses.items()}}\n            self.cache[entry]=result;return result\n\
+    \        finally:self.active.discard(entry)\n\n    def target(self):\n     \
+    \   return self.summary(self.meta['target_entry'],self.meta['target_ranges'])\n\
+    \ndef transform(snapshot,binary):\n    inst={i:(f,a) for f,i,a,z,m in snapshot['asm_inst']}\n\
+    \    edges={}\n    for f,i,k,j in snapshot['asm_jump_case']:\n        if i in\
+    \ inst and j in inst and inst[i][0]==f==inst[j][0]:\n            edges.setdefault(inst[i][1],set()).add(inst[j][1])\n\
+    \    analysis=AbiSignaturePriors(binary,edges=edges)\n    summary=analysis.target()\n\
+    \    functions={f for f,i,a,z,m in snapshot['asm_inst'] if a==analysis.meta['target_entry']}\n\
+    \    if len(functions)!=1:return {'abi_signature_prior':[]}\n    function=next(iter(functions))\n\
+    \    summary['parameters']=[list(row[1:]) for row in snapshot['recovered_param']\
+    \ if row[0]==function]\n    summary['components']=[list(row[1:]) for row in\
+    \ snapshot['recovered_abi'] if row[0]==function]\n    summary['result']=[row[1]\
+    \ for row in snapshot['recovered_result'] if row[0]==function]\n    declared={ABI_REGS.index(r)\
+    \ for i,r,t in summary['parameters'] if r in ABI_REGS}\n    missing=declared-set(summary['need'])\n\
+    \    summary['dead_by_constants']=[]\n    if missing:\n        unpruned=AbiSignaturePriors(binary,prune_constants=False,edges=edges).target()\n\
+    \        summary['dead_by_constants']=sorted(missing & (set(unpruned['need'])-set(summary['need'])))\n\
+    \n    lines=['source-abi-prior-v1']\n    for key in ('need','read','write','dead_by_constants'):\n\
+    \        lines.append(key+'\\t'+'\\t'.join(str(n) for n in summary.get(key,())))\n\
+    \    for key in ('returns','pairs','parameters','components','stores','calls','pruned_edges'):\n\
+    \        for row in summary.get(key,()):\n            values=[str(v) for v in\
+    \ row]\n            if any('\\n' in v or '\\t' in v for v in values):raise ValueError('ABI\
+    \ evidence delimiter')\n            lines.append(key+'\\t'+'\\t'.join(values))\n\
+    \    for slot,ids in sorted(summary.get('uses',{}).items()):\n        lines.append('use\\\
+    t'+str(slot)+'\\t'+'\\t'.join(str(i) for i in ids))\n    return {'abi_signature_prior':[(function,'raw_abi','\\\
+    n'.join(lines))]}\n"
+inputs:
+- asm_inst
+- asm_jump_case
+- recovered_abi
+- recovered_param
+- recovered_result
+outputs:
+- abi_signature_prior
+phase: compute
+role: analysis
+vocabulary: []

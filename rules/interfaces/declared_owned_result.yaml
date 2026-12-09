@@ -1,0 +1,253 @@
+control: imperative
+group: source type hypotheses
+guideline: Describe complete owned Result construction recipes from explicit tags
+  and exact nongeneric own-module record layouts. Scalar fields and unit/empty records
+  are admitted, with exact offset/size/alignment and no overlaps or niches. This
+  metadata supplies no behavior, active variant, initialization claim or instruction
+  origin. Consumers must prove private output ownership, complete active fields,
+  exact tags and evaluation order; construct nominal payloads only at return. Consume
+  rust_safety_ownership for intrinsic Copy/no-Drop and reborrow capabilities; these
+  do not discharge body aliasing, initialization, lifetime or Drop obligations.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    rust_ownership_type:
+    - name: type
+      type: scalar
+    - name: property
+      type: str
+    rust_reborrow_capability:
+    - name: type
+      type: scalar
+    - name: mode
+      type: str
+  language: python
+  outputs:
+    dor_recipe:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Declared construction recipes, without control flow or initialization\
+    \ claims.\n\nOnly complete nongeneric own-module records of primitive integers\
+    \ or unit and\nan explicitly tagged Result are admitted. A consumer must prove\
+    \ active tags,\nall required initialized fields, storage ownership and evaluation\
+    \ order.\n\"\"\"\nimport re\n\nIDENT = r'[A-Za-z_][A-Za-z_0-9]*'\nPATH = IDENT\
+    \ + r'(?:::' + IDENT + r')*'\nSIZES = {'u8': 1, 'i8': 1, 'u16': 2, 'i16': 2,\
+    \ 'u32': 4, 'i32': 4,\n         'u64': 8, 'i64': 8, 'usize': 8, 'isize': 8}\n\
+    KEYWORDS = set('abstract as async await become box break const continue crate\
+    \ do dyn else enum extern false final fn for gen if impl in let loop macro match\
+    \ mod move mut override priv pub ref return self Self static struct super trait\
+    \ true try type typeof union unsafe unsized use virtual where while yield'.split())\n\
+    \n\ndef transform(snapshot, binary=None):\n    # Ownership traits and reborrow\
+    \ capabilities are inferred by the shared Datalog stage.\n    ownership = {}\n\
+    \    for node, property in snapshot.get(\"rust_ownership_type\", ()):\n    \
+    \    ownership.setdefault(node, set()).add(property)\n    reborrows = set(snapshot.get(\"\
+    rust_reborrow_capability\", ()))\n    output = {'dor_recipe': []}\n    types\
+    \ = {r[0]: tuple(r[1:]) for r in snapshot.get('declared_type', ())}\n\n    def\
+    \ grouped(name):\n        result = {}\n        for key, *row in snapshot.get(name,\
+    \ ()):\n            result.setdefault(key, []).append(tuple(row))\n        return\
+    \ result\n\n    args = grouped('declared_type_arg')\n    fields = grouped('declared_field')\n\
+    \    variants = grouped('declared_variant')\n    tags = grouped('declared_tag')\n\
+    \    values = grouped('declared_discriminant')\n    impls = grouped('declared_impl')\n\
+    \    params = grouped('declared_param')\n    results = grouped('declared_result')\n\
+    \n    def identifier(name):\n        if re.fullmatch(IDENT, name) is None or\
+    \ name in ('self', 'Self', 'super', 'crate'):\n            raise ValueError('unsupported\
+    \ identifier')\n        return ('r#' if name in KEYWORDS else '') + name\n\n\
+    \    def integer(node):\n        kind, name, size, align = types.get(node, (None,\
+    \ None, -1, -1))\n        return name if (kind == 'primitive' and SIZES.get(name)\
+    \ == size\n                        and {'copy', 'no_drop'} <= ownership.get(node,\
+    \ set())) else None\n\n    def alignment(node):\n        if integer(node):\n\
+    \            return SIZES[integer(node)]\n        ty = types[node]\n       \
+    \ return 1 if ty[:3] == ('primitive', '()', 0) else ty[3]\n\n    def complete_fields(node):\n\
+    \        kind, name, size, align = types[node]\n        if kind not in ('struct',\
+    \ 'variant') or size < 0 or align <= 0:\n            raise ValueError('incomplete\
+    \ record layout')\n        rows = sorted(fields.get(node, ()))\n        if [r[0]\
+    \ for r in rows] != list(range(len(rows))) or len({r[1] for r in rows}) != len(rows):\n\
+    \            raise ValueError('incomplete or ambiguous field identities')\n\
+    \        occupied = []\n        for index, name, child, offset, width, access\
+    \ in rows:\n            child_align = alignment(child)\n            if (width\
+    \ != types[child][2] or child_align <= 0 or align < child_align\n          \
+    \          or offset % child_align or not 0 <= offset <= offset + width <= size):\n\
+    \                raise ValueError('invalid child layout')\n            if width:\n\
+    \                occupied.append((offset, offset + width))\n        occupied.sort()\n\
+    \        if any(a[1] > b[0] for a, b in zip(occupied, occupied[1:])):\n    \
+    \        raise ValueError('overlapping record fields')\n        return rows\n\
+    \n    for function, result_rows in results.items():\n        try:\n        \
+    \    ordered = sorted(params.get(function, ()))\n            if ([r[0] for r\
+    \ in ordered] != list(range(len(ordered))) or len(result_rows) != 1\n      \
+    \              or len(impls.get(function, ())) != 1):\n                continue\n\
+    \            parameters = [integer(r[2]) for r in ordered]\n            if any(p\
+    \ is None for p in parameters):\n                continue\n            kind,\
+    \ header = impls[function][0]\n            match = re.fullmatch(r'impl\\s+('\
+    \ + IDENT + ')', header.strip()) if kind == 'inherent' else None\n         \
+    \   if match is None:\n                continue\n            result = result_rows[0][0]\n\
+    \            ty = types[result]\n            arguments = sorted(args.get(result,\
+    \ ()))\n            if ty[0] != 'enum' or [r[0] for r in arguments] != [0, 1]:\n\
+    \                continue\n            argument_nodes = [r[1] for r in arguments]\n\
+    \            canonical = 'core::result::Result<' + ', '.join(types[a][1] for\
+    \ a in argument_nodes) + '>'\n            if ty[1] != canonical or len(tags.get(result,\
+    \ ())) != 1:\n                continue\n            owners = [types[a][1] for\
+    \ a in argument_nodes if types[a][0] == 'struct'\n                      and\
+    \ re.fullmatch(PATH, types[a][1]) and types[a][1].split('::')[-1] == match[1]]\n\
+    \            if len(set(owners)) != 1:\n                continue\n         \
+    \   module = owners[0].rsplit('::', 1)[0]\n            tag_offset, tag_size\
+    \ = tags[result][0]\n            if (tag_size not in (1, 2, 4, 8) or ty[3] <\
+    \ tag_size or tag_offset % tag_size\n                    or not 0 <= tag_offset\
+    \ < tag_offset + tag_size <= ty[2] <= 4096):\n                continue\n\n \
+    \           def recipe(node, base, ancestors=frozenset()):\n               \
+    \ if node in ancestors or len(ancestors) >= 16:\n                    raise ValueError('recursive\
+    \ construction')\n                primitive = integer(node)\n              \
+    \  if primitive:\n                    return {'kind': 'integer', 'type': primitive,\
+    \ 'offset': base, 'size': SIZES[primitive]}\n                child = types[node]\n\
+    \                if child[:3] == ('primitive', '()', 0):\n                 \
+    \   return {'kind': 'unit'}\n                if (child[0] != 'struct' or node\
+    \ in args or re.fullmatch(PATH, child[1]) is None\n                        or\
+    \ child[1].rsplit('::', 1)[0] != module):\n                    raise ValueError('opaque,\
+    \ generic or foreign record construction')\n                name = identifier(child[1].split('::')[-1])\n\
+    \                members = []\n                for index, field, target, offset,\
+    \ size, access in complete_fields(node):\n                    if re.fullmatch(r'__[0-9]+',\
+    \ field):\n                        raise ValueError('tuple spelling unavailable')\n\
+    \                    members.append([identifier(field), recipe(target, base\
+    \ + offset, ancestors | {node})])\n                return {'kind': 'record',\
+    \ 'type': name, 'fields': members}\n\n            def spelling(tree):\n    \
+    \            return '()' if tree['kind'] == 'unit' else tree['type']\n\n   \
+    \         def leaves(tree):\n                if tree['kind'] == 'integer':\n\
+    \                    return [(tree['offset'], tree['offset'] + tree['size'])]\n\
+    \                return [r for _, child in tree.get('fields', ()) for r in leaves(child)]\n\
+    \n            rows = sorted(variants.get(result, ()))\n            discriminants\
+    \ = sorted(values.get(result, ()))\n            if ([r[:2] for r in rows] !=\
+    \ [(0, 'Ok'), (1, 'Err')]\n                    or [r[0] for r in discriminants]\
+    \ != [0, 1]\n                    or len({r[1] for r in discriminants}) != 2):\n\
+    \                continue\n            choices = []\n            for (ordinal,\
+    \ name, payload), (_, tag), argument in zip(rows, discriminants, argument_nodes):\n\
+    \                if not 0 <= tag < 1 << (tag_size * 8) or types[payload][2:]\
+    \ != ty[2:]:\n                    raise ValueError('incomplete explicit tag')\n\
+    \                members = complete_fields(payload)\n                if (len(members)\
+    \ != 1 or members[0][:3] != (0, '__0', argument)\n                        or\
+    \ members[0][5] != 'public'):\n                    raise ValueError('incomplete\
+    \ Result payload')\n                tree = recipe(argument, members[0][3])\n\
+    \                if any(a < tag_offset + tag_size and tag_offset < b for a,\
+    \ b in leaves(tree)):\n                    raise ValueError('payload overlaps\
+    \ explicit tag')\n                choices.append({'tag': tag, 'constructor':\
+    \ '::core::result::Result::' + name, 'payload': tree})\n            document\
+    \ = {'version': 'declared-owned-result-v1', 'parameters': parameters,\n    \
+    \                    'result': '::core::result::Result<' + ', '.join(spelling(c['payload'])\
+    \ for c in choices) + '>',\n                        'size': ty[2], 'tag_offset':\
+    \ tag_offset, 'tag_size': tag_size, 'variants': choices}\n            lines\
+    \ = [document['version'], 'result\\t' + document['result'], 'size\\t' + str(document['size']),\n\
+    \                     'tag\\t' + str(tag_offset) + '\\t' + str(tag_size)]\n\
+    \            lines += ['parameter\\t' + p for p in parameters]\n           \
+    \ for choice in choices:\n                serial = [0]\n                def\
+    \ write_tree(tree):\n                    identity = str(serial[0])\n       \
+    \             serial[0] += 1\n                    cells = ['node', str(choice['tag']),\
+    \ identity, tree['kind']]\n                    if tree['kind'] == 'integer':\n\
+    \                        cells += [tree['type'], str(tree['offset']), str(tree['size'])]\n\
+    \                    elif tree['kind'] == 'record':\n                      \
+    \  cells += [tree['type']]\n                    lines.append('\\t'.join(cells))\n\
+    \                    for name, child in tree.get('fields', ()):\n          \
+    \              child_id = write_tree(child)\n                        lines.append('\\\
+    t'.join(['field', str(choice['tag']), identity, name, child_id]))\n        \
+    \            return identity\n                identity = write_tree(choice['payload'])\n\
+    \                lines.append('\\t'.join(['variant', str(choice['tag']), choice['constructor'],\
+    \ identity]))\n            output['dor_recipe'].append((function, '\\n'.join(lines)))\n\
+    \        except (ValueError, KeyError, TypeError, IndexError, RecursionError):\n\
+    \            continue\n    return output\n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- rust_ownership_type
+- rust_reborrow_capability
+outputs:
+- dor_recipe
+phase: compute
+role: analysis
+vocabulary: []

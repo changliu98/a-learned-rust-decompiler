@@ -1,0 +1,261 @@
+control: imperative
+group: typed record operations
+guideline: Interpret scalar and packed arithmetic over two owned records using the
+  declared field offsets and widths. Require the complete result, its carry chains
+  and any overflow branches to the linked panic. Decline other memory effects and
+  incomplete paths.
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    drc_record:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: evidence
+      type: str
+  language: python
+  outputs:
+    record_sum_field:
+    - name: function
+      type: scalar
+    - name: order
+      type: int
+    - name: field
+      type: str
+    - name: checked
+      type: bool
+    record_sum_gap:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Recover field-wise integer addition over two indirect, by-value\
+    \ records.\n\nThe declared layout tells which bytes are fields. Instructions\
+    \ must prove\neach result limb and its overflow policy before the constructor\
+    \ is selected.\n\"\"\"\nfrom collections import defaultdict\nimport re\n\n\n\
+    class Unproved(ValueError):\n    pass\n\n\ndef require(value, reason):\n   \
+    \ if not value:\n        raise Unproved(reason)\n\n\ndef layout(document):\n\
+    \    rows = [line.split('\\t') for line in document.splitlines()]\n    require(rows\
+    \ and rows[0] == ['declared-plain-record-v1'], 'record layout protocol')\n \
+    \   sizes = [int(row[1]) for row in rows if row[0] == 'size']\n    alignments\
+    \ = [int(row[1]) for row in rows if row[0] == 'align']\n    require(len(sizes)\
+    \ == len(alignments) == 1 and 16 < sizes[0] <= 4096, 'indirect record size')\n\
+    \    fields = {}\n    for row in rows:\n        if row[0] != 'field':\n    \
+    \        continue\n        _, index, name, ty, offset, size, _ = row\n     \
+    \   width, start = int(size), int(offset)\n        require(ty in ('u8', 'u16',\
+    \ 'u32', 'u64', 'usize', 'u128') and\n                width == (8 if ty == 'usize'\
+    \ else int(ty[1:]) // 8), 'unsigned field type')\n        require(0 <= start\
+    \ < start + width <= sizes[0] and\n                re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',\
+    \ name), 'field bounds and spelling')\n        fields[int(index)] = (start,\
+    \ width, name)\n    require(fields and list(sorted(fields)) == list(range(len(fields))),\
+    \ 'complete fields')\n    return sizes[0], alignments[0], fields\n\n\nALIASES\
+    \ = {}\nfor root, names in (\n        ('rax', ('rax','eax','ax','al')), ('rbx',\
+    \ ('rbx','ebx','bx','bl')),\n        ('rcx', ('rcx','ecx','cx','cl')), ('rdx',\
+    \ ('rdx','edx','dx','dl')),\n        ('rdi', ('rdi','edi','di','dil')), ('rsi',\
+    \ ('rsi','esi','si','sil')),\n        ('rsp', ('rsp','esp','sp','spl')), ('rbp',\
+    \ ('rbp','ebp','bp','bpl'))):\n    ALIASES.update((name, root) for name in names)\n\
+    for i in range(8, 16):\n    for suffix in ('', 'd', 'w', 'b'):\n        ALIASES['r'+str(i)+suffix]\
+    \ = 'r'+str(i)\nVOLATILE = {'rax', 'rcx', 'rdx', 'rdi', 'rsi', 'r8', 'r9', 'r10',\
+    \ 'r11'}\nPANIC = 'core::panicking::panic_const::panic_const_add_overflow'\n\
+    \n\ndef instructions(binary, function):\n    meta = binary.query(operation='metadata')\n\
+    \    require(meta['target_entry'] == function and 0 < sum(n for _, n in meta['target_ranges'])\
+    \ <= 8192,\n            'target ranges')\n    result = {}\n    for start, length\
+    \ in meta['target_ranges']:\n        cursor = start\n        for row in binary.decode(start,\
+    \ length):\n            require(row['address'] == cursor and cursor not in result\
+    \ and\n                    not row.get('undecoded') and not row.get('detail_error')\
+    \ and\n                    row['x86']['addr_size'] == 8, 'unambiguous x86 decode')\n\
+    \            mnemonic = row['mnemonic']\n            require(mnemonic == 'nop'\
+    \ or not any(row['prefix'][:2]), 'lock, repeat or segment prefix')\n       \
+    \     names = row['register_names']\n            def reg(index):\n         \
+    \       name = names.get(str(index), names.get(index, ''))\n               \
+    \ if not index:\n                    return ''\n                require(name\
+    \ in ALIASES or re.fullmatch(r'xmm(?:[0-9]|1[0-5])', name), 'register class')\n\
+    \                return ALIASES.get(name, name)\n            operands = []\n\
+    \            for op in row['operands'] if mnemonic != 'nop' else ():\n     \
+    \           w = op['size']\n                if op['type'] == 1:\n          \
+    \          operands.append(('reg', reg(op['register']), w))\n              \
+    \  elif op['type'] == 2:\n                    operands.append(('imm', op['immediate'],\
+    \ w))\n                else:\n                    require(op['type'] == 3, 'operand\
+    \ kind')\n                    mem = op['memory']\n                    require(not\
+    \ mem['segment'] and not mem['index'] and mem['base'], 'simple based address')\n\
+    \                    operands.append(('mem', reg(mem['base']), mem['disp'],\
+    \ w))\n            end = cursor + row['size']\n            result[cursor] =\
+    \ (row['id'], mnemonic, operands, end)\n            cursor = end\n        require(cursor\
+    \ == start + length, 'complete target decode')\n    return result\n\n\nclass\
+    \ RecordSum:\n    def __init__(self, info, in_place=False):\n        self.size,\
+    \ self.align, self.fields = info\n        self.regs = {'rsp': (8, ('ptr', 'stack',\
+    \ 0)), 'rdi': (8, ('ptr', 'result', 0)),\n                     'rsi': (8, ('ptr',\
+    \ 'left', 0)), 'rdx': (8, ('ptr', 'right', 0))}\n        self.in_place = in_place\n\
+    \        if in_place:\n            self.regs['rdi'] = (8, ('ptr', 'left', 0))\n\
+    \            self.regs['rsi'] = (8, ('ptr', 'right', 0))\n            self.regs.pop('rdx')\n\
+    \        self.stack = {}\n        self.initialized = set()\n        self.checked\
+    \ = []\n        self.carry = None\n        self.visited = set()\n\n    def address(self,\
+    \ operand):\n        _, base, displacement, _ = operand\n        pair = self.regs.get(base)\n\
+    \        require(pair and pair[0] == 8 and pair[1][0] == 'ptr', 'memory must\
+    \ address a known allocation')\n        _, area, start = pair[1]\n        return\
+    \ area, start + displacement\n\n    def stack_packet(self, offset, width):\n\
+    \        # Retain the identity of every sum byte across a widened stack copy.\n\
+    \        # Uninitialized lanes may travel through moves but cannot participate\n\
+    \        # in arithmetic, become a pointer or initialize a named result field.\n\
+    \        sp = self.regs['rsp'][1][2]\n        require(sp-128 <= offset < offset+width\
+    \ <= 0, 'stack copy outside private frame')\n        cells = [None]*width\n\
+    \        for (start, length), value in self.stack.items():\n            lo,\
+    \ hi = max(start,offset), min(start+length,offset+width)\n            if lo\
+    \ >= hi:\n                continue\n            if value[0] == 'record-bytes':\n\
+    \                lanes = value[1]\n            else:\n                parts\
+    \ = value[1] if value[0] == 'lanes' else [value]\n                require(all(p[0]=='sum'\
+    \ for p in parts), 'mixed scalar and non-field spill')\n                lanes\
+    \ = [(field,pos+j) for _,field,pos,n in parts for j in range(n)]\n         \
+    \   require(len(lanes)==length, 'spill byte extent')\n            cells[lo-offset:hi-offset]\
+    \ = lanes[lo-start:hi-start]\n        return 'record-bytes', tuple(cells)\n\n\
+    \    def read(self, operand):\n        kind, width = operand[0], operand[-1]\n\
+    \        if kind == 'reg':\n            value = self.regs.get(operand[1])\n\
+    \            require(value and value[0] == width, 'read of incomplete register')\n\
+    \            return value[1]\n        if kind == 'imm':\n            return\
+    \ ('imm', operand[1])\n        area, offset = self.address(operand)\n      \
+    \  if area == 'stack':\n            if (offset,width) not in self.stack:\n \
+    \               return self.stack_packet(offset,width)\n            return self.stack[offset,\
+    \ width]\n        require(area in ('left','right') and 0 <= offset < offset+width\
+    \ <= self.size, 'read outside input')\n        if self.in_place and area ==\
+    \ 'left':\n            require(self.initialized.isdisjoint(range(offset,offset+width)),\
+    \ 'receiver read after replacement')\n        return ('input', area, offset,\
+    \ width)\n\n    def write(self, operand, value):\n        kind, width = operand[0],\
+    \ operand[-1]\n        if kind == 'reg':\n            r = operand[1]\n     \
+    \       require(r in VOLATILE or r.startswith('xmm') or r == 'rsp' and value[:2]\
+    \ == ('ptr','stack'),\n                    'write to nonvolatile register')\n\
+    \            self.regs[r] = (width, value)\n            return\n        require(kind\
+    \ == 'mem', 'write operand')\n        area, offset = self.address(operand)\n\
+    \        if area == 'stack':\n            sp = self.regs['rsp'][1][2]\n    \
+    \        require(sp-128 <= offset < offset+width <= 0, 'store outside private\
+    \ frame')\n            for p, n in tuple(self.stack):\n                if p\
+    \ < offset+width and offset < p+n:\n                    del self.stack[p,n]\n\
+    \            self.stack[offset,width] = value\n            return\n        require(area\
+    \ == ('left' if self.in_place else 'result'), 'non-result store')\n        if\
+    \ value[0] == 'record-bytes':\n            lanes=value[1]\n            require(len(lanes)==width\
+    \ and 0<=offset<offset+width<=self.size,'record copy bounds')\n            for\
+    \ disp,lane in enumerate(lanes):\n                dest=offset+disp\n       \
+    \         expected=[(f,dest-off) for f,(off,n,_) in self.fields.items() if off<=dest<off+n]\n\
+    \                require((not expected and lane is None) or expected==[lane],\n\
+    \                        'widened copy must put each sum byte in its field and\
+    \ every hole in padding')\n                if expected:\n                  \
+    \  require(dest not in self.initialized,'overwritten result field')\n      \
+    \              self.initialized.add(dest)\n            return\n        parts\
+    \ = value[1] if value[0] == 'lanes' else [value]\n        at = offset\n    \
+    \    for part in parts:\n            require(part[0] == 'sum', 'result must\
+    \ be initialized with a field sum')\n            _, field, position, n = part\n\
+    \            require(at == self.fields[field][0] + position, 'result field placement')\n\
+    \            cells = set(range(at, at+n))\n            require(cells.isdisjoint(self.initialized),\
+    \ 'overwritten result bytes')\n            self.initialized.update(cells)\n\
+    \            at += n\n        require(at == offset + width, 'result store extent')\n\
+    \n    def add_pieces(self, a, b, with_carry):\n        require(a[0] == b[0]\
+    \ == 'input' and a[1] != b[1] and a[2:] == b[2:],\n                'two matching\
+    \ source fields')\n        offset, w = a[2:]\n        possible = [(index, offset-start)\
+    \ for index, (start, width, _) in self.fields.items()\n                    if\
+    \ start <= offset and offset+w <= start+width]\n        require(len(possible)\
+    \ == 1, 'input bytes within a single field')\n        field, part = possible[0]\n\
+    \        require((not with_carry and part == 0) or\n                (with_carry\
+    \ and part > 0 and self.carry == (field, part)), 'carry between adjacent limbs')\n\
+    \        return ('sum', field, part, w)\n\n    def borrowed(self, a, b, with_borrow):\n\
+    \        require(a[0] == 'sum' and b[0] == 'input', 'unsigned overflow comparison')\n\
+    \        _, field, part, w = a\n        require(b[2:] == (self.fields[field][0]\
+    \ + part, w), 'overflow compares its own addend')\n        require((not with_borrow\
+    \ and part == 0) or\n                (with_borrow and part > 0 and self.carry\
+    \ == (field, part)), 'whole-field subtraction borrow')\n        return (field,\
+    \ part+w)\n\n    def panic_path(self, code, start, library):\n        pc = start\n\
+    \        path = set()\n        while pc in code and pc not in path:\n      \
+    \      path.add(pc)\n            ins, m, ops, nxt = code[pc]\n            if\
+    \ m == 'call':\n                require(library.get(ins) == {PANIC}, 'failure\
+    \ must call the linked addition-overflow panic')\n                self.visited.update(path)\n\
+    \                return\n            if m == 'jmp' and len(ops) == 1 and ops[0][0]\
+    \ == 'imm':\n                nxt = ops[0][1]\n            elif m != 'nop':\n\
+    \                require(m in ('mov','movabs') and len(ops) == 2 and ops[0][:2]\
+    \ == ('reg','rdi') and\n                        ops[0][-1] == 8 and ops[1][0]\
+    \ == 'imm', 'panic location materialization')\n            pc = nxt\n      \
+    \  raise Unproved('unterminated overflow path')\n\n    def run(self, code, function,\
+    \ library):\n        pc, normal = function, set()\n        while pc in code\
+    \ and pc not in normal:\n            normal.add(pc)\n            self.visited.add(pc)\n\
+    \            _, m, op, nxt = code[pc]\n            if m in ('mov','movabs','movdqa','movdqu','movups','movaps'):\n\
+    \                if m in ('movdqa','movaps'):\n                    for operand\
+    \ in op:\n                        if operand[0] == 'mem':\n                \
+    \            area, off = self.address(operand)\n                           \
+    \ require(area != 'stack' and self.align >= 16 and off % 16 == 0, 'aligned SIMD\
+    \ move')\n                require(len(op) == 2 and (op[0][-1] == op[1][-1] or\
+    \ op[1][0] == 'imm'), 'move width')\n                self.write(op[0], self.read(op[1]))\n\
+    \            elif m in ('add','sub') and op[0][:2] == ('reg','rsp') and op[1][0]\
+    \ == 'imm':\n                amount = op[1][1] * (1 if m == 'add' else -1)\n\
+    \                sp = self.regs['rsp'][1][2] + amount\n                require(op[0][-1]\
+    \ == 8 and -65536 <= sp <= 0, 'private frame extent')\n                self.write(op[0],\
+    \ ('ptr', 'stack', sp))\n                self.carry = None\n            elif\
+    \ m in ('add','adc'):\n                a, b = map(self.read, op)\n         \
+    \       value = self.add_pieces(a, b, m == 'adc')\n                self.write(op[0],\
+    \ value)\n                self.carry = (value[1], value[2] + value[3])\n   \
+    \         elif m in ('paddb','paddw','paddd','paddq'):\n                width\
+    \ = {'paddb':1, 'paddw':2, 'paddd':4, 'paddq':8}[m]\n                a, b =\
+    \ map(self.read, op)\n                require(a[0] == b[0] == 'input' and a[3]\
+    \ == b[3] == 16, 'full packed input')\n                if op[1][0] == 'mem':\n\
+    \                    require(self.align >= 16 and b[2] % 16 == 0, 'packed arithmetic\
+    \ alignment')\n                parts = [self.add_pieces(('input', a[1], a[2]+i,\
+    \ width),\n                                         ('input', b[1], b[2]+i,\
+    \ width), False) for i in range(0,16,width)]\n                self.write(op[0],\
+    \ ('lanes', parts))\n            elif m in ('cmp','sub','sbb'):\n          \
+    \      a,b = map(self.read, op)\n                self.carry = self.borrowed(a,b,m\
+    \ == 'sbb')\n                if m != 'cmp':\n                    self.write(op[0],\
+    \ ('discarded-difference',))\n            elif m in ('jb','jae'):\n        \
+    \        require(self.carry is not None and op[0][0] == 'imm', 'known unsigned\
+    \ branch')\n                field, bits = self.carry\n                require(self.fields[field][1]\
+    \ == bits and field not in self.checked and not self.initialized,\n        \
+    \                'unique, full-field overflow check before initialization')\n\
+    \                self.checked.append(field)\n                target = op[0][1]\n\
+    \                self.panic_path(code, target if m == 'jb' else nxt, library)\n\
+    \                nxt = nxt if m == 'jb' else target\n            elif m == 'jmp':\n\
+    \                require(op[0][0] == 'imm', 'direct jump')\n               \
+    \ nxt = op[0][1]\n            elif m == 'ret':\n                require(not\
+    \ op and (self.in_place or self.regs.get('rax') == (8, ('ptr','result',0)))\
+    \ and\n                        self.regs.get('rsp') == (8, ('ptr','stack',0)),\
+    \ 'return with restored frame and result')\n                expected = set().union(*(set(range(off,off+n))\
+    \ for off,n,_ in self.fields.values()))\n                require(self.initialized\
+    \ == expected, 'all named fields initialized')\n                require(all(addr\
+    \ in self.visited or row[1] == 'nop' for addr,row in code.items()),\n      \
+    \                  'unexplained instructions outside the proved paths')\n  \
+    \              order = self.checked + sorted(set(self.fields) - set(self.checked))\n\
+    \                return [(index, self.fields[field][2], field in self.checked)\
+    \ for index,field in enumerate(order)]\n            else:\n                require(m\
+    \ == 'nop', 'unsupported transfer '+m)\n            pc = nxt\n        raise\
+    \ Unproved('control did not terminate in the result')\n\n\ndef transform(snapshot,\
+    \ binary):\n    out = {'record_sum_field': [], 'record_sum_gap': []}\n    for\
+    \ function, kind, document in snapshot['drc_record']:\n        if kind not in\
+    \ ('two-input-same-record','mutable-and-owned-record'):\n            continue\n\
+    \        try:\n            code = instructions(binary, function)\n         \
+    \   library = defaultdict(set)\n            for f, i, name in snapshot['asm_call_library']:\n\
+    \                if f == function:\n                    library[i].add(name)\n\
+    \            for f, i in snapshot['asm_call_library_conflict']:\n          \
+    \      if f == function:\n                    library.pop(i, None)\n       \
+    \     machine = RecordSum(layout(document), in_place=kind=='mutable-and-owned-record')\n\
+    \            out['record_sum_field'].extend((function, n, name, checked)\n \
+    \                                         for n, name, checked in machine.run(code,\
+    \ function, library))\n        except (Unproved, KeyError, ValueError, TypeError,\
+    \ IndexError) as error:\n            out['record_sum_gap'].append((function,\
+    \ str(error)))\n    return out\n\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- drc_record
+outputs:
+- record_sum_field
+- record_sum_gap
+phase: compute
+role: analysis
+vocabulary: []

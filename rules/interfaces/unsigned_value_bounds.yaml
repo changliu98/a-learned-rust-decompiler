@@ -1,0 +1,31 @@
+control: fixpoint
+group: recovery candidates
+guideline: 'Prove finite unsigned numeric bounds over recovered scalar machine expression
+  nodes. Positive constants, explicit 8/16/32/64-bit truncations and already proven
+  unsigned scalar load captures supply bounds. A scalar bitwise AND is bounded by
+  either operand after the existing physical-width conversion. This analysis never
+  removes an operand, changes evaluation order, proves a memory access or source
+  type, changes a node identity, or credits an unknown instruction. Only normal
+  successful scalar values are bounded; explicit unknown nodes and vector expressions
+  are excluded. Consumers must preserve the original operand evaluation and low
+  bits when exploiting numeric bounds. Also prove when a scalar AND can use a u64
+  intermediate: at least one operand is bounded to the original machine width, so
+  the widened operation cannot expose high bits from the other operand. Physical
+  width metadata and all downstream flags/comparisons remain unchanged. OR and XOR
+  require both operands to be bounded for a smaller result bound or a wider evaluation
+  intermediate; the one-sided AND proof remains unchanged.'
+inputs:
+- rec_edge
+- rec_node
+- rec_unknown_node
+- rec_value
+outputs:
+- scalar_unsigned_bound
+- scalar_word_and
+- scalar_word_bitwise
+phase: compute
+role: analysis
+vocabulary:
+- ub_limit
+- ub_scalar_width
+- ub_union_bitwise

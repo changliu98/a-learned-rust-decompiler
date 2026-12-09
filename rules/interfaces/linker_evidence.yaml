@@ -1,0 +1,144 @@
+control: fixpoint
+group: calls and library effects
+guideline: 'Read raw stripped ELF dynamic relocation records, initial GOT words,
+  .rela.plt ordinal positions, and .plt header address. In Datalog, resolve direct
+  external transfers through the pinned x86-64 conventional PLT only when both ordinal
+  layout and GOT initial pointer agree (16-byte entry, 6-byte first jump). Resolve
+  RIP-relative indirect transfers by relocation address. Join mangled symbols to
+  pinned library_function for demangled library identity. No callee bodies or source-record
+  identities are read; unresolved bindings stay absent. Export asm_transfer_diverges(Function,Instruction,LibraryName)
+  only for listed pinned library signatures returning never. This proves absence
+  of a normal return, not panic text, unwinding effects or allocation semantics.
+  Raw decoded CFG edges remain unchanged. Track named relocation-slot function pointers
+  through full64 GPR MOV loads and copies over the ordinary assembly CFG. asm_indirect_target(Function,Instruction,Register,Symbol)
+  witnesses a unique known symbol at a register-indirect call or external tail jump.
+  Every entry register starts explicitly unknown; partial and unsupported writes
+  and SysV caller-save clobbers introduce unknown alternatives. Known and unknown
+  predecessors or differing symbols reject a target; callee-saved copies survive
+  calls. Segmented or non-64-bit loads, arbitrary memory reloads, pointer arithmetic
+  and unnamed local targets remain unresolved. This shares the existing loader-binding
+  assumption of RIP-relative transfers and does not recover callee bodies, source
+  signatures, bulk-copy semantics or ownership. Recovery remains Datalog; no source
+  labels or addresses are embedded. Shared divergence includes the ten arithmetic
+  panic helpers already modeled for constant messages in scalar recovery, and core::panicking::panic_bounds_check.
+  The pinned core/src/panicking.rs declarations return never. Match exact identified
+  library names only; arbitrary panic-like names, unknown calls and returning functions
+  remain unclassified. This removes normal continuations for all ordinary-CFG consumers
+  without inferring unwinding effects, bounds-check payload text, initialization,
+  ownership or source types. Scalar panic expressions remain independently owned
+  by scalar_recovery. Private register-symbol propagation is restricted to the backward
+  dependency closure of register-indirect call and external tail-jump operands.
+  Demand follows every original assembly CFG predecessor, full64 MOV source, and
+  unchanged-register dependency, independently of symbol values and conflict selection.
+  Entry unknowns, unsupported writes, SysV caller-save clobbers, cyclic paths and
+  every reaching symbol alternative remain at demanded coordinates. This preserves
+  all exported call/tail/indirect symbol, library and divergence facts while removing
+  private states no consumer reads. New consumers of private register states must
+  extend demand. No divergence cut, callee-body access, source-type or call-semantics
+  inference is added. Exact pinned core::panicking::panic_fmt, panic_nounwind_fmt
+  and panic declarations also return never. These identities exclude only ordinary
+  continuations in consumers; they do not recover their messages, formatting arguments,
+  cleanup effects or abort-versus-unwind behavior. Unknown and returning transfers
+  remain conservative. Share the ordinary CFG after resolving divergence: asm_ordinary_diverges(Function,Instruction)
+  projects the existing named never-returning transfer evidence; asm_ordinary_edge(Function,Instruction,Kind,Successor)
+  retains exactly asm_edge except edges from such transfers; asm_ordinary_reachable(Function,Instruction)
+  is entry reachability on those edges. Edges themselves are not reachability-filtered:
+  disconnected components, alternate entrances and cycles remain visible for conservative
+  checks. Unknown and returning calls keep their successors. Raw asm_edge, raw asm_reachable
+  and linker symbol propagation are unchanged. These shared rows replace identical
+  private projections and fixed points in stack_evidence, stack_origin, borrow_evidence
+  and wide_evidence, adding no source, call, unwind or instruction semantics. Private
+  register-target propagation now stores only instruction-entry states and demands.
+  Each load, copy, preservation or unknown/clobber transfer goes directly across
+  every original asm_edge. The eliminated link_reg_out and link_reg_need_out relations
+  were private projections with no independent consumer. Entry unknowns, all predecessors
+  and cyclic paths, loader assumptions, raw reachability guards, conflict rejection
+  and every exported relation retain their previous semantics. This reduces intermediate
+  dataflow states only; it adds no target, call, type or source inference. Export
+  every raw relocation destination as elf_link_relocation_site(Slot), without filtering
+  by symbol or relocation kind, so immutable byte consumers can reject relocated
+  sections. This is ELF metadata only, not a runtime value or call summary. Raw
+  ELF section kinds are exported as elf_link_section_type; they carry no relocation
+  or source interpretation. Pinned core/src/slice/index.rs:36-75 declares slice_index_fail(start,end,len)
+  with track_caller and never return; the verified rustc 1.99 LLVM and assembly
+  calls confirm three usize words plus hidden Location. Its exact identified library
+  call/tail has no ordinary continuation. This adds no payload reconstruction or
+  source-location claim. Export asm_relocation_load(Function,Instruction,Register,Slot,Symbol)
+  for full64 unsegmented RIP-relative MOV loads of a unique named relocation whose
+  entire pointer slot lies in initialized binary data. Exclude rsp destinations.
+  This proves a pure loader-slot read, not its runtime numeric address, a source
+  type, or callee effects; consumers must not reuse a prior destination value. Pinned
+  core/src/result.rs:1870, alloc/src/alloc.rs:635 and core/src/panicking.rs:364
+  declare core::result::unwrap_failed, alloc::alloc::handle_alloc_error and core::panicking::panic_in_cleanup
+  with never return. Exact identified calls or tail transfers therefore have no
+  ordinary continuation. This excludes synthetic fallthroughs from all shared ordinary-CFG
+  consumers, without reconstructing Debug payloads, allocation hooks, abort versus
+  unwind behavior, cleanup effects or source types. The unresolved transfer itself
+  remains visible to recovery. Unknown and returning calls retain all continuations
+  and clobbers. Export asm_ordinary_multi_predecessor(Function,Instruction) for
+  two distinct predecessor instructions in asm_ordinary_edge. Preserve the existing
+  divergence cuts and all disconnected components and cycles. Multiple edge kinds
+  from one source are one predecessor. This shared merge witness is distinct from
+  raw asm_multi_predecessor and adds no semantics. Export asm_call_library_conflict(Function,Instruction)
+  and asm_call_symbol_conflict(Function,Instruction) for at least two distinct identities
+  in asm_call_library or asm_call_symbol respectively. These are separate call-only
+  conflict predicates, not proof that an absent or singleton target is valid, and
+  do not compare a symbol with a library name or include tail transfers. Consumers
+  retain their existing required identity, address, reachability, and wrong-library
+  checks. The predicates factor identical self-joins without changing call targets,
+  divergence, effects, types, or source semantics. Shared evidence definitions:
+  asm_ordinary_diverges: The shared projection of decoded transfer divergence. It
+  is independent of recovery support and jump-table discovery. elf_readonly_span_relocated:
+  A relocation site anywhere in this readonly initialized data span. Keep the exact
+  half-open bound and span identity; no pointer-target or RELR inference. Consume
+  shared evidence with the same existential and boundary semantics as the previous
+  private definitions: asm_has_successor. All additional admission and safety guards
+  remain in their consumers. Export link_target(Address,Symbol) for contextual consumers
+  with its existing exact relocation-order, initial-GOT and dynamic-symbol guards;
+  consumers must reject ambiguous symbols and independently identify library effects.'
+inputs:
+- asm_edge
+- asm_entry
+- asm_has_memory_segment
+- asm_has_successor
+- asm_inst
+- asm_op_mem
+- asm_op_reg
+- asm_reachable
+- asm_write
+- capstone_entry
+- capstone_flow
+- capstone_operand_memory_register
+- capstone_reference
+- capstone_x86
+- data_span
+- elf_link_dynamic_target
+- elf_link_got_word
+- elf_link_plt_header
+- elf_link_plt_order
+- elf_link_relocation
+- elf_link_relocation_site
+- elf_link_section_type
+- library_function
+outputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_indirect_target
+- asm_ordinary_diverges
+- asm_ordinary_edge
+- asm_ordinary_multi_predecessor
+- asm_ordinary_reachable
+- asm_relocation_load
+- asm_tail_library
+- asm_tail_symbol
+- asm_transfer_diverges
+- elf_readonly_span_relocated
+- link_target
+phase: compute
+role: analysis
+vocabulary:
+- link_diverging_library
+- link_load_conflict
+- link_reg_caller_saved

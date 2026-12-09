@@ -1,0 +1,149 @@
+control: imperative
+group: source type hypotheses
+guideline: Retain exact declared nongeneric record identity, field names, unsigned
+  primitive types and physical offsets when two by-value inputs and the result share
+  that type. The concrete impl self type supplies an in-scope spelling. No field
+  operation, Copy trait, body behavior or target instruction origin is inferred.
+  Consumers must independently match every binary-proved physical field and complete
+  operation.
+implementation:
+  inputs:
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+  language: python
+  outputs:
+    drc_record:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Transport declared plain-record identity without claiming body\
+    \ semantics.\n\nA consumer must independently prove every operation and physical\
+    \ field offset.\nThe literal impl type is a source spelling in the original\
+    \ item's module.\n\"\"\"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\n\
+    PATH = IDENT + r\"(?:::\" + IDENT + r\")*\"\nUNSIGNED = {\"u8\":1,\"u16\":2,\"\
+    u32\":4,\"u64\":8,\"u128\":16,\"usize\":8}\n\ndef transform(snapshot, binary=None):\n\
+    \    result={\"drc_record\":[]}\n    types={row[0]:row[1:] for row in snapshot.get(\"\
+    declared_type\",())}\n    fields={}\n    for t,index,name,field,offset,size,access\
+    \ in snapshot.get(\"declared_field\",()):\n        fields.setdefault(t,[]).append((index,name,field,offset,size,access))\n\
+    \    params={}\n    for f,index,name,t,text in snapshot.get(\"declared_param\"\
+    ,()):\n        params.setdefault(f,[]).append((index,name,t,text))\n    returns={}\n\
+    \    for f,t,text in snapshot.get(\"declared_result\",()):\n        returns.setdefault(f,[]).append((t,text))\n\
+    \    owners={}\n    for f,kind,header in snapshot.get(\"declared_impl\",()):\n\
+    \        owners.setdefault(f,[]).append((kind,header))\n    arguments={(t,i):arg\
+    \ for t,i,arg in snapshot.get(\"declared_type_arg\",())}\n    args={t for t,i\
+    \ in arguments}\n    for f,parameters in params.items():\n        parameters=sorted(parameters)\n\
+    \        if [p[0] for p in parameters] != [0,1]:\n            continue\n   \
+    \     node=parameters[0][2];return_types=returns.get(f,())\n        kind_of_record=\"\
+    two-input-same-record\"\n        if (types.get(node,(None,))[0]==\"&mut\" and\
+    \ arguments.get((node,0))==parameters[1][2]\n                and (not return_types\
+    \ or len(return_types)==1 and types.get(return_types[0][0],(None,None))[1]==\"\
+    ()\")):\n            node=parameters[1][2];kind_of_record=\"mutable-and-owned-record\"\
+    \n        elif parameters[1][2]!=node or len(return_types)!=1 or return_types[0][0]!=node:\n\
+    \            continue\n        ty=types.get(node)\n        if ty is None or\
+    \ ty[0] != \"struct\" or node in args or ty[2] <= 0:\n            continue\n\
+    \        # Restrict to a concrete nongeneric self type that is actually in scope\n\
+    \        # in the original module; never guess a crate name from a debug path.\n\
+    \        if len(owners.get(f,())) != 1:\n            continue\n        kind,header=owners[f][0]\n\
+    \        pattern=(r\"impl\\s+(\"+IDENT+r\")\" if kind==\"inherent\" else\n \
+    \                r\"impl\\s+\"+PATH+r\"\\s+for\\s+(\"+IDENT+r\")\" if kind==\"\
+    trait\" else \"\")\n        match=re.fullmatch(pattern,header.strip()) if pattern\
+    \ else None\n        if match is None:\n            continue\n        spelling=match[1]\n\
+    \        if not (ty[1]==spelling or ty[1].endswith(\"::\"+spelling)):\n    \
+    \        continue\n        rows=sorted(fields.get(node,()))\n        if not\
+    \ rows or [r[0] for r in rows] != list(range(len(rows))):\n            continue\n\
+    \        accepted=[]\n        for index,name,field,offset,size,access in rows:\n\
+    \            primitive=types.get(field)\n            if (re.fullmatch(IDENT,name)\
+    \ is None or\n                name in (\"self\",\"Self\",\"super\",\"crate\"\
+    ) or primitive is None or\n                primitive[0] != \"primitive\" or\
+    \ primitive[1] not in UNSIGNED or\n                primitive[2] != size or UNSIGNED[primitive[1]]\
+    \ != size or\n                not 0 <= offset < offset+size <= ty[2]):\n   \
+    \             break\n            accepted.append(dict(index=index,name=name,type=primitive[1],\n\
+    \                                 offset=offset,size=size,access=access))\n\
+    \        if len(accepted) != len(rows) or len({r[\"name\"] for r in accepted})\
+    \ != len(rows):\n            continue\n        occupied=set()\n        for row\
+    \ in accepted:\n            occupied.update(range(row[\"offset\"],row[\"offset\"\
+    ]+row[\"size\"]))\n        if sum(r[\"size\"] for r in accepted) != len(occupied):\n\
+    \            continue\n        evidence=dict(protocol=\"declared-plain-record-v1\"\
+    ,spelling=spelling,\n                      size=ty[2],align=ty[3],fields=accepted,\n\
+    \                      boundary=\"two by-value parameters and result share this\
+    \ exact declared struct type\",\n                      limitation=\"no operation,\
+    \ arithmetic, Copy trait or instruction origin is inferred\")\n        if any(row[\"\
+    access\"] not in (\"\",\"public\",\"protected\",\"private\") for row in accepted):\n\
+    \            continue\n        lines=[\"declared-plain-record-v1\", \"spelling\\\
+    t\"+spelling,\n               \"size\\t\"+str(ty[2]), \"align\\t\"+str(ty[3])]\n\
+    \        lines.extend(\"field\\t\"+\"\\t\".join(str(row[key]) for key in\n \
+    \                    (\"index\",\"name\",\"type\",\"offset\",\"size\",\"access\"\
+    )) for row in accepted)\n        result[\"drc_record\"].append((f,kind_of_record,\"\
+    \\n\".join(lines)))\n    return result\n\n"
+inputs:
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+outputs:
+- drc_record
+phase: compute
+role: analysis
+vocabulary: []

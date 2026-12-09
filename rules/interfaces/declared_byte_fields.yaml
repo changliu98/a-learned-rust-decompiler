@@ -1,0 +1,168 @@
+control: imperative
+group: source type hypotheses
+guideline: Transport exact declared shared/mutable input spelling, initialized named
+  bool/u8/i8 field offsets and Option<i32> result identity. Traverse only by-value
+  struct fields with in-scope visibility; overlapping or missing byte projections
+  remain unavailable. No body, field operation, effect or instruction origin is
+  inferred. A consumer must retain an independently proved complete calculation
+  and match every physical read.
+implementation:
+  inputs:
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+  language: python
+  outputs:
+    dbf_record:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Declared initialized byte fields for one borrowed input and Option<i32>.\n\
+    \nOnly interface/type/layout evidence is transported. The consumer must prove\n\
+    the whole calculation and match every original byte read independently.\n\"\"\
+    \"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\nPATH = IDENT + r\"(?:::\"\
+    \ + IDENT + r\")*\"\nKEYWORDS = set(\"abstract as async await become box break\
+    \ const continue crate do dyn else enum extern false final fn for gen if impl\
+    \ in let loop macro match mod move mut override priv pub ref return self Self\
+    \ static struct super trait true try type typeof union unsafe unsized use virtual\
+    \ where while yield\".split())\n\n\ndef field_identifier(name):\n    if (re.fullmatch(IDENT,\
+    \ name) is None or re.fullmatch(r\"__[0-9]+\", name) is not None\n         \
+    \   or name in (\"self\", \"Self\", \"super\", \"crate\")):\n        return\
+    \ None\n    return (\"r#\" if name in KEYWORDS else \"\") + name\n\n\ndef transform(snapshot,\
+    \ binary=None):\n    result = {\"dbf_record\": []}\n    types = {row[0]: tuple(row[1:])\
+    \ for row in snapshot.get(\"declared_type\", ())}\n    args, fields, params,\
+    \ returns, owners = {}, {}, {}, {}, {}\n    for owner, index, argument in snapshot.get(\"\
+    declared_type_arg\", ()):\n        args.setdefault(owner, []).append((index,\
+    \ argument))\n    for owner in args:\n        args[owner].sort()\n    for owner,\
+    \ index, name, field, offset, size, access in snapshot.get(\"declared_field\"\
+    , ()):\n        fields.setdefault(owner, []).append((index, name, field, offset,\
+    \ size, access))\n    for function, index, name, node, text in snapshot.get(\"\
+    declared_param\", ()):\n        params.setdefault(function, []).append((index,\
+    \ node, text))\n    for function, node, text in snapshot.get(\"declared_result\"\
+    , ()):\n        returns.setdefault(function, []).append(node)\n    for function,\
+    \ kind, header in snapshot.get(\"declared_impl\", ()):\n        owners.setdefault(function,\
+    \ []).append((kind, header))\n\n    def single_arg(node):\n        values =\
+    \ args.get(node, ())\n        return values[0][1] if len(values) == 1 and values[0][0]\
+    \ == 0 else None\n\n    for function, parameters in params.items():\n      \
+    \  if len(parameters) != 1 or parameters[0][0] != 0 or len(returns.get(function,\
+    \ ())) != 1:\n            continue\n        _, borrowed, text = parameters[0]\n\
+    \        ref_type = types.get(borrowed)\n        if ref_type is None or ref_type[0]\
+    \ not in (\"&\", \"&mut\") or ref_type[2:] != (8, 8):\n            continue\n\
+    \        root = single_arg(borrowed)\n        root_type = types.get(root)\n\
+    \        if (root_type is None or root_type[0] != \"struct\" or root in args\
+    \ or\n                not 0 < root_type[2] <= 65536 or root_type[3] <= 0):\n\
+    \            continue\n        returned = returns[function][0]\n        return_type,\
+    \ payload = types.get(returned), types.get(single_arg(returned))\n        if\
+    \ (return_type is None or return_type[:3] != (\"enum\", \"core::option::Option<i32>\"\
+    , 8) or\n                payload is None or payload[:3] != (\"primitive\", \"\
+    i32\", 4)):\n            continue\n        prefix = \"&mut \" if ref_type[0]\
+    \ == \"&mut\" else \"&\"\n        root_owned = False\n        if text.strip()\
+    \ in (\"&self\", \"&mut self\"):\n            if text.strip() != prefix + \"\
+    self\" or len(owners.get(function, ())) != 1:\n                continue\n  \
+    \          kind, header = owners[function][0]\n            pattern = (r\"impl\\\
+    s+(\" + IDENT + r\")\" if kind == \"inherent\" else\n                      \
+    \ r\"impl\\s+\" + PATH + r\"\\s+for\\s+(\" + IDENT + r\")\" if kind == \"trait\"\
+    \ else \"\")\n            match = re.fullmatch(pattern, header.strip()) if pattern\
+    \ else None\n            if match is None:\n                continue\n     \
+    \       spelling = match[1]\n            root_owned = True\n        else:\n\
+    \            # The declared parameter's own spelling is already in the target\n\
+    \            # context. No arbitrary shortened nominal path is invented.\n \
+    \           match = re.fullmatch(IDENT + r\"\\s*:\\s*\" + re.escape(prefix)\
+    \ + r\"(\" + PATH + r\")\", text.strip())\n            if match is None:\n \
+    \               continue\n            spelling = match[1]\n        if not (root_type[1]\
+    \ == spelling or root_type[1].endswith(\"::\" + spelling)):\n            continue\n\
+    \        pending = [(root, (), 0, frozenset())]\n        selected = []\n   \
+    \     visits = 0\n        while pending and visits < 256:\n            node,\
+    \ path, base, seen = pending.pop()\n            visits += 1\n            ty\
+    \ = types.get(node)\n            if ty is None or ty[0] != \"struct\" or node\
+    \ in seen or len(path) >= 16:\n                continue\n            for index,\
+    \ name, field, offset, size, access in sorted(fields.get(node, ())):\n     \
+    \           ident, child = field_identifier(name), types.get(field)\n      \
+    \          if (ident is None or child is None or size <= 0 or size != child[2]\
+    \ or\n                        not 0 <= offset < offset + size <= ty[2] or\n\
+    \                        base + offset + size > root_type[2] or\n          \
+    \              ((path or not root_owned) and access != \"public\")):\n     \
+    \               continue\n                child_path, child_offset = path +\
+    \ (ident,), base + offset\n                if child[0] == \"primitive\" and\
+    \ child[1] in (\"bool\", \"u8\", \"i8\") and size == 1:\n                  \
+    \  # All valid values of these types have a fully specified\n              \
+    \      # byte representation. No padding or private library data.\n        \
+    \            selected.append((\".\".join(child_path), child_offset, child[1]))\n\
+    \                elif child[0] == \"struct\":\n                    pending.append((field,\
+    \ child_path, child_offset, seen | {node}))\n        if (pending or not selected\
+    \ or len({row[0] for row in selected}) != len(selected) or\n               \
+    \ len({row[1] for row in selected}) != len(selected)):\n            continue\n\
+    \        lines = [\"declared-readable-byte-fields-v1\", \"input\\t\" + prefix\
+    \ + spelling,\n                 \"size\\t\" + str(root_type[2]), \"result\\\
+    t::core::option::Option<i32>\"]\n        lines.extend(\"field\\t\" + \"\\t\"\
+    .join(str(value) for value in row) for row in sorted(selected))\n        result[\"\
+    dbf_record\"].append((function, \"\\n\".join(lines)))\n    return result\n"
+inputs:
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+outputs:
+- dbf_record
+phase: compute
+role: analysis
+vocabulary: []

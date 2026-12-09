@@ -1,0 +1,16 @@
+control: fixpoint
+group: calls and library effects
+guideline: Associate each asm_target with the pinned standard library observation
+  for positive overflow in same-width unsigned-to-signed TryFrom followed by Result::unwrap.
+  For widths 8, 16, 32 and 64, rustc 1.99.0 produced the same owned String at the
+  unsigned maximum. Keep its exact UTF-8 text. Consumers establish the operand range,
+  transfer, panic payload and cleanup from target evidence before selecting a conversion.
+inputs:
+- asm_target
+outputs:
+- primitive_conversion_panic
+phase: compute
+role: analysis
+vocabulary:
+- pc_integer_pair
+- pc_positive_overflow_payload

@@ -1,0 +1,100 @@
+control: fixpoint
+group: stack and control flow
+guideline: Recover finite assembly-only stack coordinates before borrow and scalar
+  recovery. asm_stack_access(Function,Instruction,Operand,Slot,EntryFrame,Displacement,Bits)
+  retains the existing private RSP-relative address evidence with stable entry/slot
+  identities; asm_stack_pointer(Function,Instruction,Base,EntryOffset) is a unique
+  preinstruction coordinate. asm_stack_push/pop(Function,Instruction,Register) name
+  decoded full64 non-rsp forms with synthetic memory operand 1. Constant acyclic
+  adjustments and returning near CALL preserve caller coordinates. Unknown or cyclic
+  writes, ambiguous joins, segmented/indexed accesses and addresses reaching the
+  return address remain unsupported. The ordinary graph excludes asm_transfer_diverges,
+  including pinned constant-arithmetic panics and bounds-check panics. Stack propagation
+  and cycle guards share that graph; the duplicate private panic vocabulary and
+  propagation-only veto have been removed. These are address facts only, never content
+  preservation, no-escape, alias, source-type or bounds proofs. Scalar consumers
+  retain their previous unknown effects and overlapping-store invalidation. This
+  factors the existing Datalog graph without adding a recovery hypothesis or reading
+  any source identity. Full64 MOV rbp,rsp may establish a frame-pointer snapshot
+  of a unique known entry-relative RSP coordinate. Track all RBP definition identities
+  through the ordinary graph, including explicit unknown entry/unsupported-write
+  identities; ambiguous joins reject access. Only unsegmented, unindexed, full-address-width
+  RBP memory within the current known RSP frame/red-zone and below the return address
+  gains asm_stack_access. RBP/RSP aliases share entry-frame offset/width slot identities.
+  Partial writes, arithmetic, restored RBP values, unknown RSP and conflicting definitions
+  remain unsupported. No stack restoration, source-type, ownership, lifetime, no-escape
+  or content-preservation proof is added; downstream overlap, unknown-call and alias
+  invalidation remains unchanged. The private frame snapshot analysis is enabled
+  only when both a full64 MOV rbp,rsp capture and a full64 RBP memory base exist,
+  independently of recovered offsets. With no possible capture, no relative RBP
+  coordinate can be proved; this gate avoids unused analysis. The identical ordinary
+  CFG is consumed directly from linker_evidence as asm_ordinary_edge and, where
+  needed, asm_ordinary_reachable. Private edge, divergence and reachability aliases
+  are removed. Edges include disconnected instructions and cycles, so cycle guards
+  and predecessor conflicts keep the same domain; ordinary reachability alone starts
+  at asm_entry. This changes no origin, copy, clobber, source-type or instruction-semantics
+  rule. Private RSP/RBP definitions now transfer directly across each ordinary CFG
+  edge into the successor entry-state relation. The redundant stk_sp_after and stk_bp_after
+  projections are eliminated. Every write identity, entry seed, preservation guard,
+  predecessor alternative, disconnected write, cyclic path and coordinate/ambiguity
+  check is unchanged; no public relation or address/content semantics changes. Consume
+  shared assembly/linker guard projections instead of duplicate private predicates.
+  Nonzero raw segment IDs, presence of any normalized index, any nonzero legacy
+  prefix byte, and distinct call-library/call-symbol identities keep their exact
+  original domains wherever used here. Other prefix policies, zero-sentinel requirements,
+  wrong-library/address conflicts, reachability guards and semantic checks remain
+  unchanged. Allocator identity acceptance, where used, requires absence of both
+  independent call conflict predicates. This is a syntactic factoring only; it adds
+  no instruction, call, source-type, safety or origin claim. Full64 LEA/MOV snapshots
+  of a known RSP or existing unique RBP frame coordinate may flow through full64
+  MOV copies in other GPRs. Backward demand and finite seed identities keep explicit
+  unknown entry, partial/unsupported/arithmetic writes, caller-saved call clobbers
+  and every ordinary CFG predecessor. Only complete coordinate agreement across
+  all reaching definitions admits an unindexed, unsegmented, 64-bit-address memory
+  access of 1..64 bits within the current known frame/red-zone and strictly below
+  the return address. Copy cycles are finite because offsets are computed only at
+  direct RSP/RBP captures, never recursively. No stack-spilled addresses, pointer
+  arithmetic, incoming-pointer nonalias, escape, initialization, content, ownership,
+  lifetime or source type is inferred. Existing call/store/overlap invalidation
+  remains downstream. asm_stack_access_origin(Function,Instruction,Operand,OriginInstruction)
+  carries accepted capture/copy setup to used scalar memory nodes, never to root-only
+  coverage. A separately validated single-entry page-probe loop supplies a unique
+  exit-only stack coordinate. Its body stays cyclic and has no fixed offset. Carry
+  its target-only allocation origins through subsequent proved stack coordinates
+  and used stack accesses; infer no whole-frame initialization or escaping pointer
+  semantics. SysV x86-64 unwinding resumes a landing pad with RSP equal to the unwound
+  callee CFA, which the psABI defines as the caller RSP before CALL, and restores
+  callee-saved RBP from the callee CFI. Each exact LSDA call-site edge (fcu_edge)
+  therefore carries the call's pre-instruction RSP/RBP coordinate identity to its
+  landing, and disagreeing identities stay ambiguous. This is an address coordinate
+  only; no register value, alias snapshot, slot content, initialization or call
+  outcome reaches the landing pad.
+inputs:
+- asm_entry
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_ordinary_edge
+- asm_target
+- asm_write
+- capstone_x86
+- fcu_edge
+- stack_probe_exit_edge
+- stack_probe_member
+- stack_probe_summary
+outputs:
+- asm_stack_access
+- asm_stack_access_origin
+- asm_stack_pointer
+- asm_stack_pop
+- asm_stack_push
+phase: compute
+role: analysis
+vocabulary:
+- stk_alias_caller_saved
+- stk_alias_capture_base
+- stk_alias_register

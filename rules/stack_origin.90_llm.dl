@@ -1,0 +1,675 @@
+# Private transfers compose directly with their sole CFG propagation consumers.
+# Entry demand and state retain every predecessor, write, copy and unknown.
+# Exact incoming SysV words through full64 private stack spills and reloads.
+# This stage is independent of source types and grouping origins.
+sv_abi("rdi").
+
+sv_abi("rsi").
+
+sv_abi("rdx").
+
+sv_abi("rcx").
+
+sv_abi("r8").
+
+sv_abi("r9").
+
+sv_caller_saved("rax").
+
+sv_caller_saved("rdi").
+
+sv_caller_saved("rsi").
+
+sv_caller_saved("rdx").
+
+sv_caller_saved("rcx").
+
+sv_caller_saved("r8").
+
+sv_caller_saved("r9").
+
+sv_caller_saved("r10").
+
+sv_caller_saved("r11").
+
+sv_plain("mov").
+
+sv_plain("movabs").
+
+sv_plain("movzx").
+
+sv_plain("movsx").
+
+sv_plain("movsxd").
+
+sv_plain("lea").
+
+sv_plain("nop").
+
+sv_plain("add").
+
+sv_plain("sub").
+
+sv_plain("adc").
+
+sv_plain("sbb").
+
+sv_plain("inc").
+
+sv_plain("dec").
+
+sv_plain("xor").
+
+sv_plain("and").
+
+sv_plain("or").
+
+sv_plain("not").
+
+sv_plain("neg").
+
+sv_plain("shl").
+
+sv_plain("sal").
+
+sv_plain("shr").
+
+sv_plain("sar").
+
+sv_plain("rol").
+
+sv_plain("ror").
+
+sv_plain("imul").
+
+sv_plain("mul").
+
+sv_plain("idiv").
+
+sv_plain("div").
+
+sv_plain("cqo").
+
+sv_plain("cdq").
+
+sv_plain("cdqe").
+
+sv_plain("cwd").
+
+sv_plain("cbw").
+
+sv_plain("cwde").
+
+sv_plain("cmp").
+
+sv_plain("test").
+
+sv_plain("xchg").
+
+sv_plain("bswap").
+
+sv_plain("bsf").
+
+sv_plain("bsr").
+
+sv_plain("tzcnt").
+
+sv_plain("lzcnt").
+
+sv_plain("popcnt").
+
+sv_plain("cmova").
+
+sv_plain("cmovae").
+
+sv_plain("cmovb").
+
+sv_plain("cmovbe").
+
+sv_plain("cmove").
+
+sv_plain("cmovne").
+
+sv_plain("cmovg").
+
+sv_plain("cmovge").
+
+sv_plain("cmovl").
+
+sv_plain("cmovle").
+
+sv_plain("cmovns").
+
+sv_plain("cmovs").
+
+sv_plain("cmovno").
+
+sv_plain("cmovo").
+
+sv_plain("cmovnp").
+
+sv_plain("cmovp").
+
+sv_plain("seta").
+
+sv_plain("setae").
+
+sv_plain("setb").
+
+sv_plain("setbe").
+
+sv_plain("sete").
+
+sv_plain("setne").
+
+sv_plain("setg").
+
+sv_plain("setge").
+
+sv_plain("setl").
+
+sv_plain("setle").
+
+sv_plain("setns").
+
+sv_plain("sets").
+
+sv_plain("setno").
+
+sv_plain("seto").
+
+sv_plain("setnp").
+
+sv_plain("setp").
+
+sv_plain("jmp").
+
+sv_plain("ja").
+
+sv_plain("jae").
+
+sv_plain("jb").
+
+sv_plain("jbe").
+
+sv_plain("je").
+
+sv_plain("jne").
+
+sv_plain("jg").
+
+sv_plain("jge").
+
+sv_plain("jl").
+
+sv_plain("jle").
+
+sv_plain("jns").
+
+sv_plain("js").
+
+sv_plain("jno").
+
+sv_plain("jo").
+
+sv_plain("jnp").
+
+sv_plain("jp").
+
+sv_plain("jrcxz").
+
+sv_plain("ret").
+
+sv_plain("ud2").
+
+sv_plain("int3").
+
+sv_plain("clc").
+
+sv_plain("stc").
+
+sv_plain("cmc").
+
+sv_plain("movd").
+
+sv_plain("movq").
+
+sv_plain("movdqa").
+
+sv_plain("movdqu").
+
+sv_plain("movaps").
+
+sv_plain("movups").
+
+sv_plain("movapd").
+
+sv_plain("movupd").
+
+sv_plain("pxor").
+
+sv_plain("xorps").
+
+sv_plain("xorpd").
+
+# The pinned core implementation reads the byte slice and returns Option<usize>
+# in registers. It does not write caller memory. CALL's own stack/red-zone
+# effects remain explicit; this summary is not attached to arbitrary callees.
+sv_readonly_library("core::slice::memchr::memchr_aligned").
+
+# The C memcpy contract writes only its destination extent. Recover that extent
+# from a uniquely defined full64 stack address and an immediate size_t argument.
+# Register definition identities are finite; only one constant ADD may follow
+# the LEA/MOV-RSP base, so arithmetic cannot grow around a control-flow cycle.
+# Every partial write, other definition, caller-save clobber and incoming path
+# remains represented. The proof concerns normal-return memory effects only.
+sv_mc_arg("rdi").
+
+sv_mc_arg("rdx").
+
+sv_mc_size_width(32).
+
+sv_mc_size_width(64).
+
+# Pinned core/src/slice/memchr.rs:123-173 reads the shared slice and returns
+# Option<usize> in registers. It writes no caller memory. The existing unique
+# identity, caller-save, red-zone, unknown-RSP and alias guards still apply.
+sv_readonly_library("core::slice::memchr::memrchr_aligned").
+
+# Exact private-frame source extent for identified memcpy, independently of contents.
+# Reuse the destination/count reaching-definition analysis with a third argument.
+# Full-width LEA/MOV-RSP and at most one constant ADD are finite coordinate proofs.
+sv_mc_arg("rsi").
+
+sv_call(F,I) :- asm_inst(F,I,_,_,"call").
+
+# Only complete full64 reads introduce a tracked cell. Slot identity includes
+# the entry frame, offset and width; all overlap checks use byte coordinates.
+sv_reload(F,I,R,S) :- asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0), asm_stack_access(F,I,1,S,_,_,64), capstone_operand(I,1,_,"memory",8,A,_,_), band(A,1) = 1, band(A,2) = 0.
+
+sv_reload(F,I,R,S) :- asm_stack_pop(F,I,R), asm_stack_access(F,I,1,S,_,_,64).
+
+sv_slot(F,S,E,D) :- sv_reload(F,I,_,S), asm_stack_access(F,I,_,S,E,D,64).
+
+sv_enabled(F) :- sv_slot(F,_,_,_).
+
+sv_location(F,"reg",R) :- sv_enabled(F), sv_abi(R).
+
+sv_location(F,"reg",R) :- sv_enabled(F), asm_inst(F,I,_,_,_), asm_op_reg(I,_,R,_,_).
+
+sv_location(F,"reg",R) :- sv_enabled(F), asm_inst(F,I,_,_,_), asm_mem_reg(I,_,_,R,_,_), R != "".
+
+sv_location(F,"reg",R) :- sv_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,R,_,_).
+
+sv_stack_write(F,I,P,E,D,W) :- asm_stack_access(F,I,P,_,E,D,W), capstone_operand(I,P,_,"memory",_,A,_,_), band(A,2) = 2.
+
+sv_stack_write(F,I,1,E,D,64) :- asm_stack_push(F,I,_), asm_stack_access(F,I,1,_,E,D,64).
+
+sv_covered_write(F,I,P) :- sv_stack_write(F,I,P,_,_,_).
+
+# Non-stack/aliased, segmented, indexed, wide, or unlocated stores invalidate
+# every tracked cell. No no-escape or disjoint-address assumption is made.
+sv_memory_hazard(F,I) :- asm_inst(F,I,_,_,_), capstone_operand(I,P,_,"memory",_,A,_,_), band(A,2) = 2, not sv_covered_write(F,I,P).
+
+sv_memory_hazard(F,I) :- asm_inst(F,I,_,_,M), M != "lea", M != "nop", M != "call", capstone_operand(I,P,_,"memory",_,A,_,_), band(A,3) = 0.
+
+sv_classified(F,I) :- asm_inst(F,I,_,_,M), sv_plain(M).
+
+sv_classified(F,I) :- sv_call(F,I).
+
+sv_classified(F,I) :- asm_stack_push(F,I,_).
+
+sv_classified(F,I) :- asm_stack_pop(F,I,_).
+
+# Opaque instructions may have implicit memory or register effects.
+sv_opaque(F,I) :- asm_inst(F,I,_,_,_), not sv_classified(F,I).
+
+sv_copy(F,I,"reg",D,"reg",S) :- sv_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0).
+
+sv_copy(F,I,"reg",R,"stack",S) :- sv_reload(F,I,R,S), not sv_memory_hazard(F,I).
+
+sv_copy(F,I,"stack",S,"reg",R) :- sv_slot(F,S,_,_), asm_inst(F,I,_,_,"mov"), asm_stack_access(F,I,0,S,_,_,64), asm_op_reg(I,1,R,64,0), capstone_operand(I,0,_,"memory",8,A,_,_), band(A,2) = 2, not sv_memory_hazard(F,I).
+
+sv_copy(F,I,"stack",S,"reg",R) :- sv_slot(F,S,_,_), asm_stack_push(F,I,R), asm_stack_access(F,I,1,S,_,_,64).
+
+sv_copy_dest(F,I,K,L) :- sv_copy(F,I,K,L,_,_).
+
+sv_write(F,I,"reg",R) :- sv_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,R,_,_).
+
+sv_write(F,I,"reg",R) :- sv_enabled(F), sv_call(F,I), sv_caller_saved(R).
+
+sv_write(F,I,"stack",S) :- sv_stack_write(F,I,_,E,D,W), sv_slot(F,S,E,O), D * 8 < O * 8 + 64, O * 8 < D * 8 + W.
+
+sv_in(F,I,"reg",R,R) :- sv_need(F,I,"reg",R), asm_entry(F,I), sv_abi(R).
+
+sv_in(F,I,"reg",R,"unknown") :- sv_need(F,I,"reg",R), asm_entry(F,I), not sv_abi(R).
+
+sv_in(F,I,"stack",S,"unknown") :- sv_need(F,I,"stack",S), asm_entry(F,I).
+
+sv_conflict(F,I,S) :- sv_in(F,I,"stack",S,A), sv_in(F,I,"stack",S,B), A != B.
+
+# Export only a unique exact incoming word. Absence is not a value assertion:
+# consumers retain their existing unknown-write alternative for refused reloads.
+asm_stack_reload_origin(F,I,R,A) :- sv_reload(F,I,R,S), sv_in(F,I,"stack",S,A), sv_abi(A), not sv_conflict(F,I,S), not sv_memory_hazard(F,I).
+
+# Outside the current frame/red-zone or with unknown RSP, contents are unknown.
+# The sole liveness consumer already demands this exact stack coordinate.
+# Demand depends only on copies, writes and CFG, never on liveness or values.
+# Retain every demanded answer, including absence for unknown RSP/out-of-range.
+# Any future liveness consumer must also seed independent backward demand.
+sv_slot_live(F,I,S) :- sv_need(F,I,"stack",S), asm_stack_pointer(F,I,_,O), sv_slot(F,S,_,D), D >= O - 128.
+
+# Backward demand follows every predecessor and every full-copy dependency.
+# Explicit entry/clobber unknowns are never dropped from a demanded join.
+sv_need(F,I,"stack",S) :- sv_reload(F,I,_,S), asm_ordinary_reachable(F,I).
+
+sv_in(F,I,"stack",S,"unknown") :- sv_need(F,I,"stack",S), asm_ordinary_reachable(F,I), not sv_slot_live(F,I,S).
+
+sv_mc_enabled(F) :- sv_mc_call(F,I).
+
+sv_mc_write(F,I,R) :- sv_mc_enabled(F), sv_mc_arg(R), asm_inst(F,I,_,_,_), asm_write(I,R,_,_).
+
+sv_mc_write(F,I,R) :- sv_mc_enabled(F), sv_mc_arg(R), sv_call(F,I).
+
+sv_mc_add(F,I) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,"rdi",64,0), asm_op_imm(I,1,_).
+
+sv_mc_need(F,I,R) :- sv_mc_call(F,I), sv_mc_arg(R).
+
+sv_mc_in(F,I,R,"unknown") :- sv_mc_need(F,I,R), asm_entry(F,I).
+
+sv_mc_conflict(F,I,R) :- sv_mc_in(F,I,R,A), sv_mc_in(F,I,R,B), A != B.
+
+sv_mc_unique(F,I,R,D) :- sv_mc_in(F,I,R,D), not sv_mc_conflict(F,I,R).
+
+# asm_stack_access already rejects indexed, segmented, non-full-address-width,
+# unknown-frame and return-address accesses. No content proof is inferred here.
+sv_mc_base(F,I,E,D) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"lea"), asm_op_reg(I,0,"rdi",64,0), asm_stack_access(F,I,1,_,E,D,64).
+
+sv_mc_base(F,I,E,D) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rdi",64,0), asm_op_reg(I,1,"rsp",64,0), asm_stack_pointer(F,I,_,D), E = uuid("sr.sp.entry",F).
+
+sv_mc_address(F,I,E,D) :- sv_mc_base(F,I,E,D).
+
+sv_mc_address(F,I,E,D) :- sv_mc_add(F,I), asm_op_imm(I,1,V), sv_mc_unique(F,I,"rdi",B), sv_mc_base(F,B,E,O), D = O + V.
+
+sv_mc_size(F,I,N) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rdx",W,0), sv_mc_size_width(W), asm_op_imm(I,1,V), V >= 0, N = trunc(V,W).
+
+sv_need(F,I,SK,SL) :- sv_need(F,J,DK,DL), asm_ordinary_edge(F,I,_,J), sv_copy(F,I,DK,DL,SK,SL).
+
+sv_in(F,J,DK,DL,A) :- sv_need(F,J,DK,DL), asm_ordinary_edge(F,I,_,J), sv_copy(F,I,DK,DL,SK,SL), sv_in(F,I,SK,SL,A).
+
+sv_in(F,J,K,L,"unknown") :- sv_need(F,J,K,L), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), sv_write(F,I,K,L), not sv_copy_dest(F,I,K,L).
+
+sv_mc_need(F,I,R) :- sv_mc_need(F,J,R), asm_ordinary_edge(F,I,_,J), not sv_mc_write(F,I,R).
+
+sv_mc_need(F,I,"rdi") :- sv_mc_need(F,J,"rdi"), asm_ordinary_edge(F,I,_,J), sv_mc_add(F,I).
+
+sv_mc_in(F,J,R,I) :- sv_mc_need(F,J,R), asm_ordinary_edge(F,I,_,J), sv_mc_write(F,I,R), asm_ordinary_reachable(F,I).
+
+sv_mc_in(F,J,R,D) :- sv_mc_need(F,J,R), asm_ordinary_edge(F,I,_,J), sv_mc_in(F,I,R,D), not sv_mc_write(F,I,R).
+
+sv_write(F,I,"reg",R) :- sv_opaque(F,I), sv_location(F,"reg",R).
+
+# Whole-stack effects are barriers, not instruction-by-slot products.
+sv_stack_barrier(F,I) :- sv_opaque(F,I).
+
+sv_stack_barrier(F,I) :- sv_memory_hazard(F,I).
+
+sv_need(F,I,"reg",R) :- sv_need(F,J,"reg",R), asm_ordinary_edge(F,I,_,J), not sv_write(F,I,"reg",R), not sv_copy_dest(F,I,"reg",R).
+
+sv_need(F,I,"stack",S) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), not sv_write(F,I,"stack",S), not sv_copy_dest(F,I,"stack",S), not sv_stack_barrier(F,I), not sv_call(F,I).
+
+sv_need(F,I,"stack",S) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_call(F,I), sv_call_preserves(F,I,S), not sv_write(F,I,"stack",S), not sv_copy_dest(F,I,"stack",S), not sv_stack_barrier(F,I).
+
+sv_in(F,J,"reg",R,A) :- sv_need(F,J,"reg",R), asm_ordinary_edge(F,I,_,J), sv_in(F,I,"reg",R,A), not sv_write(F,I,"reg",R), not sv_copy_dest(F,I,"reg",R).
+
+sv_in(F,J,"stack",S,A) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_in(F,I,"stack",S,A), not sv_write(F,I,"stack",S), not sv_copy_dest(F,I,"stack",S), not sv_stack_barrier(F,I), not sv_call(F,I).
+
+sv_in(F,J,"stack",S,A) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_in(F,I,"stack",S,A), sv_call(F,I), sv_call_preserves(F,I,S), not sv_write(F,I,"stack",S), not sv_copy_dest(F,I,"stack",S), not sv_stack_barrier(F,I).
+
+# Copy destinations keep the original transfer precedence. Barriers and calls
+# add unknown alternatives only at successor-demanded slots, never pruning paths.
+sv_in(F,J,"stack",S,"unknown") :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), sv_stack_barrier(F,I), sv_slot(F,S,_,_), not sv_copy_dest(F,I,"stack",S).
+
+sv_in(F,J,"stack",S,"unknown") :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), sv_call(F,I), sv_slot(F,S,_,_), not sv_call_preserves(F,I,S), not sv_copy_dest(F,I,"stack",S).
+
+# Equal stack coordinates may join even when their definition sites differ.
+# Every reaching identity must map; entry/partial/clobber unknowns remain vetoes.
+sv_mc_dest(F,I,E,D) :- sv_mc_call(F,I), sv_mc_in(F,I,"rdi",A), sv_mc_address(F,A,E,D).
+
+sv_mc_dest_known(F,A) :- sv_mc_address(F,A,_,_).
+
+sv_mc_dest_bad(F,I) :- sv_mc_call(F,I), sv_mc_in(F,I,"rdi",A), not sv_mc_dest_known(F,A).
+
+sv_mc_dest_bad(F,I) :- sv_mc_dest(F,I,E,A), sv_mc_dest(F,I,E,B), A != B.
+
+sv_mc_dest_bad(F,I) :- sv_mc_dest(F,I,E,_), sv_mc_dest(F,I,G,_), E != G.
+
+# A single reaching destination definition is already covered by this agreement
+# proof: its LEA/MOV-RSP base, or one ADD of a unique base, has one coordinate.
+# Keep one range producer, including all unknown-definition and conflict vetoes.
+# The size and both allocated-frame endpoint guards remain unchanged.
+asm_stack_copy_range(F,I,E,D,N) :- sv_mc_dest(F,I,E,D), not sv_mc_dest_bad(F,I), sv_mc_unique(F,I,"rdx",B), sv_mc_size(F,B,N), asm_stack_pointer(F,I,_,O), D >= O, N >= 0, D + N <= 0.
+
+# These are instruction origins of proven destination/size preparation, not contents.
+asm_stack_copy_origin(F,I,A) :- asm_stack_copy_range(F,I,E,D,_), sv_mc_in(F,I,"rdi",A), sv_mc_address(F,A,E,D).
+
+asm_stack_copy_origin(F,I,A) :- asm_stack_copy_range(F,I,_,_,N), sv_mc_unique(F,I,"rdx",A), sv_mc_size(F,A,N).
+
+asm_stack_copy_origin(F,I,A) :- asm_stack_copy_range(F,I,_,_,_), sv_mc_in(F,I,"rdi",D), sv_mc_add(F,D), sv_mc_unique(F,D,"rdi",A), sv_mc_base(F,A,_,_).
+
+sv_ms_add(F,I) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,"rsi",64,0), asm_op_imm(I,1,_).
+
+sv_mc_need(F,I,"rsi") :- sv_mc_need(F,J,"rsi"), asm_ordinary_edge(F,I,_,J), sv_ms_add(F,I).
+
+sv_ms_base(F,I,E,D) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"lea"), asm_op_reg(I,0,"rsi",64,0), asm_stack_access(F,I,1,_,E,D,64).
+
+sv_ms_base(F,I,E,D) :- sv_mc_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rsi",64,0), asm_op_reg(I,1,"rsp",64,0), asm_stack_pointer(F,I,_,D), E = uuid("sr.sp.entry",F).
+
+sv_ms_address(F,I,E,D) :- sv_ms_base(F,I,E,D).
+
+sv_ms_address(F,I,E,D) :- sv_ms_add(F,I), asm_op_imm(I,1,V), sv_mc_unique(F,I,"rsi",B), sv_ms_base(F,B,E,O), D = O + V.
+
+asm_stack_copy_source(F,I,E,S,N) :- asm_stack_copy_range(F,I,E,_,N), sv_mc_unique(F,I,"rsi",A), sv_ms_address(F,A,E,S), asm_stack_pointer(F,I,_,O), S >= O, N >= 0, S + N <= 0.
+
+asm_stack_copy_source_origin(F,I,A) :- asm_stack_copy_source(F,I,E,S,_), sv_mc_unique(F,I,"rsi",A), sv_ms_address(F,A,E,S).
+
+asm_stack_copy_source_origin(F,I,A) :- asm_stack_copy_source(F,I,_,_,_), sv_mc_unique(F,I,"rsi",D), sv_ms_add(F,D), sv_mc_unique(F,D,"rsi",A), sv_ms_base(F,A,_,_).
+
+sv_readonly_call(F,I) :- sv_call(F,I), asm_call_library(F,I,N), sv_readonly_library(N), not asm_call_library_conflict(F,I).
+
+sv_mc_call(F,I) :- sv_call(F,I), asm_ordinary_reachable(F,I), asm_call_symbol(F,I,"memcpy"), not asm_call_symbol_conflict(F,I).
+
+# Callee private writes and the return-address push can overwrite the caller's
+# red zone. A known read-only call preserves only cells at/above caller RSP.
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), sv_readonly_call(F,I), sv_slot(F,S,_,D), asm_stack_pointer(F,I,_,O), D >= O.
+
+# Above-RSP slots survive only when their entire eight bytes are disjoint.
+# Red-zone slots, unknown extents, aliasing writes and overlaps still die.
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), asm_stack_copy_range(F,I,E,D,N), sv_slot(F,S,E,P), asm_stack_pointer(F,I,_,O), P >= O, P + 8 <= D.
+
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), asm_stack_copy_range(F,I,E,D,N), sv_slot(F,S,E,P), asm_stack_pointer(F,I,_,O), P >= O, D + N <= P.
+
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), asm_stack_copy_range(F,I,E,D,0), sv_slot(F,S,E,P), asm_stack_pointer(F,I,_,O), P >= O.
+
+# Every consumer asks about a call preceding an already demanded entry slot.
+# Positive demand/preservation recursion retains the same least fixed point;
+# the negative unknown-value test runs after that closure has settled.
+# A missing readonly/copy-range summary cannot produce preservation even in
+# the original relation; unknown calls need no preservation query rows.
+sv_preserve_need(F,I,S) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_call(F,I), sv_readonly_call(F,I).
+
+sv_preserve_need(F,I,S) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_call(F,I), asm_stack_copy_range(F,I,_,_,_).
+
+sv_readonly_call(F,I) :- wf_readonly_call(F,I,_,_,_).
+
+
+
+
+
+
+
+
+
+sv_fce_dest_bad(F,I) :- sv_fce_dest(F,I,E,A), sv_fce_dest(F,I,E,B), A != B.
+
+sv_fce_dest_bad(F,I) :- sv_fce_dest(F,I,E,_), sv_fce_dest(F,I,G,_), E != G.
+
+
+
+asm_stack_call_write_origin(F,I,A) :- asm_stack_call_write_range(F,I,E,_,_), sv_mc_in(F,I,"rdi",A), sv_mc_address(F,A,E,_).
+
+asm_stack_call_write_origin(F,I,A) :- asm_stack_call_write_range(F,I,_,_,_), sv_mc_in(F,I,"rdi",D), sv_mc_add(F,D), sv_mc_unique(F,D,"rdi",A), sv_mc_base(F,A,_,_).
+
+
+
+# The existing fcl certificate is closed, call-free and externally read-only.
+# Its private red-zone stores still clobber the caller red zone, as above.
+sv_readonly_call(F,I) :- sv_call(F,I), fcl_template(F,I,_).
+
+sv_preserve_need(F,I,S) :- sv_need(F,J,"stack",S), asm_ordinary_edge(F,I,_,J), sv_call(F,I), asm_stack_call_write_range(F,I,_,_,_).
+
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), asm_stack_call_write_range(F,I,E,D,N), sv_slot(F,S,E,P), asm_stack_pointer(F,I,_,O), P >= O, P + 8 <= D.
+
+sv_call_preserves(F,I,S) :- sv_preserve_need(F,I,S), asm_stack_call_write_range(F,I,E,D,N), sv_slot(F,S,E,P), asm_stack_pointer(F,I,_,O), P >= O, D + N <= P.
+
+# Legacy vector moves with a memory destination write that operand even when
+# the decoder's access bitmap reports read-only. Never use that bitmap as a
+# nonwrite proof for these forms. Wide or unlocated stores remain barriers.
+sv_vector_memory_destination("movd").
+
+sv_vector_memory_destination("movq").
+
+sv_vector_memory_destination("movdqa").
+
+sv_vector_memory_destination("movdqu").
+
+sv_vector_memory_destination("movaps").
+
+sv_vector_memory_destination("movups").
+
+sv_vector_memory_destination("movapd").
+
+sv_vector_memory_destination("movupd").
+
+# Scalar-XMM instructions do not implicitly write a GPR or caller memory.
+# Require exact operands; the identically named MOVSD string form is excluded.
+sv_xmm_register("xmm0").
+
+sv_xmm_register("xmm1").
+
+sv_xmm_register("xmm2").
+
+sv_xmm_register("xmm3").
+
+sv_xmm_register("xmm4").
+
+sv_xmm_register("xmm5").
+
+sv_xmm_register("xmm6").
+
+sv_xmm_register("xmm7").
+
+sv_xmm_register("xmm8").
+
+sv_xmm_register("xmm9").
+
+sv_xmm_register("xmm10").
+
+sv_xmm_register("xmm11").
+
+sv_xmm_register("xmm12").
+
+sv_xmm_register("xmm13").
+
+sv_xmm_register("xmm14").
+
+sv_xmm_register("xmm15").
+
+sv_scalar_xmm_op("movsd").
+
+sv_scalar_xmm_op("divsd").
+
+sv_scalar_xmm_op("ucomisd").
+
+# The complete callee proof concerns normal-return writes, never copied bytes or
+# result semantics. Its one external base must map wholly into this caller's
+# allocated frame. Thus it cannot alias the callee's private frame. Every
+# reaching destination definition agrees; unknown/partial/call-clobbered values
+# still veto preservation. An output range is not a memcpy source/destination.
+sv_mc_enabled(F) :- sv_call_envelope(F,_,_,"rdi",_,_).
+
+sv_mc_need(F,I,"rdi") :- sv_call_envelope(F,I,_,"rdi",_,_), asm_ordinary_reachable(F,I).
+
+sv_fce_dest(F,I,E,D) :- sv_call_envelope(F,I,_,"rdi",_,_), sv_mc_in(F,I,"rdi",A), sv_mc_address(F,A,E,D).
+
+sv_fce_dest_bad(F,I) :- sv_call_envelope(F,I,_,"rdi",_,_), sv_mc_in(F,I,"rdi",A), not sv_mc_dest_known(F,A).
+
+asm_stack_call_write_range(F,I,E,D,N) :- sv_call_envelope(F,I,_,"rdi",L,N), sv_fce_dest(F,I,E,A), not sv_fce_dest_bad(F,I), asm_stack_pointer(F,I,_,O), D = A + L, D >= O, N > 0, D + N <= 0.
+
+sv_readonly_call(F,I) :- sv_call(F,I), sv_call_envelope(F,I,_,"none",0,0).
+
+# The existing framed callee proofs retain precedence and their exact domain.
+# MOV-only leaf certificates prove a normal-return write envelope, conditional
+# on the same caller-frame separation checked above. They do not prove the
+# stored values, incoming source grouping, initialization, or return semantics.
+sv_call_envelope(F,I,C,A,L,N) :- fce_summary(F,I,C,A,L,N).
+
+sv_fct_prior(F,I) :- fce_summary(F,I,_,_,_,_).
+
+sv_fct_prior(F,I) :- fcl_template(F,I,_).
+
+sv_fct_prior(F,I) :- wf_readonly_call(F,I,_,_,_).
+
+sv_fct_conflict(F,I) :- fct_summary(F,I,C,_,_,_), fct_summary(F,I,D,_,_,_), C != D.
+
+sv_fct_conflict(F,I) :- fct_summary(F,I,_,A,_,_), fct_summary(F,I,_,B,_,_), A != B.
+
+sv_fct_conflict(F,I) :- fct_summary(F,I,_,_,L,_), fct_summary(F,I,_,_,M,_), L != M.
+
+sv_fct_conflict(F,I) :- fct_summary(F,I,_,_,_,N), fct_summary(F,I,_,_,_,M), N != M.
+
+sv_call_envelope(F,I,C,"rdi",L,N) :- fct_summary(F,I,C,"rdi",L,N), L >= 0, N > 0, not sv_fct_prior(F,I), not sv_fct_conflict(F,I).
+
+sv_call_envelope(F,I,C,"none",0,0) :- fct_summary(F,I,C,"none",0,0), not sv_fct_prior(F,I), not sv_fct_conflict(F,I).
+
+sv_stack_write(F,I,0,E,D,W) :- asm_inst(F,I,_,_,M), sv_vector_memory_destination(M), capstone_operand(I,0,_,"memory",_,_,_,_), asm_stack_access(F,I,0,_,E,D,W).
+
+sv_memory_hazard(F,I) :- asm_inst(F,I,_,_,M), sv_vector_memory_destination(M), capstone_operand(I,0,_,"memory",_,_,_,_), not sv_covered_write(F,I,0).
+
+sv_extra_operand(I) :- capstone_operand(I,P,_,_,_,_,_,_), P >= 2.
+
+sv_scalar_xmm_register(I,P) :- capstone_operand_register(I,P,_,R), sv_xmm_register(R), capstone_operand(I,P,_,"register",16,_,_,_).
+
+sv_scalar_xmm(F,I) :- asm_inst(F,I,_,_,M), sv_scalar_xmm_op(M), sv_scalar_xmm_register(I,0), sv_scalar_xmm_register(I,1), not sv_extra_operand(I).
+
+sv_scalar_xmm(F,I) :- asm_inst(F,I,_,_,M), sv_scalar_xmm_op(M), sv_scalar_xmm_register(I,0), capstone_operand(I,1,_,"memory",8,_,_,_), not sv_extra_operand(I).
+
+sv_scalar_xmm_store(F,I) :- asm_inst(F,I,_,_,"movsd"), capstone_operand(I,0,_,"memory",8,_,_,_), sv_scalar_xmm_register(I,1), not sv_extra_operand(I).
+
+sv_classified(F,I) :- sv_scalar_xmm(F,I).
+
+sv_classified(F,I) :- sv_scalar_xmm_store(F,I).
+
+sv_stack_write(F,I,0,E,D,64) :- sv_scalar_xmm_store(F,I), asm_stack_access(F,I,0,_,E,D,64).
+
+sv_memory_hazard(F,I) :- sv_scalar_xmm_store(F,I), not sv_covered_write(F,I,0).
+
+# A fully interpreted private equality can mutate its private callee stack
+# but cannot change its two compared buffers or an allocated caller slot.
+sv_readonly_call(F,I) :- sv_call(F,I), private_borrowed_equality(F,I,_).
+
+asm_call_frame_readonly(F,I) :- sv_readonly_call(F,I).
+
+# Fixed transports clobber RDX internally. Only the helper's proved size is valid.
+sv_mc_enabled(F) :- private_fixed_copy(F,_,_,_).
+
+sv_mc_need(F,I,"rsi") :- private_fixed_copy(F,I,_,_), asm_ordinary_reachable(F,I).
+
+sv_mc_need(F,I,"rdi") :- private_fixed_copy(F,I,_,_), asm_ordinary_reachable(F,I).
+
+asm_fixed_copy_source(F,I,E,S,K) :- private_fixed_copy(F,I,_,K), sv_mc_unique(F,I,"rsi",A), sv_ms_address(F,A,E,S), asm_stack_pointer(F,I,_,O), S >= O, S >= -4096, K > 0, S + K <= 0.
+
+# The existing local frame-copy path requires two disjoint caller windows.
+asm_stack_copy_range(F,I,E,D,K) :- asm_fixed_copy_source(F,I,E,S,K), sv_mc_unique(F,I,"rdi",A), sv_mc_address(F,A,E,D), asm_stack_pointer(F,I,_,O), D >= O, D >= -4096, D + K <= S.
+
+asm_stack_copy_range(F,I,E,D,K) :- asm_fixed_copy_source(F,I,E,S,K), sv_mc_unique(F,I,"rdi",A), sv_mc_address(F,A,E,D), asm_stack_pointer(F,I,_,O), D >= O, D >= S + K, D + K <= 0.

@@ -1,0 +1,88 @@
+control: fixpoint
+group: machine and control flow
+guideline: 'Normalize the sole function''s decoded instructions, ordinary intrafunction
+  CFG, entry reachability and x86-64 GPR aliases in Datalog. asm_inst(F,I,Address,SizeBytes,Mnemonic);
+  asm_edge(F,I,Kind,J) excludes calls. asm_op_reg(I,Position,CanonicalRegister,WidthBits,LowBit),
+  asm_mem_reg(I,Position,Role,CanonicalRegister,WidthBits,LowBit), asm_op_mem(I,Position,Scale,Displacement,WidthBits);
+  asm_read/write(I,CanonicalRegister,WidthBits,LowBit) retain Capstone reads/writes
+  without semantic liveness claims. asm_flow_outside marks decoded control flow
+  leaving supplied instruction extent. Edges and access rows are evidence, not recovered
+  source semantics. Export asm_multi_predecessor(Function,Instruction) for destinations
+  with at least two distinct predecessor instructions in the raw asm_edge graph.
+  Edge kinds alone do not distinguish predecessors. No reachability, entry, cycle
+  or divergence filter is applied; consumers retain their own guards. This is shared
+  CFG evidence only, with no new instruction or source semantics. Share exact syntactic
+  guard evidence: asm_has_memory_segment(Instruction,Operand) means a raw capstone_operand_memory_register
+  segment ID is nonzero; it does not require a canonical GPR or infer segment semantics.
+  asm_has_memory_index(Instruction,Operand) means any normalized asm_mem_reg index
+  row exists, without an extra register-name/width filter. asm_nonzero_prefix(Instruction)
+  means any capstone_prefix slot contains a nonzero byte; this is not a REX test
+  or an instruction-validity judgment. Missing rows, explicit zero sentinels, operand
+  identity, and contradictory rows retain the previous existential semantics. No
+  reachability or instruction-kind filter is added. These shared projections replace
+  identical private checks; positive zero-sentinel checks and stricter per-instruction
+  prefix policies remain independent. Shared evidence definitions: asm_has_successor:
+  Existence of any raw intrafunction asm_edge, including every edge kind. No reachability
+  or divergence filter is applied. asm_register_written: Existence of a normalized
+  asm_write at any width and low bit. This is clobber evidence, never a full-width
+  value definition. asm_scalar_vector_prefix_conflict: The existing scalar/vector
+  storage prefix policy shared by its exact consumers. Nonzero slots other than
+  0/2 conflict; slot 0 permits F3 only for decoded MOVDQU; slot 2 permits 66. Zero,
+  missing and contradictory rows preserve existential semantics. This guard alone
+  never admits an instruction or describes all valid x86 prefixes. asm_movdqu: Private
+  opcode evidence for the shared prefix policy; no vector width, operand count,
+  reachability or semantic claim. asm_simple_nop: The existing NOP grammar: decoded
+  nop with op_count <= 1. Preserve the exact evidence test; callers keep their own
+  flow and prefix guards. asm_plain_ret: The existing zero-operand RET grammar,
+  distinct from asm_return and from supported recovered exits. asm_full_register_move:
+  Decoded MOV between two normalized 64-bit low-bit-zero GPR operands. No op-count,
+  prefix, destination restriction, reachability, ownership or source-type inference
+  is added. Normalize Capstone CWD/CDQ/CQO implicit writes to the x86 semantics:
+  these instructions preserve the complete low accumulator and write only the high
+  accumulator. Raw Capstone evidence remains available; asm_write excludes its spurious
+  accumulator write so return width and dataflow do not truncate an unchanged RAX.'
+inputs:
+- capstone_entry
+- capstone_flow
+- capstone_instruction
+- capstone_operand
+- capstone_operand_immediate
+- capstone_operand_memory
+- capstone_operand_memory_register
+- capstone_operand_register
+- capstone_prefix
+- capstone_register_access
+- capstone_x86
+- scaffold_ast
+outputs:
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_full_register_move
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_has_successor
+- asm_inst
+- asm_mem_reg
+- asm_multi_predecessor
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_plain_ret
+- asm_reachable
+- asm_read
+- asm_reg_alias
+- asm_register_written
+- asm_return
+- asm_scalar_vector_prefix_conflict
+- asm_simple_nop
+- asm_target
+- asm_write
+phase: compute
+role: analysis
+vocabulary:
+- asm_accumulator_quirk
+- asm_control_kind
+- asm_movdqu
+- asm_reg_alias

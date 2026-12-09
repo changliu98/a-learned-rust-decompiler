@@ -1,0 +1,21 @@
+control: fixpoint
+group: candidate syntax
+guideline: Spell selected recovery candidates as Rust templates for rust_ast. This
+  analysis is not an authoritative representation or an emitter.
+inputs:
+- resolved_edge
+- resolved_inline
+- resolved_name
+- resolved_statement
+- resolved_type
+- resolved_unit
+- resolved_value
+outputs:
+- candidate_syntax_edge
+- candidate_syntax_node
+- candidate_syntax_text
+- candidate_syntax_unit
+phase: resolve
+role: analysis
+vocabulary:
+- rust_form

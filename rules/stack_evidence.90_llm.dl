@@ -1,0 +1,260 @@
+# Exact stack-address snapshots through full64 MOV copies. No pointer nonalias claim.
+stk_alias_register("rax").
+
+stk_alias_register("rbx").
+
+stk_alias_register("rcx").
+
+stk_alias_register("rdx").
+
+stk_alias_register("rsi").
+
+stk_alias_register("rdi").
+
+stk_alias_register("r8").
+
+stk_alias_register("r9").
+
+stk_alias_register("r10").
+
+stk_alias_register("r11").
+
+stk_alias_register("r12").
+
+stk_alias_register("r13").
+
+stk_alias_register("r14").
+
+stk_alias_register("r15").
+
+stk_alias_caller_saved("rax").
+
+stk_alias_caller_saved("rcx").
+
+stk_alias_caller_saved("rdx").
+
+stk_alias_caller_saved("rsi").
+
+stk_alias_caller_saved("rdi").
+
+stk_alias_caller_saved("r8").
+
+stk_alias_caller_saved("r9").
+
+stk_alias_caller_saved("r10").
+
+stk_alias_caller_saved("r11").
+
+stk_alias_capture_base("rsp").
+
+stk_alias_capture_base("rbp").
+
+stk_sp_before(F,I,B) :- asm_entry(F,I), B = uuid("sr.sp.entry",F).
+
+stk_sp_ambiguous(F,I) :- stk_sp_before(F,I,A), stk_sp_before(F,I,B), A != B.
+
+stk_sp_unique(F,I,B) :- stk_sp_before(F,I,B), not stk_sp_ambiguous(F,I).
+
+stk_push_form(F,I,R) :- asm_inst(F,I,_,_,"push"), asm_op_reg(I,0,R,64,0), R != "rsp".
+
+stk_pop_form(F,I,R) :- asm_inst(F,I,_,_,"pop"), asm_op_reg(I,0,R,64,0), R != "rsp".
+
+stk_sp_delta(F,I,-8) :- stk_push_form(F,I,_).
+
+stk_sp_delta(F,I,8) :- stk_pop_form(F,I,_).
+
+stk_sp_delta(F,I,D) :- asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,D).
+
+stk_sp_delta(F,I,D) :- asm_inst(F,I,_,_,"sub"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,V), D = 0 - V.
+
+stk_sp_relative(F,B,0) :- asm_target(F), B = uuid("sr.sp.entry",F).
+
+stk_sp_relative(F,B,N) :- stk_sp_delta(F,I,D), stk_sp_write(F,I), not stk_sp_cycle(F,I), stk_sp_unique(F,I,A), stk_sp_relative(F,A,O), N = O + D, N <= 0, B = uuid("sr.sp.write",F,I).
+
+# Synthetic operand 1 names the implicit stack cell, leaving the decoded
+# register at operand 0. PUSH reads the old register; POP reads the old top.
+# Both use the ordinary reaching-definition and overlap-invalidation machinery.
+stk_stack_access(F,I,1,S,E,D,64) :- stk_push_form(F,I,_), B = uuid("sr.sp.write",F,I), stk_sp_relative(F,B,D), E = uuid("sr.sp.entry",F), S = uuid("sr.stack.slot",F,E,D,64).
+
+stk_stack_access(F,I,1,S,E,D,64) :- stk_pop_form(F,I,_), stk_sp_unique(F,I,B), stk_sp_relative(F,B,D), D + 8 <= 0, E = uuid("sr.sp.entry",F), S = uuid("sr.stack.slot",F,E,D,64).
+
+stk_sp_cycle(F,I) :- stk_sp_write_reach(F,I,I).
+
+stk_sp_write_edge(F,S,J) :- stk_sp_probe(F,S,J), stk_sp_write(F,J).
+
+stk_sp_write_reach(F,S,J) :- stk_sp_write_edge(F,S,J).
+
+stk_sp_write_reach(F,S,J) :- stk_sp_write_reach(F,S,I), stk_sp_write_edge(F,I,J).
+
+# Every stack-pointer write has a finite identity. Relative offsets are assigned
+# only through unique predecessors and acyclic, decoded constant adjustments.
+# Canonical entry coordinates unify slots across pushes, pops and allocations;
+# caller arguments and the return address are never private stack slots.
+# A near CALL has zero net caller-RSP change at its normal SysV continuation:
+# the callee return removes the temporary return-address push. This proves only
+# an address coordinate, not call purity or preservation of stack contents.
+# Unresolved calls still stop supported execution; divergent edges stay cut.
+stk_sp_write(F,I) :- asm_inst(F,I,_,_,M), M != "call", asm_write(I,"rsp",_,_).
+
+# Address coordinates do not establish preserved contents, no escape, or source types.
+asm_stack_access(F,I,P,S,E,D,W) :- stk_stack_access(F,I,P,S,E,D,W).
+
+asm_stack_pointer(F,I,B,D) :- stk_sp_unique(F,I,B), stk_sp_relative(F,B,D).
+
+asm_stack_push(F,I,R) :- stk_push_form(F,I,R).
+
+asm_stack_pop(F,I,R) :- stk_pop_form(F,I,R).
+
+# A frame-pointer snapshot is a register definition, not a new stack frame.
+# Unknown entry values and every partial/unsupported RBP write retain distinct
+# identities. All CFG alternatives reach the use; only one proven MOV-from-RSP
+# snapshot can supply an address. No RBP arithmetic, reload or source type is inferred.
+stk_bp_enabled(F) :- asm_inst(F,I,_,_,_), asm_mem_reg(I,_,"base","rbp",64,0), asm_inst(F,C,_,_,"mov"), asm_op_reg(C,0,"rbp",64,0), asm_op_reg(C,1,"rsp",64,0).
+
+stk_bp_write(F,I) :- stk_bp_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,"rbp",_,_).
+
+stk_bp_before(F,I,B) :- stk_bp_enabled(F), asm_entry(F,I), B = uuid("stk.bp.entry",F).
+
+stk_bp_ambiguous(F,I) :- stk_bp_before(F,I,A), stk_bp_before(F,I,B), A != B.
+
+stk_bp_unique(F,I,B) :- stk_bp_before(F,I,B), not stk_bp_ambiguous(F,I).
+
+stk_bp_capture(F,I) :- stk_bp_write(F,I), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rbp",64,0), asm_op_reg(I,1,"rsp",64,0).
+
+stk_bp_relative(F,B,D) :- stk_bp_capture(F,I), stk_sp_unique(F,I,S), stk_sp_relative(F,S,D), B = uuid("stk.bp.write",F,I).
+
+# Track cycles independently of supported execution: admitting a new stack
+# instruction must never make its own offset proof recursive through negation.
+# A cyclic stack write has no relative coordinate, so recursive arithmetic
+# ranges over only a finite acyclic graph of write identities.
+stk_sp_probe(F,S,J) :- stk_sp_write(F,S), asm_ordinary_edge(F,S,_,J).
+
+# Stop a segment at its next stack write. Cycles through several writes are
+# reconstructed in the smaller write graph below; direct self-probes alone
+# would miss them. Neither entry reachability nor supported execution gates
+# this search, so disconnected and unsupported cycles retain the old guard.
+stk_sp_probe(F,S,J) :- stk_sp_probe(F,S,I), not stk_sp_write(F,I), asm_ordinary_edge(F,I,_,J).
+
+
+
+
+
+stk_bp_before(F,J,B) :- stk_bp_write(F,I), asm_ordinary_edge(F,I,_,J), B = uuid("stk.bp.write",F,I).
+
+stk_bp_before(F,J,B) :- stk_bp_before(F,I,B), not stk_bp_write(F,I), asm_ordinary_edge(F,I,_,J).
+
+stk_stack_access(F,I,P,S,E,D,W) :- asm_inst(F,I,_,_,_), asm_op_mem(I,P,_,Disp,W), asm_mem_reg(I,P,"base","rsp",64,0), not asm_has_memory_index(I,P), not asm_has_memory_segment(I,P), stk_sp_unique(F,I,B), stk_sp_relative(F,B,Offset), Disp >= -128, W > 0, W <= 64, D = Offset + Disp, D * 8 + W <= 0, E = uuid("sr.sp.entry",F), S = uuid("sr.stack.slot",F,E,D,W).
+
+# The live RSP coordinate bounds the current frame/red zone, regardless of
+# the displacement from RBP. Same entry-frame offset and width mean the same
+# slot for RBP and RSP; overlap/call/alias invalidation remains downstream.
+stk_stack_access(F,I,P,S,E,D,W) :- asm_inst(F,I,_,_,_), asm_op_mem(I,P,_,Disp,W), asm_mem_reg(I,P,"base","rbp",64,0), not asm_has_memory_index(I,P), not asm_has_memory_segment(I,P), stk_bp_unique(F,I,B), stk_bp_relative(F,B,Offset), stk_sp_unique(F,I,C), stk_sp_relative(F,C,Current), W > 0, W <= 64, D = Offset + Disp, D >= Current - 128, D * 8 + W <= 0, E = uuid("sr.sp.entry",F), S = uuid("sr.stack.slot",F,E,D,W).
+
+# Enable only when an alias memory base and a possible RSP/RBP capture coexist.
+stk_alias_use(F,I,P,R,Disp,W) :- asm_inst(F,I,_,_,_), asm_op_mem(I,P,_,Disp,W), asm_mem_reg(I,P,"base",R,64,0), stk_alias_register(R), not asm_has_memory_index(I,P), not asm_has_memory_segment(I,P), capstone_x86(I,"addr_size",8), W > 0, W <= 64.
+
+stk_alias_form(F,I,R,B,0) :- asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0), stk_alias_register(R), asm_op_reg(I,1,B,64,0), stk_alias_capture_base(B).
+
+stk_alias_form(F,I,R,B,Disp) :- asm_inst(F,I,_,_,"lea"), asm_op_reg(I,0,R,64,0), stk_alias_register(R), asm_op_mem(I,1,_,Disp,_), asm_mem_reg(I,1,"base",B,64,0), stk_alias_capture_base(B), not asm_has_memory_index(I,1), not asm_has_memory_segment(I,1), capstone_x86(I,"addr_size",8).
+
+stk_alias_enabled(F) :- stk_alias_use(F,_,_,_,_,_), stk_alias_form(F,_,_,_,_).
+
+# RBP is only the preexisting unique MOV-from-RSP frame snapshot, never a new frame.
+stk_alias_base(F,I,"rsp",D) :- stk_alias_enabled(F), asm_stack_pointer(F,I,_,D).
+
+stk_alias_base(F,I,"rbp",D) :- stk_alias_enabled(F), stk_bp_unique(F,I,B), stk_bp_relative(F,B,D).
+
+stk_alias_seed(F,I,R,D) :- stk_alias_form(F,I,R,B,Disp), stk_alias_base(F,I,B,A), D = A + Disp.
+
+stk_alias_seed_dest(F,I,R) :- stk_alias_seed(F,I,R,_).
+
+stk_alias_known(F,V) :- stk_alias_seed(F,V,_,_).
+
+# Unknown entry values and every partial, arithmetic, unsupported or call write survive joins.
+stk_alias_write(F,I,R) :- stk_alias_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,R,_,_), stk_alias_register(R).
+
+stk_alias_write(F,I,R) :- stk_alias_enabled(F), asm_inst(F,I,_,_,"call"), stk_alias_caller_saved(R).
+
+stk_alias_copy(F,I,D,S) :- stk_alias_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), stk_alias_register(D), stk_alias_register(S).
+
+stk_alias_copy_dest(F,I,D) :- stk_alias_copy(F,I,D,_).
+
+# Demand and finite seed identities flow independently of coordinate acceptance.
+stk_alias_need(F,I,R) :- stk_alias_enabled(F), stk_alias_use(F,I,_,R,_,_).
+
+stk_alias_need(F,I,R) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), not stk_alias_write(F,I,R), not stk_alias_copy_dest(F,I,R).
+
+stk_alias_need(F,I,S) :- stk_alias_need(F,J,D), asm_ordinary_edge(F,I,_,J), stk_alias_copy(F,I,D,S).
+
+stk_alias_in(F,I,R,"unknown") :- stk_alias_need(F,I,R), asm_entry(F,I).
+
+stk_alias_in(F,J,R,I) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_seed(F,I,R,_).
+
+stk_alias_in(F,J,R,"unknown") :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_write(F,I,R), not stk_alias_copy_dest(F,I,R), not stk_alias_seed_dest(F,I,R).
+
+stk_alias_in(F,J,D,V) :- stk_alias_need(F,J,D), asm_ordinary_edge(F,I,_,J), stk_alias_copy(F,I,D,S), stk_alias_in(F,I,S,V).
+
+stk_alias_in(F,J,R,V) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_in(F,I,R,V), not stk_alias_write(F,I,R), not stk_alias_copy_dest(F,I,R).
+
+# Multiple seed definitions are allowed only when all agree on one concrete coordinate.
+stk_alias_at(F,I,R,D) :- stk_alias_in(F,I,R,V), stk_alias_seed(F,V,_,D).
+
+stk_alias_bad(F,I,R) :- stk_alias_in(F,I,R,V), not stk_alias_known(F,V).
+
+stk_alias_bad(F,I,R) :- stk_alias_at(F,I,R,A), stk_alias_at(F,I,R,B), A != B.
+
+stk_alias_access(F,I,P,S,E,D,W) :- stk_alias_use(F,I,P,R,Disp,W), stk_alias_at(F,I,R,A), not stk_alias_bad(F,I,R), asm_stack_pointer(F,I,_,Current), D = A + Disp, D >= Current - 128, D * 8 + W <= 0, E = uuid("sr.sp.entry",F), S = uuid("sr.stack.slot",F,E,D,W).
+
+asm_stack_access(F,I,P,S,E,D,W) :- stk_alias_access(F,I,P,S,E,D,W).
+
+# Origins are attached only through an accepted address, then a used scalar memory operation.
+stk_alias_origin(F,J,R,I,I) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_seed(F,I,R,_).
+
+stk_alias_origin(F,J,R,I,C) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_seed(F,I,R,_), stk_alias_form(F,I,R,"rbp",_), stk_bp_unique(F,I,B), stk_bp_capture(F,C), B = uuid("stk.bp.write",F,C).
+
+stk_alias_origin(F,J,D,V,I) :- stk_alias_need(F,J,D), asm_ordinary_edge(F,I,_,J), stk_alias_copy(F,I,D,S), stk_alias_in(F,I,S,V), stk_alias_known(F,V).
+
+stk_alias_origin(F,J,D,V,O) :- stk_alias_need(F,J,D), asm_ordinary_edge(F,I,_,J), stk_alias_copy(F,I,D,S), stk_alias_origin(F,I,S,V,O).
+
+stk_alias_origin(F,J,R,V,O) :- stk_alias_need(F,J,R), asm_ordinary_edge(F,I,_,J), stk_alias_origin(F,I,R,V,O), not stk_alias_write(F,I,R), not stk_alias_copy_dest(F,I,R).
+
+asm_stack_access_origin(F,I,P,O) :- stk_alias_access(F,I,P,_,_,_,_), stk_alias_use(F,I,P,R,_,_), stk_alias_origin(F,I,R,_,O).
+
+# A copied RBP snapshot also needs the existing frame-pointer proof when no direct RBP memory access exists.
+stk_bp_enabled(F) :- stk_alias_enabled(F), stk_alias_form(F,_,_,"rbp",_), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,"rbp",64,0), asm_op_reg(I,1,"rsp",64,0).
+
+# Transfer definition identities directly across every ordinary edge.
+# Unreachable writes, unknown definitions and every predecessor remain included;
+# the former private after tables had no consumer beyond these transfers.
+stk_sp_before(F,J,B) :- stk_sp_write(F,I), asm_ordinary_edge(F,I,_,J), not stk_probe_exit(F,I,J), B = uuid("sr.sp.write",F,I).
+
+stk_sp_before(F,J,B) :- stk_sp_before(F,I,B), not stk_sp_write(F,I), asm_ordinary_edge(F,I,_,J), not stk_probe_exit(F,I,J).
+
+# A closed entry probe has a fixed coordinate only at its normal loop exit.
+# Its cyclic body retains the old unknown coordinate; no iteration gets the
+# final offset, and the exact zero touches do not initialize the whole frame.
+stk_sp_before(F,J,B) :- stack_probe_summary(F,S,J,_,_,_), B = uuid("stk.probe.exit",F,S).
+
+stk_sp_relative(F,B,D) :- stack_probe_summary(F,S,_,Bytes,_,_), D = 0 - Bytes, B = uuid("stk.probe.exit",F,S).
+
+stk_probe_origin(F,B,I) :- stack_probe_member(F,S,I), B = uuid("stk.probe.exit",F,S).
+
+stk_probe_origin(F,B,I) :- stk_sp_delta(F,W,_), stk_sp_write(F,W), not stk_sp_cycle(F,W), stk_sp_unique(F,W,A), stk_sp_relative(F,A,_), stk_probe_origin(F,A,I), B = uuid("sr.sp.write",F,W).
+
+asm_stack_access_origin(F,I,P,O) :- asm_stack_access(F,I,P,_,_,_,_), stk_sp_unique(F,I,B), stk_probe_origin(F,B,O).
+
+stk_probe_exit(F,I,J) :- stack_probe_exit_edge(F,I,J,_).
+
+# A later nonzero stack adjustment also contributes to the exact coordinate
+# whose probe ancestry is carried through this uniquely proved definition.
+stk_probe_origin(F,B,W) :- stk_sp_delta(F,W,Delta), Delta != 0, stk_sp_write(F,W), not stk_sp_cycle(F,W), stk_sp_unique(F,W,A), stk_sp_relative(F,A,_), stk_probe_origin(F,A,_), B = uuid("sr.sp.write",F,W).
+
+# SysV x86-64 unwinding resumes a landing pad with RSP equal to the unwound
+# callee CFA, which the psABI defines as the caller RSP before CALL; a CALL
+# writes no stack coordinate here. Callee-saved RBP is restored from the
+# callee CFI. Each exact LSDA call-site edge carries its pre-call coordinate
+# identity; disagreeing identities stay ambiguous. Coordinates only: no
+# register value, alias snapshot, slot content or call outcome is carried.
+stk_sp_before(F,L,B) :- fcu_edge(F,I,L), stk_sp_before(F,I,B).
+
+stk_bp_before(F,L,B) :- stk_bp_enabled(F), fcu_edge(F,I,L), stk_bp_before(F,I,B).

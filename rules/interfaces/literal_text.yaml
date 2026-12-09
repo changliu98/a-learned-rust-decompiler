@@ -1,0 +1,173 @@
+control: imperative
+group: literals
+guideline: Text-only conversion of Datalog-selected immutable byte ranges into complete
+  UTF-8 strings and escaped Rust string literal tokens. Datalog cannot concatenate
+  bytes into text, validate UTF-8 or escape arbitrary Rust literal characters. Every
+  address, length, call identity, tag, provenance and data selection is already
+  decided by scalar_recovery; this pass makes no recovery or source-type choice.
+  Missing bytes and invalid UTF-8 produce explicit errors consumed as FunctionPlan
+  unknowns. Braces, quotes, dollars, controls and Unicode remain message data, never
+  Rust or format-string syntax. Also decode Datalog-selected static_text_range/byte
+  descriptors from static_text_evidence, with explicit conflicting-range, incomplete-byte,
+  conflicting-byte and UTF-8 errors. This adds text conversion only; it does not
+  infer string types, accept table domains, choose branches, reconstruct pointers,
+  or claim output coverage. The existing panic conversion is unchanged. Consumers
+  must require complete successful descriptor text evidence. Also decompose the
+  exact integer cells selected by Datalog static_integer_request into their low
+  eight little-endian bytes. Values outside the engine arithmetic domain (magnitude
+  at least 2^61) arrive as opaque handles to native Datalog/computed functions;
+  Python arbitrary-precision arithmetic is therefore needed for this mechanical
+  representation conversion. Emit the same eight bytes for every distinct requested
+  integer, preserving original identity and low two's-complement bytes for negatives.
+  Do not classify text, select instructions, infer types or recover effects in Python.
+  The request stage covers all existing source_types consumers independently of
+  inferred types and successful ASCII validation; new consumers must extend its
+  Datalog request seeds. Datalog consumers still decide widths and validate printable/semantic
+  use. Prior panic and static text conversion is unchanged.
+implementation:
+  inputs:
+    rec_literal_byte:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: index
+      type: int
+    - name: byte
+      type: int
+    rec_literal_range:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: address
+      type: int
+    - name: length
+      type: int
+    static_integer_request:
+    - name: value
+      type: int
+    static_text_byte:
+    - name: function
+      type: scalar
+    - name: descriptor
+      type: scalar
+    - name: index
+      type: int
+    - name: byte
+      type: int
+    static_text_range:
+    - name: function
+      type: scalar
+    - name: descriptor
+      type: scalar
+    - name: pointer
+      type: int
+    - name: length
+      type: int
+  language: python
+  outputs:
+    literal_integer_byte:
+    - name: value
+      type: scalar
+    - name: index
+      type: int
+    - name: byte
+      type: int
+    literal_panic_error:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    literal_panic_text:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: text
+      type: str
+    - name: literal
+      type: str
+    literal_static_error:
+    - name: function
+      type: scalar
+    - name: descriptor
+      type: scalar
+    - name: reason
+      type: str
+    literal_static_text:
+    - name: function
+      type: scalar
+    - name: descriptor
+      type: scalar
+    - name: text
+      type: str
+    - name: literal
+      type: str
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Decode and quote already recovered literal byte ranges; no instruction\
+    \ analysis.\"\"\"\ndef quote_rust(text):\n    out = ['\"']\n    for char in\
+    \ text:\n        if char == \"\\\\\": out.append(\"\\\\\\\\\")\n        elif\
+    \ char == '\"': out.append('\\\\\"')\n        elif char == \"\\n\": out.append(\"\
+    \\\\n\")\n        elif char == \"\\r\": out.append(\"\\\\r\")\n        elif\
+    \ char == \"\\t\": out.append(\"\\\\t\")\n        elif char == \"\\0\": out.append(\"\
+    \\\\0\")\n        elif not char.isprintable(): out.append(\"\\\\u{\" + format(ord(char),\
+    \ \"x\") + \"}\")\n        else: out.append(char)\n    out.append('\"')\n  \
+    \  return \"\".join(out)\n\ndef panic_literals(snapshot):\n    output = {\"\
+    literal_panic_text\": [], \"literal_panic_error\": []}\n    by_node = {}\n \
+    \   for function, node, index, byte in snapshot[\"rec_literal_byte\"]:\n   \
+    \     by_node.setdefault((function, node), {})[index] = byte\n    for function,\
+    \ node, address, length in snapshot[\"rec_literal_range\"]:\n        data =\
+    \ by_node.get((function, node), {})\n        if len(data) != length or any(index\
+    \ not in data for index in range(length)):\n            output[\"literal_panic_error\"\
+    ].append((function,node,\"literal panic data is incomplete\"))\n           \
+    \ continue\n        try:\n            text = bytes(data[index] for index in\
+    \ range(length)).decode(\"utf-8\")\n        except (UnicodeDecodeError, ValueError):\n\
+    \            output[\"literal_panic_error\"].append((function,node,\"literal\
+    \ panic data is not valid UTF-8\"))\n            continue\n        output[\"\
+    literal_panic_text\"].append((function,node,text,quote_rust(text)))\n    return\
+    \ output\n\n\ndef transform(snapshot):\n    output = panic_literals(snapshot)\n\
+    \    # Native integer arithmetic cannot inspect wider engine cells. This is\
+    \ only\n    # a representation conversion; consumers decide widths and semantic\
+    \ meaning.\n    output[\"literal_integer_byte\"] = [\n        (value, index,\
+    \ (value >> (index * 8)) & 255)\n        for value in sorted({value for (value,)\
+    \ in snapshot[\"static_integer_request\"]})\n        for index in range(8)\n\
+    \    ]\n    output[\"literal_static_text\"] = []\n    output[\"literal_static_error\"\
+    ] = []\n    byte_sets = {}\n    for function, descriptor, index, byte in snapshot[\"\
+    static_text_byte\"]:\n        byte_sets.setdefault((function, descriptor), {}).setdefault(index,\
+    \ set()).add(byte)\n    ranges = {}\n    for function, descriptor, pointer,\
+    \ length in snapshot[\"static_text_range\"]:\n        ranges.setdefault((function,\
+    \ descriptor), set()).add((pointer, length))\n    for (function, descriptor),\
+    \ candidates in sorted(ranges.items()):\n        if len(candidates) != 1:\n\
+    \            output[\"literal_static_error\"].append((function, descriptor,\
+    \ \"static text descriptor has conflicting ranges\"))\n            continue\n\
+    \        pointer, length = next(iter(candidates))\n        data = byte_sets.get((function,\
+    \ descriptor), {})\n        if length < 0 or len(data) != length or any(index\
+    \ not in data for index in range(length)):\n            output[\"literal_static_error\"\
+    ].append((function, descriptor, \"static text bytes are incomplete\"))\n   \
+    \         continue\n        if any(len(values) != 1 for values in data.values()):\n\
+    \            output[\"literal_static_error\"].append((function, descriptor,\
+    \ \"static text bytes conflict\"))\n            continue\n        try:\n   \
+    \         text = bytes(next(iter(data[index])) for index in range(length)).decode(\"\
+    utf-8\")\n        except (UnicodeDecodeError, ValueError, TypeError):\n    \
+    \        output[\"literal_static_error\"].append((function, descriptor, \"static\
+    \ text bytes are not valid UTF-8\"))\n            continue\n        output[\"\
+    literal_static_text\"].append((function, descriptor, text, quote_rust(text)))\n\
+    \    return output\n"
+inputs:
+- rec_literal_byte
+- rec_literal_range
+- static_integer_request
+- static_text_byte
+- static_text_range
+outputs:
+- literal_integer_byte
+- literal_panic_error
+- literal_panic_text
+- literal_static_error
+- literal_static_text
+phase: compute
+role: analysis
+vocabulary: []

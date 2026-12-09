@@ -1,0 +1,557 @@
+control: fixpoint
+guideline: Reconstruct a complete zero-payload standard enum variant where a matched
+  scalar store initializes the declared return tag and the stripped normal continuation
+  only restores the ABI frame and returns its hidden result address. Require a matching
+  emitted private return slot or byte array, an immediate on the same instruction
+  lineage, the declared layout of this build, and a nonowning caller boundary. Fold
+  only those stores into typed returns, retain all other paths, preserve the destination
+  of existing closure exits and account for every input statement in the resulting
+  source map. Return an owning String variant directly when the complete normal
+  allocation, original UTF-8 borrow, declared payload, machine return and emitted
+  constructor all agree.
+implementation:
+  inputs:
+    asm_edge: relation
+    asm_inst: relation
+    asm_op_imm: relation
+    asm_op_reg: relation
+    declared_discriminant: relation
+    declared_field: relation
+    declared_param: relation
+    declared_result: relation
+    declared_signature: relation
+    declared_tag: relation
+    declared_type: relation
+    declared_type_arg: relation
+    declared_variant: relation
+    function_plan_emit: function_plan_emit
+    function_plan_origin: function_plan_origin
+    inline_string_return_layout: relation
+    itb_effect: relation
+    itb_form: relation
+    pbo_effect: relation
+    pbo_form: relation
+    pbo_source: relation
+    readable_items: rust_emit_item
+    readable_origins: rust_emit_origin
+    readable_rust: rust_source
+    readable_spans: rust_emit_span
+    return_region_return: relation
+    return_region_store: relation
+    separate_string_return_layout: relation
+  language: python
+  outputs:
+    constructed_items: rust_emit_item
+    constructed_origins: rust_emit_origin
+    constructed_rust: rust_source
+    constructed_spans: rust_emit_span
+    construction_notes: optimization_note
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover complete enum returns at witnessed ABI epilogues.\"\"\"\
+    \nimport bisect\nimport re\nfrom collections import defaultdict\n\nIDENT = rb'[A-Za-z_][A-Za-z_0-9]*'\n\
+    UINT = rb'(?:u8|u16|u32|u64)'\nLITERAL = rb'(?:[0-9]+u(?:8|16|32|64)|u(?:8|16|32|64)::MAX)'\n\
+    TAG_PTR = re.compile(\n    rb'unsafe\\s*\\{\\s*::core::ptr::write_unaligned\\\
+    s*\\(\\s*\\(\\s*(' + IDENT +\n    rb')\\s*\\)\\s*as\\s*\\*mut\\s+(' + UINT +\
+    \ rb')\\s*,\\s*\\(\\s*(' +\n    LITERAL + rb')\\s*\\)\\s*\\)\\s*;\\s*\\}\\s*;?')\n\
+    TAG_SLICE = re.compile(\n    rb'\\{\\s*let\\s+(' + IDENT + rb')\\s*=\\s*\\(\\\
+    s*(' + LITERAL +\n    rb')\\s*\\)\\s*;\\s*(' + IDENT + rb')\\s*\\[\\s*(\\d+)\\\
+    s*\\.\\.\\s*(\\d+)\\s*\\]'\n    rb'\\s*\\.\\s*copy_from_slice\\s*\\(\\s*&\\\
+    s*\\1\\s*\\.\\s*to_le_bytes\\(\\)\\s*\\)\\s*;\\s*\\}\\s*;?')\nTAG_LITERAL_SLICE\
+    \ = re.compile(\n    rb'(' + IDENT + rb')\\s*\\[\\s*(\\d+)\\s*\\.\\.\\s*(\\\
+    d+)\\s*\\]\\s*\\.\\s*copy_from_slice'\n    rb'\\(\\s*&\\s*\\(\\s*(' + LITERAL\
+    \ + rb')\\s*\\)\\s*\\.\\s*to_le_bytes\\(\\)\\s*\\)\\s*;?')\n\ndef compact(x):\n\
+    \    return re.sub(rb'\\s+', b'', x)\n\ndef grouped(rows):\n    table = defaultdict(list)\n\
+    \    for key, *values in rows:\n        table[key].append(tuple(values))\n \
+    \   return table\n\ndef result_variants(s, f):\n    results = grouped(s['declared_result'])[f]\n\
+    \    if len(results) != 1:\n        return None\n    t, spelling = results[0]\n\
+    \    types = {node:(kind,name,size) for node,kind,name,size,_ in s['declared_type']}\n\
+    \    args = dict(grouped(s['declared_type_arg'])[t])\n    kind, name, size =\
+    \ types[t]\n    tags = grouped(s['declared_tag'])[t]\n    if kind != 'enum'\
+    \ or len(tags) != 1:\n        return None\n    family = name.split('<',1)[0]\n\
+    \    if family == 'core::option::Option':\n        payloads = {'None':None,\
+    \ 'Some':0}\n    elif family == 'core::result::Result':\n        payloads =\
+    \ {'Ok':0,'Err':1}\n    else:\n        return None\n    variants = grouped(s['declared_variant'])[t]\n\
+    \    if set(v for _,v,_ in variants) != set(payloads) or len(variants) != 2:\n\
+    \        return None\n    off,w = tags[0]\n    if w not in (1,2,4,8) or off\
+    \ < 0 or off+w > size:\n        return None\n    discs = dict(grouped(s['declared_discriminant'])[t])\n\
+    \    if len(set(discs.values())) != len(discs):\n        return None\n    fields\
+    \ = grouped(s['declared_field'])\n    choices = {}\n    for index,variant,node\
+    \ in variants:\n        if index not in discs:\n            continue\n     \
+    \   field_arg = payloads[variant]\n        ctor = '::' + family + '::' + variant\n\
+    \        if node and types.get(node) != ('variant',name+'::'+variant,size):\n\
+    \            continue\n        if field_arg is None:\n            if fields[node]:\n\
+    \                continue\n        else:\n            child = args.get(field_arg)\n\
+    \            fs = fields[node]\n            if child not in types or types[child][1:]\
+    \ != ('()',0):\n                continue\n            if len(fs) != 1 or fs[0][:3]\
+    \ != (0,'__0',child) or fs[0][4] != 0:\n                continue\n         \
+    \   ctor += '(())'\n        tag = discs[index]\n        if 0 <= tag < (1 <<\
+    \ (8*w)):\n            choices[tag] = ctor.encode()\n    return spelling.encode(),\
+    \ size, off, w, choices\n\ndef terminal_stores(s,f,layout):\n    spelling,size,off,width,variants=layout\n\
+    \    inst = {i:mn for fn,i,_,_,mn in s['asm_inst'] if fn==f}\n    edges = defaultdict(list)\n\
+    \    for fn,i,k,j in s['asm_edge']:\n        if fn == f:\n            edges[i].append((k,j))\n\
+    \    imms = {(i,k):v for i,k,v in s['asm_op_imm']}\n    regs = {(i,k):(reg,w,shift)\
+    \ for i,k,reg,w,shift in s['asm_op_reg']}\n    returns = {i for fn,i in s['return_region_return']\
+    \ if fn==f}\n    def reg(i,p):\n        q = regs.get((i,p))\n        return\
+    \ q[0] if q and q[1:]==(64,0) else None\n    def epilogue(store):\n        path\
+    \ = set()\n        i = store\n        while i not in path:\n            path.add(i)\n\
+    \            if i != store:\n                m = inst.get(i)\n             \
+    \   if m=='ret':\n                    return i in returns and (i,0) not in imms\n\
+    \                if m == 'mov':\n                    if reg(i,0) != 'rax' or\
+    \ not reg(i,1):\n                        return False\n                elif\
+    \ m == 'add':\n                    if reg(i,0) != 'rsp' or imms.get((i,1),0)\
+    \ <= 0:\n                        return False\n                elif m == 'pop':\n\
+    \                    if reg(i,0) not in ('rbx','rbp','r12','r13','r14','r15'):\n\
+    \                        return False\n                elif m not in ('jmp','nop'):\n\
+    \                    return False\n            nexts = edges[i]\n          \
+    \  if len(nexts)!=1 or (inst.get(i)=='jmp' and (i,0) not in imms):\n       \
+    \         return False\n            i=nexts[0][1]\n        return False\n  \
+    \  sites = {}\n    for fn,i,param,offset,bits in s['return_region_store']:\n\
+    \        value = imms.get((i,1))\n        if (fn==f and param==0 and (off,width*8)==(offset,bits)\
+    \ and\n                inst.get(i)=='mov' and type(value) is int and epilogue(i)):\n\
+    \            tag = value % (1<<bits)\n            if tag in variants:\n    \
+    \            sites[i] = (tag,variants[tag])\n    return sites\n\ndef linked_returns(s,f,sites):\n\
+    \    targets = defaultdict(set)\n    for fn,node,inst in s['function_plan_origin']:\n\
+    \        if fn==f and inst in sites:\n            targets[node].add(inst)\n\
+    \    initial = defaultdict(set)\n    for fn,node,stmt in s['function_plan_emit']:\n\
+    \        if fn==f and node in targets:\n            initial[stmt].update(targets[node])\n\
+    \    result=defaultdict(set)\n    for fn,new,old in s['readable_origins']:\n\
+    \        if fn==f and old in initial:\n            result[new].update(initial[old])\n\
+    \    return result\n\ndef literal(word):\n    m=re.fullmatch(rb'([0-9]+)u(8|16|32|64)',word)\n\
+    \    if m:\n        return int(m[1]),int(m[2])//8\n    m=re.fullmatch(rb'u(8|16|32|64)::MAX',word)\n\
+    \    if m:\n        return (1<<int(m[1]))-1,int(m[1])//8\n    return None,None\n\
+    \ndef store_candidate(statement):\n    m=TAG_PTR.fullmatch(statement)\n    if\
+    \ m:\n        base,ty,word=m.groups()\n        val,w=literal(word)\n       \
+    \ if ty==('u'+str(w*8)).encode():\n            return base,'raw',0,w,val\n \
+    \   m=TAG_SLICE.fullmatch(statement)\n    if m:\n        _,word,base,lo,hi=m.groups()\n\
+    \    else:\n        m=TAG_LITERAL_SLICE.fullmatch(statement)\n        if not\
+    \ m:\n            return None\n        base,lo,hi,word=m.groups()\n    val,w=literal(word)\n\
+    \    if int(hi)-int(lo)==w:\n        return base,'bytes',int(lo),w,val\n   \
+    \ return None\n\n\n# This is the normalized machine-level representation of\
+    \ one inline byte\n# constructor. Require the complete operation so no observable\
+    \ effect can be\n# swallowed by replacing the surrounding statement.\nTAGGED_COPY\
+    \ = re.compile(\n    rb'\\{\\#\\[repr\\(C\\)\\]structTaggedByteOwner\\{tag:u64,capacity:usize,data:\\\
+    *mutu8,length:usize\\}'\n    rb'letdestination=\\((' + IDENT + rb')\\)as\\*mutu8;let\\\
+    (data,length,capacity\\)=<\\[u8\\]>::to_vec\\('\n    rb'(' + IDENT + rb')(\\\
+    .as_bytes\\(\\))?\\)\\.into_raw_parts\\(\\);unsafe\\{destination\\.add\\(([0-9]+)\\\
+    )'\n    rb'\\.cast::<TaggedByteOwner>\\(\\)\\.write_unaligned\\(TaggedByteOwner\\\
+    {tag:([0-9]+u64),'\n    rb'capacity,data,length\\}\\);\\}\\};?')\n\n\ndef tagged_array_copy(statement):\n\
+    \    # Recognize only four consecutive owning-result words. The eventual\n \
+    \   # constructor also requires instruction-level and borrowed-source witnesses.\n\
+    \    text = compact(statement)\n    if text.startswith(b'{let_=({') and text.endswith(b'});};'):\n\
+    \        text = text[len(b'{let_=('):-len(b');};')] + b';'\n    head = re.match(rb'\\\
+    {let\\(data,length,capacity\\)=<\\[u8\\]>::to_vec\\((' +\n                 \
+    \   IDENT + rb')(\\.as_bytes\\(\\))?\\)\\.into_raw_parts\\(\\);', text)\n  \
+    \  if not head:\n        return None\n    rest = text[head.end():]\n    base\
+    \ = None\n    starts = []\n    tag = None\n    for word in (rb'([0-9]+u64)',rb'capacityasu64',rb'dataasusizeasu64',rb'lengthasu64'):\n\
+    \        match = re.match(rb'(' + IDENT + rb')\\[([0-9]+)\\.\\.([0-9]+)\\]\\\
+    .'\n                         rb'(?:write_copy_of_slice|copy_from_slice)\\(&\\\
+    (' + word +\n                         rb'\\)\\.to_le_bytes\\(\\)\\);',rest)\n\
+    \        if not match or int(match[3])-int(match[2]) != 8:\n            return\
+    \ None\n        if base is not None and (match[1] != base or int(match[2]) !=\
+    \ starts[-1]+8):\n            return None\n        if base is None:\n      \
+    \      tag = match[4]\n            base = match[1]\n        starts.append(int(match[2]))\n\
+    \        rest = rest[match.end():]\n    if not re.fullmatch(rb'(?:\\(0u64\\\
+    )asu64|0u64)?\\};?',rest):\n        return None\n    return base,head[1],head[2],starts[0],tag\n\
+    \ndef terminal_string_copies(s, f):\n    # The borrowed provenance proves the\
+    \ actual entry registers initialized\n    # both operands of this whole-input\
+    \ copy. A subsequent lexical check\n    # ties the emitted slice to the one\
+    \ shared str in the declared interface.\n    types = {t:kind for t,kind,_,_,_\
+    \ in s['declared_type']}\n    texts = [i for fn,i,_,t,_ in s['declared_param']\
+    \ if fn == f and types.get(t) == '&str']\n    if len(texts) != 1:\n        return\
+    \ {}\n    copies = {(c,at,tag) for fn,c,_,_,at,tag in s['itb_form'] if fn ==\
+    \ f}\n    sources = defaultdict(set)\n    for fn,owner,j,kind in s['pbo_source']:\n\
+    \        if fn == f and type(j) is int and j >= 0 and kind in ('slice','string'):\n\
+    \            sources[owner].add((('p_'+str(j)).encode(),kind))\n    owners =\
+    \ defaultdict(set)\n    for fn,c,_,owner in s['itb_effect']:\n        if fn\
+    \ == f:\n            owners[c].update(sources[owner])\n    options = defaultdict(set)\n\
+    \    for fn,c,ret,at,tag,path in s['inline_string_return_layout']:\n       \
+    \ if fn == f and (c,at,tag) in copies and len(owners[c]) == 1:\n           \
+    \ alias,view = next(iter(owners[c]))\n            options[c].add((ret,at,tag.encode(),path.encode(),alias,view))\n\
+    \    return {c:next(iter(vals)) for c,vals in options.items() if len(vals) ==\
+    \ 1}\n\n\nPLAIN_COPY = re.compile(\n    rb'\\{let_=\\(\\{\\#\\[repr\\(C\\)\\\
+    ]structOwnedByteWords\\{capacity:usize,data:\\*mutu8,length:usize\\}'\n    rb'letdestination=\\\
+    (\\((' + IDENT + rb')asu64\\)\\.wrapping_add\\(\\(([0-9]+)u64\\)\\)\\)as\\*mutOwnedByteWords;'\n\
+    \    rb'let\\(data,length,capacity\\)=<\\[u8\\]>::to_vec\\((' + IDENT + rb')(\\\
+    .as_bytes\\(\\))?\\)\\.into_raw_parts\\(\\);'\n    rb'unsafe\\{destination\\\
+    .write_unaligned\\(OwnedByteWords\\{capacity,data,length\\}\\);\\}'\n    rb'destinationasusizeasu64\\\
+    }\\);\\};?')\n\ndef separate_string_copies(s, f):\n    kinds = {t:k for t,k,_,_,_\
+    \ in s['declared_type']}\n    if sum(kinds.get(t) == '&str' for fn,_,_,t,_ in\
+    \ s['declared_param'] if fn == f) != 1:\n        return {}\n    sources = defaultdict(set)\n\
+    \    for fn,n,j,view in s['pbo_source']:\n        if fn == f and type(j) is\
+    \ int and j >= 0 and view in ('slice','string'):\n            sources[n].add((('p_'+str(j)).encode(),view))\n\
+    \    offsets = {(c,d) for fn,c,_,d,_,_ in s['pbo_form'] if fn == f}\n    owners\
+    \ = defaultdict(set)\n    for fn,c,n in s['pbo_effect']:\n        if fn == f:\n\
+    \            owners[c].update(sources[n])\n    stores = {(i,off) for fn,i,p,off,w\
+    \ in s['return_region_store'] if fn == f and p == 0 and w == 64}\n    returns\
+    \ = {i for fn,i in s['return_region_return'] if fn == f}\n    options = defaultdict(set)\n\
+    \    for fn,c,store,ret,tag_off,owner,tag,path in s['separate_string_return_layout']:\n\
+    \        if fn == f and ret in returns and (store,tag_off) in stores and (c,owner)\
+    \ in offsets and len(owners[c]) == 1:\n            alias,view = next(iter(owners[c]))\n\
+    \            options[c].add((store,tag_off,owner,tag.encode(),path.encode(),alias,view))\n\
+    \    return {c:next(iter(v)) for c,v in options.items() if len(v) == 1}\n\n\
+    def adjacent_string_statements(raw, rows, pairs, links, starts, a, b):\n   \
+    \ if b-a > 650 or b-a < 250:\n        return None\n    copy = PLAIN_COPY.fullmatch(compact(raw[a:b]))\n\
+    \    if not copy:\n        return None\n    base,owner,alias,projection = copy.groups()\n\
+    \    inside = [n for _,n,x,y in rows if a <= x and y <= b]\n    chosen = {i\
+    \ for n in inside for i in links.get(n,()) if i in pairs}\n    if len(chosen)\
+    \ != 1:\n        return None\n    store,at,owner_at,tag,path,name,view = pairs[chosen.pop()]\n\
+    \    if alias != name or bool(projection) != (view == 'string') or int(owner)\
+    \ != owner_at:\n        return None\n    separate = re.compile(rb'\\s*').match(raw,b).end()\n\
+    \    results = []\n    for end in starts.get(separate, ()):\n        if end-separate\
+    \ > 360:\n            continue\n        text = re.fullmatch(rb'\\{\\s*(unsafe\\\
+    s*\\{.+\\}\\s*;?)\\s*\\}\\s*;?',raw[separate:end],re.S)\n        m = TAG_PTR.fullmatch(text[1])\
+    \ if text else None\n        if not m or m[1] != base or m[2] != b'u64' or literal(m[3])\
+    \ != (literal(tag)[0],8) or at != 0:\n            continue\n        tags = [n\
+    \ for _,n,x,y in rows if separate <= x and y <= end]\n        if store in {i\
+    \ for n in tags for i in links.get(n,())}:\n            results.append((end,separate,base,alias,view,path,inside+tags))\n\
+    \    return results[0] if len(results) == 1 else None\n\ndef coordinate_maps(edits):\n\
+    \    lefts=[]; rights=[]; shifts=[0]; mapped=[]\n    for lo,hi,replacement in\
+    \ edits:\n        if rights and lo < rights[-1]:\n            return None\n\
+    \        mapped.append((lo+shifts[-1],lo+shifts[-1]+len(replacement)))\n   \
+    \     lefts.append(lo);rights.append(hi)\n        shifts.append(shifts[-1]+len(replacement)-(hi-lo))\n\
+    \    def position(p):\n        k=bisect.bisect_right(rights,p)\n        if k<len(edits)\
+    \ and lefts[k]<p<rights[k]:\n            return None\n        return p+shifts[k]\n\
+    \    return position,mapped\n\ndef rewrite(s,syntax,f,symbol,source,rows,items):\n\
+    \    layout=result_variants(s,f)\n    if not layout or not layout[-1]:\n   \
+    \     return None\n    sites=terminal_stores(s,f,layout)\n    copies = terminal_string_copies(s,\
+    \ f)\n    pairs = separate_string_copies(s, f)\n    if not sites and not copies\
+    \ and not pairs:\n        return None\n    raw=source.encode()\n    links=linked_returns(s,f,sites)\n\
+    \    pair_sites = {*pairs, *(val[0] for val in pairs.values())}\n    pair_links\
+    \ = linked_returns(s, f, pair_sites) if pairs else {}\n    copy_links = linked_returns(s,\
+    \ f, {*copies, *(v[0] for v in copies.values())}) if copies else {}\n    spelling,size,off,width,choices=layout\n\
+    \    # Source-side range and representation must agree with the machine tag.\n\
+    \    folds=[]\n    owned_inputs = {}\n    paired_spans = {}\n    starts = defaultdict(list)\n\
+    \    if pairs:\n        for _,_,a,b in rows:\n            starts[a].append(b)\n\
+    \    for _,node,a,b in rows:\n        if pairs:\n            pair = adjacent_string_statements(raw,\
+    \ rows, pairs, pair_links, starts, a, b)\n            if pair:\n           \
+    \     end, second, base, alias, view, ctor, within = pair\n                folds.append((a,end,base,'raw',ctor,within))\n\
+    \                owned_inputs[a,end] = alias,view\n                paired_spans[a,end]\
+    \ = b,second\n                continue\n        if copies and 180 <= b-a <=\
+    \ 900:\n            matched = TAGGED_COPY.fullmatch(compact(raw[a:b]))\n   \
+    \         form = matched.groups() if matched else tagged_array_copy(raw[a:b])\n\
+    \            if form:\n                base, alias, bytes_projection, offset,\
+    \ tag = form\n                mode = 'raw' if matched else 'bytes'\n       \
+    \         within = [n for _,n,p,q in rows if a <= p and q <= b]\n          \
+    \      reached = {i for n in within for i in copy_links.get(n, ())}\n      \
+    \          constructors = [copies[c] for c in reached if c in copies]\n    \
+    \            if len(constructors) == 1:\n                    returned, at, word,\
+    \ path, expected_alias, view = constructors[0]\n                    if alias\
+    \ != expected_alias or bool(bytes_projection) != (view == 'string'):\n     \
+    \                   continue\n                    if returned in reached and\
+    \ int(offset) == at == off and tag == word and width == 8:\n               \
+    \         folds.append((a,b,base,mode,path,within))\n                      \
+    \  owned_inputs[a,b] = alias,view\n                continue\n        if b-a>380:\n\
+    \            continue\n        c=store_candidate(raw[a:b])\n        if not c:\n\
+    \            continue\n        base,mode,at,w,tag=c\n        if at!=off or w!=width\
+    \ or tag not in choices:\n            continue\n        within=[n for _,n,p,q\
+    \ in rows if a<=p and q<=b]\n        supported={i for n in within for i in links.get(n,())}\n\
+    \        if not supported or any(sites[i][0]!=tag for i in supported):\n   \
+    \         continue\n        folds.append((a,b,base,mode,choices[tag],within))\n\
+    \    if not folds or re.search(rb'\\b(?:line|column|file)\\s*!\\s*[(\\[{]',raw):\n\
+    \        return None\n    tree=syntax({'operation':'ast','source':source})\n\
+    \    if tree.get('parse_error'):\n        return None\n    nodes=tree['nodes']\n\
+    \    by={n['handle']:n for n in nodes}\n    children=grouped((n['parent'],n['handle'])\
+    \ for n in nodes)\n    def kids(n,cat):\n        return [by[h] for h, in children[n['handle']]\
+    \ if by[h]['category']==cat]\n    def body(n):\n        return raw[n['start']:n['end']]\n\
+    \    def enclosing(n,until):\n        while n and n['handle']!=until['handle']:\n\
+    \            if n['category']=='Item' or n['kind'] in ('Closure','Async','Const','TryBlock','Yield'):\n\
+    \                return False\n            n=by.get(n['parent'])\n        return\
+    \ n is not None\n    block_items=[(a,b) for _,_,k,a,b in items if k=='target']\n\
+    \    target=[n for n in nodes if n['category']=='Item' and n['kind']=='Fn' and\
+    \ (n['start'],n['end']) in block_items]\n    if len(target)!=1:\n        return\
+    \ None\n    fn=target[0]\n    # Byte positions are used only to identify actual\
+    \ nodes of this source.\n    blocks=kids(fn,'Block')\n    if len(blocks)!=1:\n\
+    \        return None\n    root=blocks[0]\n    if compact(raw[fn['start']:root['start']]).split(b'->')[-1]!=compact(spelling):\n\
+    \        return None\n    wrappers=[]\n    for n in kids(root,'Stmt'):\n   \
+    \     if n['kind']!='Local':\n            continue\n        match=re.match(rb'let\\\
+    s+('+IDENT+rb')\\s*=\\s*\\(\\s*\\|\\|\\s*->\\s*',body(n))\n        if not match:\n\
+    \            continue\n        cls=[c for c in nodes if c['kind']=='Closure'\
+    \ and c['start']>=n['start'] and\n             c['end']<=n['end'] and body(c).startswith(b'||')\
+    \ and c['start']<n['start']+match.end()]\n        if len(cls)!=1:\n        \
+    \    continue\n        cl=cls[0]; exprs=kids(cl,'Expr'); types=kids(cl,'Type')\n\
+    \        if len(exprs)!=1 or exprs[0]['kind']!='Block' or len(types)!=1:\n \
+    \           continue\n        machine=exprs[0]; rt=body(types[0])\n        suffix=compact(raw[machine['end']:n['end']])\n\
+    \        if suffix not in (b')();',b')()?;'):\n            continue\n      \
+    \  wrappers.append((n,cl,machine,rt,match[1],suffix==b')()?;'))\n    if len(wrappers)!=1:\n\
+    \        return None\n    outer,cl,machine,rt,name,tried=wrappers[0]\n    #\
+    \ Only the unannotated zero-argument ABI adapter may be inlined. Captures\n\
+    \    # available at its boundary are scalars, addresses or non-owning views.\n\
+    \    typek={n:k for n,k,_,_,_ in s['declared_type']}\n    if any(typek.get(t)\
+    \ not in ('primitive','&','&mut','&str','&[]','&mut []','*mut','*const')\n \
+    \          for fn_,_,_,t,_ in s['declared_param'] if fn_==f):\n        return\
+    \ None\n    decls=[n for n in kids(root,'Stmt') if n['end']<=outer['start']]\n\
+    \    slot_names={}\n    pointer_names={}\n    first_statement = next(iter(kids(root,\
+    \ 'Stmt')), None)\n    borrowed_text = {\n        body(p) for p in kids(fn,\
+    \ 'Pat') for t in kids(fn, 'Type')\n        if t['start'] > p['end'] and raw[p['end']:t['start']].strip()\
+    \ == b':'\n        and compact(body(t)) == b'&str' and re.fullmatch(IDENT, body(p))\n\
+    \    }\n\n    def borrowed_entry_guard(statement):\n        # Both pieces of\
+    \ a split of an unshadowed &str borrow the source.\n        # A literal test\
+    \ or an unused immutable slice binding can precede\n        # the machine closure\
+    \ without introducing any captured owner.\n        if statement != first_statement:\n\
+    \            return False\n        patterns = kids(statement, 'Pat')\n     \
+    \   exprs = kids(statement, 'Expr')\n        if len(patterns) != 1 or len(exprs)\
+    \ != 2:\n            return False\n        call, otherwise = exprs\n       \
+    \ if (call['kind'] != 'MethodCall' or call.get('method') not in ('split_once',\
+    \ 'rsplit_once')\n                or otherwise['kind'] != 'Block' or raw[call['end']:otherwise['start']].strip()\
+    \ != b'else'):\n            return False\n        args = kids(call, 'Expr')\n\
+    \        if (len(args) != 2 or args[0]['kind'] != 'Path' or body(args[0]) not\
+    \ in borrowed_text\n                or args[1].get('literal_kind') != 'Char'):\n\
+    \            return False\n        literal_or_punctuation = rb'(?:\"(?:[^\"\\\
+    \\]|\\\\.)*\"|\\b_\\b|[(),|\\s])'\n        pattern=patterns[0]\n        if re.fullmatch(rb'::core::option::Option::Some\\\
+    s*\\('+literal_or_punctuation+rb'+\\)',\n                        body(pattern),re.S):\n\
+    \            return True\n        payload=kids(pattern,'Pat')\n        if len(payload)!=1\
+    \ or compact(raw[pattern['start']:payload[0]['start']])!=b'::core::option::Option::Some('\
+    \ or compact(raw[payload[0]['end']:pattern['end']])!=b')':\n            return\
+    \ False\n        pair=payload[0];parts=kids(pair,'Pat')\n        if (len(parts)!=2\
+    \ or raw[pair['start']:parts[0]['start']].strip()!=b'(' or\n               \
+    \ raw[parts[0]['end']:parts[1]['start']].strip()!=b',' or\n                compact(raw[parts[1]['end']:pair['end']])\
+    \ not in (b')',b',)')):\n            return False\n        names=set()\n   \
+    \     immutable=rb'[a-z_][a-zA-Z0-9_]*'\n        for part in parts:\n      \
+    \      text=body(part)\n            if re.fullmatch(literal_or_punctuation+rb'+',text,re.S):\n\
+    \                continue\n            inside=kids(part,'Pat')\n           \
+    \ if not inside and re.fullmatch(immutable,text):\n                name=text\n\
+    \            elif len(inside)==1 and re.fullmatch(literal_or_punctuation+rb'+',body(inside[0]),re.S):\n\
+    \                binding=re.fullmatch(rb'('+immutable+rb')\\s*@\\s*',raw[part['start']:inside[0]['start']])\n\
+    \                if not binding or raw[inside[0]['end']:part['end']].strip():\n\
+    \                    return False\n                name=binding[1]\n       \
+    \     else:\n                return False\n            if (name in names or\
+    \ name in (b'ref',b'mut',b'self') or name in borrowed_text or\n            \
+    \        re.search(rb'\\b'+name+rb'\\b',body(machine))):\n                return\
+    \ False\n            names.add(name)\n        return bool(names)\n\n    def\
+    \ norm_type(t):\n        return compact(t)\n    for n in decls:\n        if\
+    \ n['kind']!='Local':\n            continue\n        if borrowed_entry_guard(n):\n\
+    \            continue\n        text=body(n)\n        m=re.fullmatch(rb'let\\\
+    s+mut\\s+('+IDENT+rb')\\s*=\\s*::core::mem::MaybeUninit::<([^;]+)>::uninit\\\
+    (\\)\\s*;',text)\n        if m and norm_type(m[2])==norm_type(spelling):\n \
+    \           slot_names[m[1]]=True\n            continue\n        m=re.fullmatch(rb'let\\\
+    s+('+IDENT+rb')\\s*=\\s*\\(\\s*('+IDENT+rb')\\.as_mut_ptr\\(\\)\\s+as\\s+usize\\\
+    s*\\)\\s*;',text)\n        if m and m[2] in slot_names:\n            pointer_names[m[1]]=m[2]\n\
+    \            continue\n        # ABI view bindings are pure primitive projections\
+    \ and field reborrows.\n        # No source value captured by ownership may\
+    \ be introduced here.\n        if not re.fullmatch(rb'let\\s+[\\w\\s,()]+\\\
+    s*=\\s*[\\w\\s(),.*&:]+;',text):\n            return None\n        calls=re.findall(rb'([A-Za-z_]\\\
+    w*)\\s*\\(',text)\n        if any(x not in (b'let',b'as_bytes',b'as_ptr',b'len')\
+    \ for x in calls):\n            return None\n    candidates=[]\n    pats=[n\
+    \ for n in nodes if n['category']=='Pat']\n    statement_nodes={(n['start'],n['end']):n\
+    \ for n in nodes if n['category']=='Stmt'}\n\n    def terminal_selector_tail(last):\n\
+    \        \"\"\"The source return subsumes the dispatcher's literal successor\
+    \ assignment.\"\"\"\n        parent = by.get(last['parent'])\n        if not\
+    \ parent or parent['category'] != 'Block':\n            return last['end']\n\
+    \        siblings = kids(parent, 'Stmt')\n        at = siblings.index(last)\
+    \ + 1\n        if at != len(siblings)-1:\n            return last['end']\n \
+    \       assign = siblings[at]\n        if assign['kind'] != 'Expr' or raw[last['end']:assign['start']].strip():\n\
+    \            return last['end']\n        match = re.fullmatch(rb'(__flow_state_[a-f0-9]+)\\\
+    s*=\\s*[0-9]+;',body(assign))\n        if not match:\n            return last['end']\n\
+    \        key = match[1]\n        # Resolve the nearest enclosing mutable usize,\
+    \ including shadowing.\n        scope = parent\n        while scope and scope\
+    \ != cl:\n            if scope['category'] == 'Block':\n                declarations\
+    \ = [\n                    st for st in kids(scope,'Stmt') if st['kind'] ==\
+    \ 'Local'\n                    and st['end'] <= assign['start']\n          \
+    \          and any(re.search(rb'\\b'+key+rb'\\b',body(p)) for p in kids(st,'Pat'))\n\
+    \                ]\n                if declarations:\n                    binding\
+    \ = compact(body(declarations[-1]))\n                    if re.fullmatch(rb'letmut'+key+rb':usize=[0-9]+;',binding):\n\
+    \                        return assign['end']\n                    return last['end']\n\
+    \            scope = by.get(scope['parent'])\n        return last['end']\n\n\
+    \    for a,b,base,mode,ctor,within in folds:\n        if (a,b) in paired_spans:\n\
+    \            first_end, second_start = paired_spans[a,b]\n            stmt =\
+    \ statement_nodes.get((a,first_end))\n            second = statement_nodes.get((second_start,b))\n\
+    \            if not stmt or not second or stmt['parent'] != second['parent']\
+    \ or by[stmt['parent']]['category'] != 'Block':\n                continue\n\
+    \        else:\n            stmt=statement_nodes.get((a,b))\n        if not\
+    \ stmt or not enclosing(stmt,cl):\n            continue\n        bind=[p for\
+    \ p in pats if re.search(rb'\\b'+base+rb'\\b',body(p))]\n        if len(bind)!=1:\n\
+    \            continue\n        if mode=='raw':\n            if base not in pointer_names\
+    \ or bind[0]['end']>=outer['start']:\n                continue\n           \
+    \ slot=pointer_names[base]\n            if not re.fullmatch(rb'\\s*let\\s+_\\\
+    s*=\\s*'+name+rb'\\s*;\\s*unsafe\\s*\\{\\s*'+slot+\n                       \
+    \         rb'\\s*\\.\\s*assume_init\\(\\)\\s*\\}\\s*\\}\\s*',raw[outer['end']:fn['end']]):\n\
+    \                continue\n        else:\n            bind_stmt=by.get(bind[0]['parent'])\n\
+    \            if not bind_stmt or bind_stmt['kind']!='Local':\n             \
+    \   continue\n            if not re.fullmatch(rb'letmut'+base+rb'=\\[0u8;'+str(size).encode()+rb'\\\
+    ];',compact(body(bind_stmt))):\n                continue\n            # Match\
+    \ the returned local byte array and this boundary's typed decode.\n        \
+    \    if not re.search(rb'\\b'+base+rb'\\s*\\}\\s*\\)\\s*\\}\\s*$',body(machine)):\n\
+    \                continue\n            tail=compact(raw[outer['end']:fn['end']])\n\
+    \            ty=compact(spelling)\n            returned=b'unsafe{(&rawconst'+name+b').cast::<'+ty+b'>().read_unaligned()}}'\n\
+    \            extent=(b'::core::assert!(::core::mem::size_of::<'+ty+b'>()<='+\n\
+    \                    b'::core::mem::size_of_val(&'+name+b'),\"unresolvedsourceresultextent\"\
+    );')\n            if tail not in (returned,extent+returned):\n             \
+    \   continue\n\n        if (a,b) in owned_inputs:\n            alias,view =\
+    \ owned_inputs[a,b]\n            if len(borrowed_text) != 1:\n             \
+    \   continue\n            argument = next(iter(borrowed_text))\n           \
+    \ if any(sum(bool(re.search(rb'\\b'+v+rb'\\b',body(p))) for p in pats) != 1\n\
+    \                   for v in {alias,argument}):\n                continue\n\
+    \            if view == 'slice' or alias != argument:\n                rhs =\
+    \ argument + (b'.as_bytes()' if view == 'slice' else b'')\n                definition\
+    \ = b'let'+alias+b'='+rhs+b';'\n                if sum(compact(body(st)) ==\
+    \ definition for st in decls) != 1:\n                    continue\n        \
+    \    ctor = b'::core::result::Result::Err('+ctor+b'(::std::borrow::ToOwned::to_owned('+argument+b')))'\n\
+    \        last = second if (a,b) in paired_spans else stmt\n        stop = terminal_selector_tail(last)\n\
+    \        if stop > b:\n            within = [*within, *(n for _,n,x,y in rows\
+    \ if b <= x and y <= stop)]\n        candidates.append((a,stop,ctor,within))\n\
+    \    if not candidates:\n        return None\n    # Macro bodies are opaque\
+    \ to the AST. Only these qualified built-ins, with\n    # no user expansion\
+    \ or hidden control transfers, occur in the supported IR.\n    for n in nodes:\n\
+    \        if n['kind']=='Macro' and machine['start']<=n['start']<machine['end']:\n\
+    \            t=body(n)\n            if not re.match(rb'::(?:std|core)::(?:assert|assert_eq|assert_ne|panic|unreachable)!',t):\n\
+    \                return None\n            args=t[t.index(b'!')+1:]\n       \
+    \     if re.search(rb'\\b(?:return|break|continue|yield)\\b|\\?|[A-Za-z_]\\\
+    w*\\s*!\\s*[(\\[{]',args):\n                return None\n        if n['kind']=='Try'\
+    \ and enclosing(n,cl):\n            return None\n    # Keep explicit returns\
+    \ directed to their original typed block. A return\n    # of the exact declared\
+    \ error can bypass the identity Result conversion.\n    returns=[n for n in\
+    \ nodes if n['kind']=='Return' and enclosing(n,cl)]\n    label=b\"'machine_value\"\
+    \n    if label in raw:\n        return None\n    error_types=grouped(s['declared_type_arg'])[grouped(s['declared_result'])[f][0][0]]\n\
+    \    type_names={t:name for t,_,name,_,_ in s['declared_type']}\n    e=type_names.get(dict(error_types).get(1),'').encode()\n\
+    \    local_e=b'crate::'+e.split(b'::',1)[-1]\n    direct=(tried and len(e.split(b'::'))>1\
+    \ and compact(rt).startswith(b'::core::result::Result<') and\n            compact(rt).endswith(b','+compact(local_e)+b'>')\
+    \ and\n            all(re.match(rb'return\\s+::core::result::Result::Err\\s*\\\
+    (\\s*'+re.escape(local_e)+rb'::',body(n)) for n in returns))\n    use_label=bool(returns\
+    \ and not direct)\n    prefix=b'let '+name+b': '+rt+b' = '+(label+b': ' if use_label\
+    \ else b'')\n    edits=[(outer['start'],machine['start'],prefix)]\n    suffix=b';'\n\
+    \    discard=next((n for n in kids(root,'Stmt') if n['start']>=outer['end']),None)\n\
+    \    forward=tried and discard is not None and compact(body(discard))==b'let_='+name+b';'\n\
+    \    if forward:\n        edits.append((discard['end']-1,discard['end'],b'?;'))\n\
+    \    elif tried:\n        suffix+=b'\\n    let '+name+b' = '+name+b'?;'\n  \
+    \  edits.append((machine['end'],outer['end'],suffix))\n    if use_label:\n \
+    \       for n in returns:\n            if not body(n).startswith(b'return'):\n\
+    \                return None\n            edits.append((n['start'],n['start']+6,b'break\
+    \ '+label))\n    for a,b,ctor,_ in candidates:\n        edits.append((a,b,b'return\
+    \ '+ctor+b';'))\n    edits.sort()\n    maps=coordinate_maps(edits)\n    if maps\
+    \ is None:\n        return None\n    pos,mapped=maps\n    replacement={(a,b):new\
+    \ for (a,b,_),new in zip(edits,mapped)}\n    chunks=[];last=0\n    for a,b,v\
+    \ in edits:\n        chunks.extend((raw[last:a],v));last=b\n    new=b''.join(chunks+[raw[last:]]).decode()\n\
+    \    parsed=syntax({'operation':'parse','source':new})\n    if parsed.get('parse_error'):\n\
+    \        return None\n    lineage=defaultdict(set)\n    folded=set()\n    for\
+    \ a,b,_,anc in candidates:\n        lineage[replacement[a,b]].update(anc)\n\
+    \        folded.update(anc)\n    for _,node,a,b in rows:\n        if node in\
+    \ folded:\n            continue\n        if (a,b)==(outer['start'],outer['end']):\n\
+    \            lo,hi=replacement[machine['end'],b]\n            lineage[pos(a),lo+1].add(node)\n\
+    \            if tried and not forward:\n                lineage[lo+len(b';\\\
+    n    '),hi].add(node)\n        else:\n            span=(pos(a),pos(b))\n   \
+    \         if None in span:\n                return None\n            lineage[span].add(node)\n\
+    \    if set(lineage)!={(n['start'],n['end']) for n in parsed['statements']}:\n\
+    \        return None\n    places=[(f,i,k,pos(a),pos(b)) for _,i,k,a,b in items]\n\
+    \    if {(a,b) for _,_,_,a,b in places}!={(n['start'],n['end']) for n in parsed['items']}:\n\
+    \        return None\n    spans=[];origins=[]\n    for (a,b),ancestry in sorted(lineage.items()):\n\
+    \        node='result-stmt:'+str(a)+':'+str(b)\n        spans.append((f,node,a,b))\n\
+    \        origins.extend((f,node,i) for i in sorted(ancestry,key=str))\n    return\
+    \ new,spans,origins,places,len(candidates)\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    out={k:[] for k in ('constructed_rust','constructed_spans','constructed_origins',\n\
+    \                         'constructed_items','construction_notes')}\n    for\
+    \ f,sym,source in snapshot['readable_rust']:\n        rows=[r for r in snapshot['readable_spans']\
+    \ if r[0]==f]\n        items=[r for r in snapshot['readable_items'] if r[0]==f]\n\
+    \        table=finite_enum_result(snapshot,rust_syntax,f,sym,source,rows,items)\n\
+    \        if table is not None:\n            new,spans,origins,places=table\n\
+    \            out['constructed_rust'].append((f,sym,new))\n            out['constructed_spans'].extend(spans)\n\
+    \            out['constructed_origins'].extend(origins)\n            out['constructed_items'].extend(places)\n\
+    \            out['construction_notes'].append((f,'enum lookup','Evaluated the\
+    \ complete scalar return on every legal fieldless receiver.'))\n           \
+    \ continue\n        change=rewrite(snapshot,rust_syntax,f,sym,source,rows,items)\n\
+    \        if change is None:\n            spans=rows;origins=[(f,n,n) for _,n,_,_\
+    \ in rows];places=items\n        else:\n            source,spans,origins,places,count=change\n\
+    \            out['construction_notes'].append((f,'typed returns',str(count)+'\
+    \ terminal constructions return their declared variant.'))\n        out['constructed_rust'].append((f,sym,source))\n\
+    \        out['constructed_spans'].extend(spans)\n        out['constructed_origins'].extend(origins)\n\
+    \        out['constructed_items'].extend(places)\n    return out\n\n\ndef finite_enum_result(snapshot,syntax,f,symbol,source,old,items):\n\
+    \    \"\"\"Evaluate a pure emitted integer expression on every declared discriminant.\"\
+    \"\"\n    scalar={'u8':8,'u16':16,'u32':32,'u64':64,'usize':64}\n    def one(xs):\n\
+    \        found=list(xs)\n        if len(found)!=1:raise ValueError('expected\
+    \ a unique binding')\n        return found[0]\n    try:\n        params=[r for\
+    \ r in snapshot['declared_param'] if r[0]==f]\n        if len(params)!=1 or\
+    \ len(items)!=1 or items[0][2]!='target' or not old:return\n        _,_,param,t,spelling=params[0]\n\
+    \        if param!='self' or spelling.strip()!='self':return\n        kind,path,size,align=one(r[1:]\
+    \ for r in snapshot['declared_type'] if r[0]==t)\n        if kind!='enum' or\
+    \ size!=align or size not in (1,2,4,8):return\n        if one(tuple(r[1:]) for\
+    \ r in snapshot['declared_tag'] if r[0]==t)!=(0,size):return\n        variants=sorted((j,v,node)\
+    \ for ty,j,v,node in snapshot['declared_variant'] if ty==t)\n        tags={j:tag\
+    \ for ty,j,tag in snapshot['declared_discriminant'] if ty==t}\n        if not\
+    \ 1<=len(variants)<=128 or len(tags)!=len(variants) or len(set(tags.values()))!=len(tags):return\n\
+    \        if any(n or j not in tags or not re.fullmatch(r'(?:r#)?[A-Za-z_]\\\
+    w*',v) or\n               not 0<=tags[j]<1<<(8*size) for j,v,n in variants):return\n\
+    \        res,ret=one(r[1:] for r in snapshot['declared_result'] if r[0]==f)\n\
+    \        if ret not in scalar:return\n        signature=one(v for g,v in snapshot['declared_signature']\
+    \ if g==f)\n        match=re.match(r'\\s*(?:pub\\s+)?fn\\s+'+re.escape(symbol)+r'\\\
+    s*\\(\\s*(\\w+)\\s*:\\s*(u8|u16|u32|u64|usize)\\s*\\)\\s*->\\s*'+ret+r'\\s*\\\
+    {',source)\n        if not match:return\n        name,argtype=match.groups()\n\
+    \        if scalar[argtype]<8*size:return\n        ast=syntax(dict(operation='ast',source=source))\n\
+    \        if ast.get('parse_error') or len(ast['nodes'])>512:return\n       \
+    \ raw=source.encode()\n        children=defaultdict(list)\n        for n in\
+    \ ast['nodes']:children[n['parent']].append(n)\n        def part(n):return raw[n['start']:n['end']].decode()\n\
+    \        def value(n,tag):\n            kind=n['kind'];category=n['category']\n\
+    \            cs=children[n['handle']]\n            if category=='Block':\n \
+    \               if len(cs)!=1 or cs[0]['category']!='Stmt' or cs[0]['kind']!='Expr':raise\
+    \ ValueError()\n                return value(cs[0],tag)\n            if category=='Stmt'\
+    \ or kind in ('Block','Paren'):\n                return value(one(cs),tag)\n\
+    \            if kind=='Path' and part(n)==name:return tag,argtype,8*size\n \
+    \           if kind=='Lit':\n                m=re.fullmatch(r'(0x[\\da-fA-F_]+|0b[01_]+|0o[0-7_]+|[0-9_]+)(u8|u16|u32|u64|usize)',part(n))\n\
+    \                if not m:raise ValueError()\n                num=int(m[1].replace('_',''),0);width=scalar[m[2]]\n\
+    \                if not 0<=num<1<<width:raise ValueError()\n               \
+    \ return num,m[2],width\n            if kind=='Cast' and len(cs)==2:\n     \
+    \           num,ty,known=value(cs[0],tag);dest=part(cs[1]);width=scalar[dest]\n\
+    \                return num% (1<<width),dest,width if known>=scalar[ty] or width<=known\
+    \ else known\n            if kind=='If' and len(cs)==3:\n                cond,ty,known=value(cs[0],tag)\n\
+    \                if ty!='bool':raise ValueError()\n                return value(cs[1]\
+    \ if cond else cs[2],tag)\n            if kind not in ('Binary','MethodCall')\
+    \ or len(cs)!=2:raise ValueError()\n            a,ty,ak=value(cs[0],tag);b,other,bk=value(cs[1],tag);w=scalar[ty]\n\
+    \            if ak<w or bk<scalar[other]:raise ValueError()\n            op=n.get('operator')\
+    \ if kind=='Binary' else n.get('method')\n            if ty!=other and op not\
+    \ in ('<<','>>'):raise ValueError()\n            if op in ('==','!=','<','>','<=','>='):\n\
+    \                v={'==':a==b,'!=':a!=b,'<':a<b,'>':a>b,'<=':a<=b,'>=':a>=b}[op]\n\
+    \                return v,'bool',1\n            if op in ('+','wrapping_add'):num=a+b\n\
+    \            elif op in ('-','wrapping_sub'):num=a-b\n            elif op in\
+    \ ('*','wrapping_mul'):num=a*b\n            elif op=='&':num=a&b\n         \
+    \   elif op=='|':num=a|b\n            elif op=='^':num=a^b\n            elif\
+    \ op in ('<<','>>') and b<w:num=(a<<b)%(1<<w) if op=='<<' else a>>b\n      \
+    \      else:raise ValueError()\n            if op.startswith('wrapping_'):num%=1<<w\n\
+    \            if not 0<=num<1<<w:raise ValueError()\n            return num,ty,w\n\
+    \        func=one(n for n in ast['nodes'] if n['category']=='Item' and n['kind']=='Fn')\n\
+    \        block=one(n for n in children[func['handle']] if n['category']=='Block')\n\
+    \        header=re.sub(r'\\bfn\\s+(?:r#)?\\w+\\s*\\(', 'fn '+symbol+'(',signature,count=1)\n\
+    \        lines=[header+' {','    match self {']\n        for j,variant,node\
+    \ in variants:\n            v,ty,known=value(block,tags[j])\n            if\
+    \ ty!=ret or known<scalar[ret]:return\n            lines.append('        Self::'+variant+'\
+    \ => '+str(v)+',')\n        lines+=['    }','}','']\n        new='\\n'.join(lines);doc=syntax(dict(operation='parse',source=new))\n\
+    \        if doc.get('parse_error'):return\n        st=one(doc['statements']);item=one(doc['items'])\n\
+    \        if item['name']!=symbol:return\n        identity='fieldless_result'\n\
+    \        spans=[(f,identity,st['start'],st['end'])]\n        return new,spans,[(f,identity,k)\
+    \ for _,k,_,_ in old],[(f,items[0][1],'target',item['start'],item['end'])]\n\
+    \    except (ValueError,KeyError,TypeError,IndexError,OverflowError):\n    \
+    \    return\n"
+inputs:
+- asm_edge
+- asm_inst
+- asm_op_imm
+- asm_op_reg
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- function_plan_emit
+- function_plan_origin
+- inline_string_return_layout
+- itb_effect
+- itb_form
+- pbo_effect
+- pbo_form
+- pbo_source
+- readable_items
+- readable_origins
+- readable_rust
+- readable_spans
+- return_region_return
+- return_region_store
+- separate_string_return_layout
+outputs:
+- constructed_items
+- constructed_origins
+- constructed_rust
+- constructed_spans
+- construction_notes
+pass: reconstruction
+vocabulary: []

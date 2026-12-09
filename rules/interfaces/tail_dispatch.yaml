@@ -1,0 +1,440 @@
+control: imperative
+group: recovery candidates
+guideline: Recover the call-free acyclic pointer-dispatch prefix of functions whose
+  every reachable path ends in an unnamed direct external JMP. External transfers
+  remain instruction-owning unknowns and stop before execution. Validate complete
+  nonconflicting operand inventories, explicit prefixes, address widths, exact decoded
+  control flow, all target reachability, absence of cycles, and bounded expansion.
+  Admit memory-immediate CMP of 8/16/32/64 bits, equality and signed/unsigned relational
+  branches with a supported flag producer, full scratch-register pointer copies,
+  constant pointer ADD/SUB and base-displacement LEA, plain no-ops and internal
+  direct jumps. ADD/SUB invalidate the supported flag state. Reject calls, returns,
+  stores, indirect transfers, stack/callee-saved/partial registers, segmented/indexed
+  addresses, unsupported effects and any named tail target; rejection preserves
+  the existing pipeline. All input parameters must have an observed memory-read
+  use and occupy a SysV prefix. This is a partial physical API, never a nominal
+  source enum, field, method or signature prediction. Preserve raw-pointer provenance
+  via wrapping_offset and use read_unaligned under explicit initialized readable
+  normal-RAM and no-concurrent-write obligations. No integer-to-reference cast,
+  callee execution or live-in argument completeness is inferred. The final diagnostic
+  records the decoded target and recovered register pointers; these values are data,
+  not function identities. Never return describes the deliberate unresolved-transfer
+  stop, not source divergence. Every operation and branch has a separate emission
+  node; unknown transfers own only their JMP, and root uncertainty remains explicit.
+  Source volatility, safe calling contract, full forwarded state, result, effects
+  and ownership are unresolved. Render block indentation from structural nesting.
+  Signature and calling-contract uncertainty belongs to the final function-plan
+  root, which scalar_render marks explicitly; td_unknown contains only instruction-owning
+  external-transfer stops.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_flow_outside:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: address
+      type: int
+    asm_has_memory_index:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_tail_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_tail_symbol:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_target:
+    - name: function
+      type: scalar
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    td_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    td_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    td_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    td_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: type
+      type: str
+    td_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    td_root:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    td_selected:
+    - name: function
+      type: scalar
+    td_template:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: source
+      type: str
+    td_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    td_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Recover a bounded pointer-dispatch prefix; external transfers remain\
+    \ unknown.\n\nOnly stripped decoded instructions and linker evidence enter this\
+    \ stage. Each\ntransfer stops before execution. The unsafe physical API is not\
+    \ a source type\nclaim and neither an external address nor a niche value names\
+    \ a source item.\n\"\"\"\nABI = ('rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9')\nSCRATCH\
+    \ = ABI + ('rax', 'r10', 'r11')\nCONDITIONS = {\n    'je': ('==', False), 'jz':\
+    \ ('==', False),\n    'jne': ('!=', False), 'jnz': ('!=', False),\n    'jb':\
+    \ ('<', False), 'jae': ('>=', False),\n    'jbe': ('<=', False), 'ja': ('>',\
+    \ False),\n    'jl': ('<', True), 'jge': ('>=', True),\n    'jle': ('<=', True),\
+    \ 'jg': ('>', True),\n}\nOUTPUTS = ('td_selected', 'td_root', 'td_node', 'td_template',\
+    \ 'td_edge',\n           'td_value', 'td_origin', 'td_unknown', 'td_param',\
+    \ 'td_rejected')\n\nclass Decline(Exception):\n    pass\n\ndef require(value,\
+    \ reason):\n    if not value:\n        raise Decline(reason)\n\ndef unique(rows,\
+    \ key_size):\n    result = {}\n    for row in rows:\n        key, value = tuple(row[:key_size]),\
+    \ tuple(row[key_size:])\n        require(key not in result or result[key] ==\
+    \ value, 'conflicting decoded evidence')\n        result[key] = value\n    return\
+    \ result\n\nclass Recover:\n    def __init__(self, function, snapshot):\n  \
+    \      self.f, self.s = function, snapshot\n        self.out = {name: [] for\
+    \ name in OUTPUTS}\n        self.inst = unique((r[1:] for r in snapshot['asm_inst']\
+    \ if r[0] == function), 1)\n        self.ids = {key[0] for key in self.inst}\n\
+    \        self.reg = unique((r for r in snapshot['asm_op_reg'] if r[0] in self.ids),\
+    \ 2)\n        self.imm = unique((r for r in snapshot['asm_op_imm'] if r[0] in\
+    \ self.ids), 2)\n        self.mem = unique((r for r in snapshot['asm_op_mem']\
+    \ if r[0] in self.ids), 2)\n        self.mreg = unique((r for r in snapshot['asm_mem_reg']\
+    \ if r[0] in self.ids), 3)\n        self.x86 = unique((r for r in snapshot['capstone_x86']\
+    \ if r[0] in self.ids), 2)\n        self.prefix = unique((r for r in snapshot['capstone_prefix']\
+    \ if r[0] in self.ids), 2)\n        self.segment = {tuple(r) for r in snapshot['asm_has_memory_segment']}\n\
+    \        self.index = {tuple(r) for r in snapshot['asm_has_memory_index']}\n\
+    \        self.edges = {}\n        self.outside = {}\n        for f, i, kind,\
+    \ dest in snapshot['asm_edge']:\n            if f == function:\n           \
+    \     self.edges.setdefault(i, set()).add((kind, dest))\n        for f, i, kind,\
+    \ dest in snapshot['asm_flow_outside']:\n            if f == function:\n   \
+    \             self.outside.setdefault(i, set()).add((kind, dest))\n        self.used_params,\
+    \ self.read_params = set(), set()\n        self.visited, self.serial, self.visits\
+    \ = set(), 0, 0\n        self.transfers = 0\n\n    def node(self, kind, text,\
+    \ origins=(), **properties):\n        self.serial += 1\n        node = 'td:'\
+    \ + str(self.f) + ':' + str(self.serial)\n        self.out['td_node'].append((self.f,\
+    \ node, kind))\n        self.out['td_template'].append((self.f, node, text))\n\
+    \        self.out['td_origin'].extend((self.f, node, i) for i in sorted(set(origins),\
+    \ key=repr))\n        self.out['td_value'].extend((self.f, node, k, v) for k,\
+    \ v in sorted(properties.items()))\n        return node\n\n    def edge(self,\
+    \ parent, role, ordinal, child):\n        self.out['td_edge'].append((self.f,\
+    \ parent, role, ordinal, child))\n\n    def operand_reg(self, i, p):\n     \
+    \   require((i, p) in self.reg, 'missing register operand')\n        r, width,\
+    \ shift = self.reg[i, p]\n        require(r in SCRATCH and width == 64 and shift\
+    \ == 0,\n                'only full-width scratch pointer registers are admitted')\n\
+    \        return r\n\n    def incoming(self, env, r):\n        if r not in env:\n\
+    \            require(r in ABI, 'undefined scratch register')\n            index\
+    \ = ABI.index(r)\n            self.used_params.add(index)\n            env[r]\
+    \ = ('p_' + str(index), index)\n        return env[r]\n\n    def address(self,\
+    \ i, p, env):\n        require((i, p) in self.mem, 'missing memory operand')\n\
+    \        scale, displacement, width = self.mem[i, p]\n        require(self.x86.get((i,\
+    \ 'addr_size')) == (8,), 'non-64-bit address')\n        require((i, p) not in\
+    \ self.segment and (i, p) not in self.index,\n                'segmented or\
+    \ indexed memory')\n        require((i, p, 'base') in self.mreg, 'missing memory\
+    \ base')\n        r, bits, shift = self.mreg[i, p, 'base']\n        require(bits\
+    \ == 64 and shift == 0 and r in SCRATCH, 'unsupported address base')\n     \
+    \   require(scale == 1 and -(1 << 31) <= displacement < (1 << 31),\n       \
+    \         'unsupported memory displacement')\n        value, parameter = self.incoming(env,\
+    \ r)\n        text = value if displacement == 0 else value + '.wrapping_offset('\
+    \ + str(displacement) + 'isize)'\n        return text, parameter, width, displacement\n\
+    \n    def validate(self):\n        require(0 < len(self.ids) <= 256, 'dispatch\
+    \ instruction budget exceeded or empty body')\n        self.by_address = {}\n\
+    \        for (i,), (address, size, mnemonic) in self.inst.items():\n       \
+    \     require(address not in self.by_address and size > 0, 'overlapping instruction\
+    \ identity')\n            self.by_address[address] = i\n        ordered = sorted((a,\
+    \ n) for a, n, _ in self.inst.values())\n        require(all(a + n <= b for\
+    \ (a, n), (b, _) in zip(ordered, ordered[1:])),\n                'overlapping\
+    \ instruction ranges')\n        entries = {i for f, i in self.s['asm_entry']\
+    \ if f == self.f}\n        require(len(entries) == 1 and entries <= self.ids,\
+    \ 'ambiguous entry')\n        self.entry = next(iter(entries))\n        require(not\
+    \ any(f == self.f for name in ('asm_tail_symbol', 'asm_tail_library')\n    \
+    \                    for f, _, _ in self.s[name]),\n                'leave named\
+    \ transfers to existing semantic recovery')\n        for (i,), (address, size,\
+    \ m) in self.inst.items():\n            require(m in CONDITIONS or m in ('cmp',\
+    \ 'mov', 'lea', 'add', 'sub', 'nop', 'endbr64', 'jmp'),\n                  \
+    \  'unsupported dispatch instruction: ' + m)\n            count = self.x86.get((i,\
+    \ 'op_count'), (-1,))[0]\n            positions = {p for inventory in (self.reg,\
+    \ self.imm, self.mem) for j, p in inventory if j == i}\n            require(positions\
+    \ == set(range(count)) and\n                    sum(j == i for inventory in\
+    \ (self.reg, self.imm, self.mem) for j, _ in inventory) == count,\n        \
+    \            'incomplete or conflicting operand inventory')\n            require(all((i,\
+    \ p) in self.prefix for p in range(4)), 'missing prefix evidence')\n       \
+    \     for p in range(4):\n                prefix = self.prefix[i, p][0]\n  \
+    \              require(prefix == 0 or\n                        (m == 'cmp' and\
+    \ p == 2 and prefix == 102 and self.mem.get((i, 0), (0, 0, 0))[2] == 16) or\n\
+    \                        (m == 'endbr64' and p == 0 and prefix == 243),\n  \
+    \                      'unsupported dispatch prefix')\n            expected_edges,\
+    \ expected_outside = set(), set()\n            if m == 'jmp' or m in CONDITIONS:\n\
+    \                require(count == 1 and (i, 0) in self.imm, 'non-direct transfer')\n\
+    \                dest = self.imm[i, 0][0]\n                if dest in self.by_address:\n\
+    \                    expected_edges.add(('jump', self.by_address[dest]))\n \
+    \               else:\n                    require(m == 'jmp', 'conditional\
+    \ transfer leaves input')\n                    require(not any(a <= dest < a\
+    \ + n for a, n in ordered), 'transfer into instruction interior')\n        \
+    \            expected_outside.add(('jump', dest))\n            if m != 'jmp':\n\
+    \                require(address + size in self.by_address, 'missing intrafunction\
+    \ continuation')\n                expected_edges.add(('fallthrough', self.by_address[address\
+    \ + size]))\n            require(self.edges.get(i, set()) == expected_edges\
+    \ and\n                    self.outside.get(i, set()) == expected_outside, 'inconsistent\
+    \ dispatch control flow')\n        require(self.outside, 'no external transfer')\n\
+    \n    def block(self, start, env, flags, ancestors, depth=0):\n        indent\
+    \ = '    ' * (depth + 1)\n        block = self.node('dispatch_block', '{\\n'\
+    \ + indent + '${statement:\\n' + indent + '}\\n' + '    ' * depth + '}')\n \
+    \       order, i, path = 0, start, set(ancestors)\n        while True:\n   \
+    \         require(i not in path, 'cyclic dispatch')\n            path.add(i)\n\
+    \            self.visited.add(i)\n            self.visits += 1\n           \
+    \ require(self.visits <= 4096, 'dispatch expansion budget exceeded')\n     \
+    \       address, size, m = self.inst[i,]\n            count = self.x86[i, 'op_count'][0]\n\
+    \            if m in ('nop', 'endbr64'):\n                require(count == 0,\
+    \ 'operand-bearing no-op')\n                node = self.node('dispatch_noop',\
+    \ '();', [i])\n            elif m == 'cmp':\n                require(count ==\
+    \ 2 and (i, 0) in self.mem and (i, 1) in self.imm,\n                       \
+    \ 'only memory-immediate comparison is admitted')\n                pointer,\
+    \ parameter, width, disp = self.address(i, 0, env)\n                require(width\
+    \ in (8, 16, 32, 64), 'unsupported comparison width')\n                self.read_params.add(parameter)\n\
+    \                local = 'field_' + str(self.serial + 1)\n                node\
+    \ = self.node('dispatch_read', 'let ' + local + ': u' + str(width) + ' = unsafe\
+    \ { ' +\n                                 pointer + '.cast::<u' + str(width)\
+    \ + '>().read_unaligned() };', [i],\n                                 width=width,\
+    \ displacement=disp, immediate=self.imm[i, 1][0])\n                flags = (local,\
+    \ width, self.imm[i, 1][0], i)\n            elif m in ('mov', 'add', 'sub',\
+    \ 'lea'):\n                require(count == 2, 'pointer operation operand count')\n\
+    \                dest = self.operand_reg(i, 0)\n                if m == 'mov':\n\
+    \                    source = self.operand_reg(i, 1)\n                    expression,\
+    \ parameter = self.incoming(env, source)\n                elif m == 'lea':\n\
+    \                    expression, parameter, width, disp = self.address(i, 1,\
+    \ env)\n                    require(width == 64, 'partial-width LEA')\n    \
+    \            else:\n                    require((i, 1) in self.imm, 'nonconstant\
+    \ pointer adjustment')\n                    value, parameter = self.incoming(env,\
+    \ dest)\n                    offset = self.imm[i, 1][0]\n                  \
+    \  require(-(1 << 31) <= offset < (1 << 31), 'pointer adjustment out of range')\n\
+    \                    if m == 'sub':\n                        offset = -offset\n\
+    \                    expression = value + '.wrapping_offset(' + str(offset)\
+    \ + 'isize)'\n                    flags = None\n                local = 'pointer_'\
+    \ + str(self.serial + 1)\n                node = self.node('dispatch_pointer',\
+    \ 'let ' + local + ' = ' + expression + ';', [i],\n                        \
+    \         register=dest, operation=m)\n                env[dest] = (local, parameter)\n\
+    \            elif m in CONDITIONS:\n                require(flags is not None,\
+    \ 'condition lacks a supported CMP flag producer')\n                local, width,\
+    \ immediate, compare = flags\n                operator, signed = CONDITIONS[m]\n\
+    \                value = immediate & ((1 << width) - 1)\n                if\
+    \ signed:\n                    if value >= 1 << (width - 1):\n             \
+    \           value -= 1 << width\n                    condition = '(' + local\
+    \ + ' as i' + str(width) + ') ' + operator + ' ' + str(value) + 'i' + str(width)\n\
+    \                else:\n                    condition = local + ' ' + operator\
+    \ + ' ' + str(value) + 'u' + str(width)\n                node = self.node('dispatch_branch',\
+    \ 'if ' + condition + ' ${then} else ${else}',\n                           \
+    \      [i, compare], condition=m)\n                self.edge(block, 'statement',\
+    \ order, node)\n                successors = dict(self.edges[i])\n         \
+    \       left = self.block(successors['jump'], dict(env), flags, path, depth\
+    \ + 1)\n                right = self.block(successors['fallthrough'], dict(env),\
+    \ flags, path, depth + 1)\n                self.edge(node, 'then', 0, left)\n\
+    \                self.edge(node, 'else', 0, right)\n                return block\n\
+    \            elif m == 'jmp':\n                if i not in self.outside:\n \
+    \                   node = self.node('dispatch_internal_jump', '();', [i],\n\
+    \                                     target=self.imm[i, 0][0])\n          \
+    \          self.edge(block, 'statement', order, node)\n                    order\
+    \ += 1\n                    i = dict(self.edges[i])['jump']\n              \
+    \      continue\n                target = self.imm[i, 0][0]\n              \
+    \  values = [(r, env[r][0]) for r in SCRATCH if r in env]\n                message\
+    \ = 'unresolved external transfer to 0x' + format(target, 'x')\n           \
+    \     message += ''.join('; ' + r + '={:p}' for r, _ in values)\n          \
+    \      arguments = ''.join(', ' + value for _, value in values)\n          \
+    \      node = self.node('dispatch_external_unknown', '::core::panic!(\"' + message\
+    \ + '\"' + arguments + ')',\n                                 [i], target=target,\
+    \ continuation='not executed')\n                self.out['td_unknown'].append((self.f,\
+    \ node,\n                    'external transfer is unresolved: target boundary,\
+    \ callee behavior, full live-in state and calling contract are unknown'))\n\
+    \                self.edge(block, 'statement', order, node)\n              \
+    \  self.transfers += 1\n                return block\n            self.edge(block,\
+    \ 'statement', order, node)\n            order += 1\n            i = dict(self.edges[i])['fallthrough']\n\
+    \n    def run(self):\n        self.validate()\n        root = self.block(self.entry,\
+    \ {}, None, set())\n        require(self.visited == self.ids, 'unreachable target\
+    \ instructions')\n        require(self.used_params and self.used_params == self.read_params,\n\
+    \                'every pointer input requires an observed memory-read use')\n\
+    \        require(sorted(self.used_params) == list(range(len(self.used_params))),\n\
+    \                'non-prefix incoming ABI parameter use')\n        require(self.transfers\
+    \ > 0, 'no reached external transfer')\n        represented = {i for _, _, i\
+    \ in self.out['td_origin']}\n        require(represented == self.ids, 'unrepresented\
+    \ target instruction')\n        self.out['td_selected'].append((self.f,))\n\
+    \        self.out['td_root'].append((self.f, root))\n        self.out['td_param'].extend((self.f,\
+    \ index, ABI[index], '*mut u8') for index in sorted(self.used_params))\n   \
+    \     return self.out\n\n\ndef transform(snapshot):\n    output = {name: []\
+    \ for name in OUTPUTS}\n    for (f,) in sorted(snapshot['asm_target'], key=repr):\n\
+    \        if not any(row[0] == f for row in snapshot['asm_flow_outside']):\n\
+    \            continue\n        try:\n            rows = Recover(f, snapshot).run()\n\
+    \        except Decline as error:\n            output['td_rejected'].append((f,\
+    \ str(error)))\n            continue\n        for name in OUTPUTS:\n       \
+    \     output[name].extend(rows[name])\n    return output\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_tail_library
+- asm_tail_symbol
+- asm_target
+- capstone_prefix
+- capstone_x86
+outputs:
+- td_edge
+- td_node
+- td_origin
+- td_param
+- td_rejected
+- td_root
+- td_selected
+- td_template
+- td_unknown
+- td_value
+phase: compute
+role: analysis
+vocabulary: []

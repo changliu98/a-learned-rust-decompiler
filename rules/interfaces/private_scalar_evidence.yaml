@@ -1,0 +1,1623 @@
+control: imperative
+group: calls and library effects
+guideline: Prove complete unsigned scalar helpers from immutable stripped executable
+  bytes. Recognize the full register binary-GCD recurrence, or its private-frame
+  lowering with disjoint inferred slots, every branch target and unreachable overflow
+  guards; also recognize a complete unsigned MUL/overflow selection in a private
+  red zone. At most two balanced ABI-transparent private wrappers may surround a
+  proved helper. Only RAX is summarized; input operands are full words and other
+  volatile live-outs, flags and caller red-zone cells remain unknown. No source,
+  symbol, function identity or concrete address selects semantics. Context code
+  never becomes target coverage. All unsupported effects, overlapping cells, relocated
+  bytes and incomplete paths decline. Also prove a complete target composition of
+  the unsigned binary-GCD recurrence, guarded equal DIV32/DIV64 quotient paths,
+  and MUL/OF saturation with the pinned divide-by-zero panic. Require the exact
+  unique target entry, every decoded transfer, disjoint volatile roles, every internal
+  branch target and both plain normal returns; no normal-path memory effects. Export
+  operand roles and target-only per-operation instruction ancestry. Source types
+  and Rust remain the existing downstream stages' responsibility. Prove a complete
+  checked-increment word store guarded by a closed bounded unsigned-division helper.
+  Validate every target instruction, saved register, branch, disjoint primitive
+  access, private helper return, split DIV width, and uniquely linked divide-by-zero
+  panic. Export offsets and target-only origins; nominal fields and low-byte return
+  identity remain unknown. Prove complete conditional scalar record constructors
+  through a shared bounded unsigned division predicate. The private-frame lowering
+  closes range identity/next/step helpers, checks every private slot and branch,
+  and proves the increment guard unreachable from index<end. Unknown None payload
+  and copied record padding remain uninitialized. Preserve the zero-base panic iff
+  width>0 and validate its exact pinned linkage and immutable Location. Export only
+  scalar roles, physical output offsets, explicit proof properties, and complete
+  immutable target instruction IDs; no source nominal result or private function
+  identity is inferred. Compose complete private-frame checked-add and low-bit tag
+  transport with the shared closed unsigned-width predicate. Bind disjoint private
+  cells and require every outer instruction and helper branch. Failing uninitialized
+  payloads remain unspecified and unobserved. Export full target-only counter origins
+  only after all five calls close. Bounded quotient, widened divisor and loop index
+  roles must be volatile registers; the outer-frame decoder admitting saved registers
+  does not authorize helper clobbers. Abstract byte execution proves a closed optional
+  two-choice copy dispatch over the explicit valid input domain, preserving uninitialized
+  padding and symbolic provenance. Prove exact immediate CALL/plain-RET pairs from
+  immutable nonrelocated bytes without symbol identities. Export only caller origins;
+  the consumer must invalidate private storage possibly overlapping the return-address
+  slot.
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_call_symbol:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_symbol_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_ordinary_diverges:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_target:
+    - name: function
+      type: scalar
+    library_function:
+    - name: library
+      type: str
+    - name: address
+      type: int
+    - name: name
+      type: str
+    - name: symbol
+      type: str
+    link_target:
+    - name: address
+      type: int
+    - name: symbol
+      type: str
+  language: python
+  outputs:
+    ps_bounded_counter:
+    - name: function
+      type: scalar
+    - name: current_offset
+      type: int
+    - name: width_offset
+      type: int
+    - name: radix_offset
+      type: int
+    - name: radix_load_width
+      type: int
+    - name: helper_form
+      type: str
+    ps_bounded_counter_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_bounded_counter_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    ps_closed_dispatch:
+    - name: function
+      type: scalar
+    - name: extent
+      type: int
+    ps_dispatch_case:
+    - name: function
+      type: scalar
+    - name: 'null'
+      type: int
+    - name: tag
+      type: int
+    - name: flag
+      type: int
+    - name: sync
+      type: int
+    - name: bytes
+      type: str
+    ps_dispatch_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_dispatch_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    ps_empty_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_empty_call_rejected:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    ps_gcd_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: left_register
+      type: str
+    - name: right_register
+      type: str
+    - name: width
+      type: int
+    ps_saturating_mul_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: left_register
+      type: str
+    - name: right_register
+      type: str
+    - name: width
+      type: int
+    ps_scalar_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    ps_target_arithmetic:
+    - name: function
+      type: scalar
+    - name: left_register
+      type: str
+    - name: right_register
+      type: str
+    - name: panic_instruction
+      type: scalar
+    ps_target_origin:
+    - name: function
+      type: scalar
+    - name: role
+      type: str
+    - name: instruction
+      type: scalar
+    ps_target_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    ps_width_constructor:
+    - name: function
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: width_offset
+      type: int
+    - name: value_offset
+      type: int
+    - name: base_offset
+      type: int
+    - name: base_copy_bytes
+      type: int
+    ps_width_constructor_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_width_constructor_property:
+    - name: function
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    ps_width_constructor_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    root_division_predicate:
+    - name: function
+      type: scalar
+    - name: form
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Complete call-free binary-GCD helper evidence from stripped x86-64\
+    \ bytes.\n\nRecognize one whole scalar recurrence with checked register roles,\
+    \ branch targets,\nzero exits and plain RET. Addresses locate bytes; no address,\
+    \ symbol or source\nidentity selects semantics. Context IDs never enter target\
+    \ instruction coverage.\n\"\"\"\nABI = ('rdi','rsi','rdx','rcx','r8','r9')\n\
+    VOLATILE = ABI + ('rax','r10','r11')\n\nclass Decline(Exception):\n    pass\n\
+    \ndef need(ok, reason):\n    if not ok:\n        raise Decline(reason)\n\ndef\
+    \ register(row, op):\n    need(op.get('type') == 1, 'expected register')\n \
+    \   names = row['register_names']\n    name = names.get(str(op['register']),\
+    \ names.get(op['register'], ''))\n    aliases = {'rax':('eax','ax','al'), 'rcx':('ecx','cx','cl'),\n\
+    \               'rdx':('edx','dx','dl'), 'rsi':('esi','si','sil'),\n       \
+    \        'rdi':('edi','di','dil')}\n    for r in ('r8','r9','r10','r11'):\n\
+    \        aliases[r] = (r+'d',r+'w',r+'b')\n    for r, low in aliases.items():\n\
+    \        width = 64 if name == r else (32,16,8)[low.index(name)] if name in\
+    \ low else None\n        if width is not None:\n            need(op['size']*8\
+    \ == width, 'register width disagreement')\n            return (r,width)\n \
+    \   raise Decline('nonvolatile or unsupported register')\n\ndef prove(binary,\
+    \ entry, forbidden, sections, relocations):\n    \"\"\"Match the complete two-input\
+    \ unsigned recurrence, not a byte fingerprint.\n\n    Both zero paths return\
+    \ the other input. On the nonzero path the common\n    count is ctz(a | b),\
+    \ then a and b are shifted by that count and a is made\n    odd. Each loop step\
+    \ strips b, keeps min(a,b) and their absolute difference;\n    its sole backedge\
+    \ requires a nonzero difference. The exit restores the\n    common shift. Every\
+    \ variable shift sees a nonzero operand: its count is\n    below 64. After removing\
+    \ the common power of two at least one operand is\n    odd, so stripping the\
+    \ remaining powers from a preserves gcd. At each loop\n    head a is odd and\
+    \ positive. Stripping b, taking the positive minimum and\n    absolute difference\
+    \ preserve gcd; the maximum strictly decreases until\n    equality. Restoring\
+    \ the common power of two yields gcd of the inputs and\n    cannot overflow\
+    \ because it is at most their original maximum.\n\n    This proves an unsigned\
+    \ gcd operation, including gcd(0,0) = 0, independently\n    of its Rust spelling.\
+    \ The emitter may use Euclidean (a,b) -> (b,a % b) under\n    b != 0: that transition\
+    \ preserves gcd and strictly decreases the second\n    operand until zero. The\
+    \ guarded unsigned remainder is total at every step.\n    No helper memory,\
+    \ saved register, stack operation or unmodeled edge exists.\n    \"\"\"\n  \
+    \  regions = [s for s in sections if s['address'] <= entry < s['address']+s['size']\n\
+    \               and s['kind'] != 8 and s['flags'] & 6 == 6 and not s['flags']\
+    \ & 1]\n    need(len(regions) == 1, 'helper is not immutable executable code')\n\
+    \    section = regions[0]\n    raw = binary.decode(entry,min(256,section['address']+section['size']-entry))\n\
+    \    instructions = []\n    address = entry\n    nops = {}\n    for row in raw:\n\
+    \        need(row.get('address') == address and not row.get('undecoded') and\n\
+    \             not row.get('detail_error') and row.get('instruction_id') and\n\
+    \             0 < row['size'] <= 15 and len(bytes.fromhex(row['bytes'])) ==\
+    \ row['size'],\n             'incomplete contiguous helper decode')\n      \
+    \  need(not any(address < b and a < address+row['size'] for a,b in forbidden),\n\
+    \             'helper overlaps target')\n        need(row['x86']['addr_size']\
+    \ == 8, 'address-size override')\n        m = row['mnemonic']\n        prefixes\
+    \ = row.get('prefix')\n        need(prefixes == [0,0,0,0] or\n             m\
+    \ == 'tzcnt' and prefixes == [243,0,0,0] or\n             m == 'nop' and prefixes\
+    \ == [0,0,102,0], 'unsupported prefix')\n        ops = row['operands']\n   \
+    \     if m == 'nop':\n            need(len(nops) < 8 and len(ops) <= 1, 'nop\
+    \ budget/form')\n            nops[address] = address+row['size']\n        else:\n\
+    \            need(all(o['type'] in (1,2) for o in ops), 'helper memory or unknown\
+    \ operand')\n            instructions.append(row)\n        address += row['size']\n\
+    \        if m == 'ret':\n            need(row['bytes'] == 'c3' and not ops,\
+    \ 'nonplain return')\n            break\n        need(len(instructions) <= 36,\
+    \ 'helper instruction budget')\n    need(instructions and instructions[-1]['mnemonic']\
+    \ == 'ret', 'no complete return')\n    for relocation in relocations:\n    \
+    \    offset = relocation.get('offset',relocation.get('address'))\n        need(type(offset)\
+    \ is int, 'relocation coordinate')\n        if offset >= address:\n        \
+    \    continue\n        need(relocation.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n\
+    \             'relocation write extent')\n        need(not(offset < address\
+    \ and entry < offset+8),'relocated helper code')\n    # All instructions below\
+    \ participate in one exact, closed graph. Optional\n    # NOPs and overwritten\
+    \ MOV count initializers have no observed effect.\n    at = 0\n    def take(m):\n\
+    \        nonlocal at\n        need(at < len(instructions), 'short helper')\n\
+    \        row = instructions[at]\n        need(row['mnemonic'] == m, 'helper\
+    \ transfer shape: expected '+m)\n        at += 1\n        return row\n    def\
+    \ rr(m,left,right,width=64,right_width=None):\n        row=take(m); ops=row['operands']\n\
+    \        need(len(ops)==2 and register(row,ops[0])==(left,width) and\n     \
+    \        register(row,ops[1])==(right,right_width or width),'helper register\
+    \ relation')\n        return row\n    def target(row):\n        ops=row['operands']\n\
+    \        need(len(ops)==1 and ops[0]['type']==2,'helper branch form')\n    \
+    \    value=ops[0]['immediate']\n        seen=set()\n        while value in nops:\n\
+    \            need(value not in seen,'nop cycle')\n            seen.add(value);\
+    \ value=nops[value]\n        return value\n    def optional_count_initializer():\n\
+    \        nonlocal at\n        if at < len(instructions):\n            row=instructions[at];\
+    \ ops=row['operands']\n            if (row['mnemonic']=='mov' and len(ops)==2\
+    \ and ops[1]['type']==2 and\n                    register(row,ops[0])==('rcx',32)):\n\
+    \                at+=1\n    row=take('mov'); ops=row['operands']\n    need(len(ops)==2\
+    \ and register(row,ops[0])==('rax',64),'return accumulator copy')\n    right,width=register(row,ops[1])\n\
+    \    need(width==64 and right in ABI,'second scalar input')\n    row=take('test');\
+    \ ops=row['operands']\n    need(len(ops)==2,'first zero test')\n    left,width=register(row,ops[0])\n\
+    \    need(width==64 and left in ABI and left!=right and\n         register(row,ops[1])==(left,64),'first\
+    \ scalar input/zero test')\n    zero_left=target(take('je'))\n    rr('test','rax','rax')\n\
+    \    zero_right=target(take('je'))\n    rr('mov','rcx','rax'); rr('or','rcx',left)\n\
+    \    row=take('tzcnt'); ops=row['operands']\n    need(len(ops)==2 and register(row,ops[1])==('rcx',64),'common\
+    \ trailing zeros')\n    common,width=register(row,ops[0])\n    need(width==64\
+    \ and common not in (left,'rax','rcx'),'distinct common count')\n    rr('mov','rcx',common,32);\
+    \ rr('shr',left,'rcx',64,8); rr('shr','rax','rcx',64,8)\n    optional_count_initializer()\n\
+    \    rr('tzcnt','rcx',left); rr('shr',left,'rcx',64,8)\n    header=instructions[at]['address']\n\
+    \    row=take('mov'); ops=row['operands']\n    need(len(ops)==2 and register(row,ops[1])==(left,64),'loop\
+    \ previous odd value')\n    temporary,width=register(row,ops[0])\n    need(width==64\
+    \ and len({temporary,common,left,'rax','rcx'})==5,'distinct loop roles')\n \
+    \   optional_count_initializer()\n    rr('tzcnt','rcx','rax'); rr('shr','rax','rcx',64,8)\n\
+    \    rr('mov','rcx',left); rr('sub','rcx','rax')\n    rr('mov',left,'rax');\
+    \ rr('cmovb',left,temporary)\n    rr('sub','rax',temporary); rr('cmovb','rax','rcx')\n\
+    \    rr('test','rax','rax')\n    need(target(take('jne'))==header,'complete\
+    \ scalar recurrence backedge')\n    rr('mov','rcx',common,32); rr('shl',left,'rcx',64,8)\n\
+    \    tail=rr('mov','rax',left)['address']\n    ret=take('ret')['address']\n\
+    \    need(at==len(instructions) and zero_left==ret and zero_right==tail,\n \
+    \        'complete zero exits and return')\n    return left,right\n\ndef empty_private_calls(snapshot,\
+    \ binary=None):\n    \"\"\"Prove an exact direct CALL / plain RET pair from\
+    \ immutable code.\n\n    The callee does not touch registers, flags or external\
+    \ memory. The pair\n    restores RSP but leaves the return address in [old RSP-8,\
+    \ old RSP). The\n    consumer must invalidate overlapping private storage; this\
+    \ is not a\n    blanket memory-preservation assertion. Only the caller instruction\
+    \ is\n    evidence for target coverage. No symbol or context instruction ID\
+    \ is used.\n    \"\"\"\n    out = {'ps_empty_call': [], 'ps_empty_call_rejected':\
+    \ []}\n    if binary is None:\n        return out\n    instructions = {}\n \
+    \   for f, i, address, size, mnemonic in snapshot['asm_inst']:\n        instructions.setdefault(f,\
+    \ []).append((i, address, size, mnemonic))\n    immediate = {}\n    for i, position,\
+    \ value in snapshot['asm_op_imm']:\n        immediate.setdefault((i, position),\
+    \ set()).add(value)\n    identified = {i for _, i, _ in snapshot['asm_call_library']}\n\
+    \    identified |= {i for _, i, _ in snapshot['asm_call_symbol']}\n    identified\
+    \ |= {i for _, i in snapshot['asm_call_library_conflict']}\n    identified |=\
+    \ {i for _, i in snapshot['asm_call_symbol_conflict']}\n    identified |= {i\
+    \ for _, i in snapshot['asm_ordinary_diverges']}\n    sections = relocations\
+    \ = None\n\n    def immutable(address, size):\n        need(type(address) is\
+    \ int and type(size) is int and size > 0,\n             'empty call coordinate')\n\
+    \        need(sum(sec['address'] <= address and address+size <= sec['address']+sec['size']\n\
+    \                 and sec['kind'] != 8 and sec['flags'] & 6 == 6 and not sec['flags']\
+    \ & 1\n                 for sec in sections) == 1, 'empty call mutable or nonexecutable\
+    \ bytes')\n        for relocation in relocations:\n            offset = relocation.get('offset',\
+    \ relocation.get('address'))\n            need(type(offset) is int, 'empty call\
+    \ relocation coordinate')\n            if offset >= address+size:\n        \
+    \        continue\n            need(relocation.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n\
+    \                 'empty call unknown relocation extent')\n            need(not\
+    \ (offset < address+size and address < offset+8),\n                 'empty call\
+    \ relocated bytes')\n\n    for (f,) in snapshot['asm_target']:\n        rows\
+    \ = instructions.get(f, [])\n        candidates = [(i,a,n) for i,a,n,m in rows\
+    \ if m == 'call' and\n                      i not in identified and len(immediate.get((i,0),\
+    \ ())) == 1]\n        if not candidates:\n            continue\n        forbidden\
+    \ = [(a,a+n) for _,a,n,_ in rows]\n        cache = {}\n        for i, address,\
+    \ size in candidates:\n            entry = next(iter(immediate[i,0]))\n    \
+    \        try:\n                if sections is None:\n                    sections\
+    \ = binary.query(operation='sections')['sections']\n                    relocations\
+    \ = binary.query(operation='relocations')['relocations']\n                if\
+    \ entry not in cache:\n                    immutable(entry, 1)\n           \
+    \         need(not any(a <= entry < b for a,b in forbidden),\n             \
+    \            'empty callee overlaps target')\n                    decoded =\
+    \ binary.decode(entry, 1)\n                    cache[entry] = (len(decoded)\
+    \ == 1 and\n                        decoded[0].get('address') == entry and\n\
+    \                        decoded[0].get('size') == 1 and decoded[0].get('bytes')\
+    \ == 'c3' and\n                        decoded[0].get('mnemonic') == 'ret' and\n\
+    \                        decoded[0].get('prefix') == [0,0,0,0] and\n       \
+    \                 decoded[0].get('x86', {}).get('addr_size') == 8 and\n    \
+    \                    decoded[0].get('operands') == [] and\n                \
+    \        not decoded[0].get('undecoded') and not decoded[0].get('detail_error'))\n\
+    \                if not cache[entry]:\n                    continue\n      \
+    \          immutable(address, size)\n                decoded = binary.decode(address,\
+    \ size)\n                need(len(decoded) == 1 and size == 5, 'empty direct\
+    \ CALL extent')\n                row = decoded[0]\n                need(row.get('address')\
+    \ == address and row.get('size') == size and\n                     row.get('mnemonic')\
+    \ == 'call' and\n                     len(row.get('bytes', '')) == 10 and row['bytes'].startswith('e8')\
+    \ and\n                     row.get('prefix') == [0,0,0,0] and\n           \
+    \          row.get('x86', {}).get('addr_size') == 8 and\n                  \
+    \   not row.get('undecoded') and not row.get('detail_error') and\n         \
+    \            len(row['operands']) == 1 and row['operands'][0]['type'] == 2 and\n\
+    \                     row['operands'][0]['immediate'] == entry,\n          \
+    \           'empty direct CALL encoding')\n                out['ps_empty_call'].append((f,i))\n\
+    \            except (Decline,KeyError,IndexError,TypeError,ValueError) as error:\n\
+    \                out['ps_empty_call_rejected'].append((f,i,str(error)))\n  \
+    \  return out\n\n\ndef private_scalar_calls(snapshot,binary=None):\n    out={'ps_gcd_call':[],\
+    \ 'ps_saturating_mul_call':[], 'ps_scalar_rejected':[]}\n    out.update(empty_private_calls(snapshot,binary))\n\
+    \    if binary is None:\n        return out\n    instructions = {}\n    for\
+    \ f,i,a,n,m in snapshot['asm_inst']:\n        instructions.setdefault(f,[]).append((i,a,n,m))\n\
+    \    immediate = {}\n    for i,p,value in snapshot['asm_op_imm']:\n        immediate.setdefault((i,p),set()).add(value)\n\
+    \    identified = {i for _,i,_ in snapshot['asm_call_library']}\n    identified\
+    \ |= {i for _,i,_ in snapshot['asm_call_symbol']}\n    identified |= {i for\
+    \ _,i in snapshot['asm_call_library_conflict']}\n    identified |= {i for _,i\
+    \ in snapshot['asm_call_symbol_conflict']}\n    sections=relocations=None\n\
+    \    for (f,) in snapshot['asm_target']:\n        rows=instructions.get(f,[])\n\
+    \        if not 0 < len(rows) <= 256:\n            continue\n        candidates=[(i,a,n)\
+    \ for i,a,n,m in rows if m=='call' and i not in identified\n               \
+    \     and len(immediate.get((i,0),()))==1]\n        if len(candidates)>32:\n\
+    \            out['ps_scalar_rejected'].append((f,'private scalar call budget'))\n\
+    \            continue\n        forbidden=[(a,a+n) for _,a,n,_ in rows]\n   \
+    \     cache={}\n        for i,address,size in candidates:\n            entry=next(iter(immediate[i,0]))\n\
+    \            try:\n                decoded=binary.decode(address,size)\n   \
+    \             need(len(decoded)==1,'target CALL decode')\n                row=decoded[0]\n\
+    \                need(row['address']==address and row['size']==5 and\n     \
+    \                row['bytes'].startswith('e8') and row['mnemonic']=='call' and\n\
+    \                     row['prefix']==[0,0,0,0] and row['x86']['addr_size']==8\
+    \ and\n                     not row.get('detail_error') and len(row['operands'])==1\
+    \ and\n                     row['operands'][0]['type']==2 and\n            \
+    \         row['operands'][0]['immediate']==entry,'direct target CALL encoding')\n\
+    \                if sections is None:\n                    sections=binary.query(operation='sections')['sections']\n\
+    \                    relocations=binary.query(operation='relocations')['relocations']\n\
+    \                need(any(sec['address'] <= address and address+size <= sec['address']+sec['size']\n\
+    \                         and sec['kind'] != 8 and sec['flags'] & 6 == 6 and\
+    \ not sec['flags'] & 1\n                         for sec in sections), 'CALL\
+    \ is not immutable executable code')\n                for relocation in relocations:\n\
+    \                    offset=relocation.get('offset',relocation.get('address'))\n\
+    \                    need(type(offset) is int, 'CALL relocation coordinate')\n\
+    \                    if offset >= address+size: continue\n                 \
+    \   need(relocation.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n \
+    \                        'CALL relocation extent')\n                    need(not(offset\
+    \ < address+size and address < offset+8), 'relocated CALL bytes')\n        \
+    \        if entry not in cache:\n                    cache[entry]=prove_private_scalar(binary,entry,forbidden,sections,relocations)\n\
+    \                operation,left,right=cache[entry]\n                relation={'binary_gcd':'ps_gcd_call',\n\
+    \                          'saturating_mul':'ps_saturating_mul_call'}[operation]\n\
+    \                out[relation].append((f,i,left,right,64))\n            except\
+    \ (Decline,KeyError,IndexError,TypeError,ValueError) as error:\n           \
+    \     out['ps_scalar_rejected'].append((f,'call '+str(i)+': '+str(error)))\n\
+    \    return out\n\n\n# Complete private-stack scalar patterns. Every coordinate\
+    \ below is inferred\n# from decoded operands; these patterns contain no input\
+    \ labels or addresses.\nclass StackPattern:\n    def __init__(self, rows, nops,\
+    \ low, high):\n        self.rows, self.nops, self.low, self.high = rows, nops,\
+    \ low, high\n        self.at, self.slots, self.labels, self.edges = 0, {}, {},\
+    \ []\n\n    def take(self, mnemonic):\n        need(self.at < len(self.rows),\
+    \ 'short private stack scalar body')\n        row = self.rows[self.at]\n   \
+    \     need(row['mnemonic'] == mnemonic, 'stack scalar expected '+mnemonic)\n\
+    \        self.at += 1\n        return row\n\n    def reg(self, row, op):\n \
+    \       need(op['type'] == 1, 'stack scalar register operand')\n        names\
+    \ = row['register_names']\n        key = op['register']\n        if names.get(str(key),\
+    \ names.get(key,'')) == 'rsp':\n            need(op['size'] == 8, 'partial stack\
+    \ pointer')\n            return 'rsp',64\n        return register(row,op)\n\n\
+    \    def rr(self, m, left, right, width=64, rw=None):\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==(left,width) and\n     \
+    \        self.reg(row,ops[1])==(right,rw or width),'stack scalar register relation')\n\
+    \        return row\n\n    def ri(self, m, reg, value, width=64):\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==(reg,width) and\n      \
+    \       ops[1]['type']==2 and ops[1]['immediate']==value,'stack scalar immediate\
+    \ relation')\n        return row\n\n    def local(self, row, op, role, width,\
+    \ create=False):\n        need(op['type']==3 and op['size']*8==width,'stack\
+    \ scalar memory width')\n        mem=op['memory'];names=row['register_names'];key=mem['base']\n\
+    \        need(names.get(str(key),names.get(key,''))=='rsp' and\n           \
+    \  not mem['segment'] and not mem['index'] and mem['scale']==1,\n          \
+    \   'stack scalar memory is not local RSP storage')\n        address=mem['disp'];size=width//8\n\
+    \        need(self.low<=address and address+size<=self.high,'stack scalar leaves\
+    \ private frame')\n        field=(address,size)\n        if role not in self.slots:\n\
+    \            need(create,'stack scalar uninitialized role')\n            need(not\
+    \ any(address < a+n and a < address+size for a,n in self.slots.values()),\n\
+    \                 'stack scalar fields overlap')\n            self.slots[role]=field\n\
+    \        need(self.slots[role]==field,'stack scalar role location changed')\n\
+    \n    def store(self, role, reg, width=64):\n        row=self.take('mov');ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[1])==(reg,width),'stack scalar\
+    \ store source')\n        self.local(row,ops[0],role,width,True)\n\n    def\
+    \ load(self, reg, role, width=64):\n        row=self.take('mov');ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==(reg,width),'stack scalar\
+    \ load destination')\n        self.local(row,ops[1],role,width)\n\n    def mi(self,\
+    \ m, role, value, width=64):\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and ops[1]['type']==2 and\n             ops[1]['immediate']\
+    \ & ((1<<width)-1) == value & ((1<<width)-1),\n             'stack scalar memory\
+    \ immediate')\n        self.local(row,ops[0],role,width,m=='mov')\n\n    def\
+    \ rm(self, m, reg, role, width=64):\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==(reg,width),'stack scalar\
+    \ memory operation')\n        self.local(row,ops[1],role,width)\n\n    def mark(self,\
+    \ label):\n        need(label not in self.labels and self.at<len(self.rows),'stack\
+    \ scalar label')\n        self.labels[label]=self.rows[self.at]['address']\n\
+    \n    def target(self, row):\n        ops=row['operands']\n        need(len(ops)==1\
+    \ and ops[0]['type']==2,'stack scalar direct edge')\n        target=ops[0]['immediate'];seen=set()\n\
+    \        while target in self.nops:\n            need(target not in seen,'stack\
+    \ scalar NOP cycle')\n            seen.add(target);target=self.nops[target]\n\
+    \        return target\n\n    def branch(self, mnemonic, label):\n        self.edges.append((self.target(self.take(mnemonic)),label))\n\
+    \n    def dead_call(self, label):\n        # Reached only by a guard proved\
+    \ false by the gcd invariant below.\n        # No symbol or address gives this\
+    \ block semantics.\n        self.mark(label)\n        need(self.at<len(self.rows),'short\
+    \ dead scalar call')\n        m=self.rows[self.at]['mnemonic']\n        need(m\
+    \ in ('mov','movabs'),'dead scalar call argument')\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])[1]==64 and\n            \
+    \ self.reg(row,ops[0])[0] in VOLATILE and ops[1]['type']==2,\n             'dead\
+    \ scalar call argument form')\n        row=self.take('call')\n        need(row['size']==5\
+    \ and row['bytes'].startswith('e8'),'dead scalar call encoding')\n        self.target(row)\n\
+    \n    def masked_shift(self, mnemonic, reg):\n        self.ri('and','rcx',63,32)\n\
+    \        self.rr('mov','rcx','rcx',32)\n        self.rr(mnemonic,reg,'rcx',64,8)\n\
+    \n    def finish(self):\n        row=self.take('ret')\n        need(row['bytes']=='c3'\
+    \ and not row['operands'] and self.at==len(self.rows),\n             'stack\
+    \ scalar complete plain return')\n        need(all(label in self.labels and\
+    \ target==self.labels[label]\n                 for target,label in self.edges),'stack\
+    \ scalar branch target mismatch')\n\n\ndef stack_scalar_body(binary, entry,\
+    \ forbidden, sections, relocations):\n    regions=[s for s in sections if s['address']<=entry<s['address']+s['size']\n\
+    \             and s['kind']!=8 and s['flags']&6==6 and not s['flags']&1]\n \
+    \   need(len(regions)==1,'stack scalar is not immutable executable code')\n\
+    \    section=regions[0]\n    raw=binary.decode(entry,min(768,section['address']+section['size']-entry))\n\
+    \    rows=[];nops={};address=entry\n    for row in raw:\n        need(row.get('address')==address\
+    \ and not row.get('undecoded') and\n             not row.get('detail_error')\
+    \ and row.get('instruction_id') and\n             0<row['size']<=15 and len(bytes.fromhex(row['bytes']))==row['size'],\n\
+    \             'stack scalar incomplete contiguous decode')\n        need(not\
+    \ any(address<b and a<address+row['size'] for a,b in forbidden),\n         \
+    \    'stack scalar overlaps target or wrapper')\n        need(row['x86']['addr_size']==8,'stack\
+    \ scalar address size')\n        m=row['mnemonic'];prefix=row.get('prefix')\n\
+    \        need(prefix==[0,0,0,0] or m=='tzcnt' and prefix==[243,0,0,0] or\n \
+    \            m=='nop' and prefix==[0,0,102,0],'stack scalar unsupported prefix')\n\
+    \        if m=='nop':\n            need(len(nops)<8 and len(row['operands'])<=1,'stack\
+    \ scalar NOP form/budget')\n            nops[address]=address+row['size']\n\
+    \        else:\n            need(all(o['type'] in (1,2,3) for o in row['operands']),\n\
+    \                 'stack scalar unknown operand')\n            rows.append(row)\n\
+    \        address+=row['size']\n        need(len(rows)<=160,'stack scalar instruction\
+    \ budget')\n        if m=='ret':\n            need(row['bytes']=='c3' and not\
+    \ row['operands'],'stack scalar nonplain return')\n            break\n    need(rows\
+    \ and rows[-1]['mnemonic']=='ret','stack scalar has no complete return')\n \
+    \   for relocation in relocations:\n        offset=relocation.get('offset',relocation.get('address'))\n\
+    \        need(type(offset) is int,'stack scalar relocation coordinate')\n  \
+    \      if offset>=address:continue\n        need(relocation.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n\
+    \             'stack scalar relocation extent')\n        need(not(offset<address\
+    \ and entry<offset+8),'stack scalar relocated code')\n    return rows,nops,address\n\
+    \n\ndef prove_stack_gcd(rows,nops):\n    \"\"\"Complete unoptimized binary gcd\
+    \ with private spills and checked shifts.\n\n    The named A/B/K/Q fields are\
+    \ disjoint full words/counts inside one private\n    frame, as are all temporary/debug\
+    \ fields. Every branch is tied to the\n    checked role's actual instruction.\
+    \ Zero inputs return the other operand.\n    Nonzero inputs make K=ctz(A|B)<64.\
+    \ Removing K leaves at least one odd input;\n    making A odd preserves gcd.\
+    \ The loop starts with A>0 odd and B>0, strips\n    B's powers of two, then\
+    \ orders A<=B before subtracting B-A. Hence the four\n    right-shift guards\
+    \ and subtraction guard cannot reach their call blocks.\n    B==0 exits; otherwise\
+    \ the positive maximum decreases. K stays unchanged,\n    so the final left-shift\
+    \ guard is also unreachable. Its result is the\n    original unsigned gcd. The\
+    \ epilogue restores RSP and returns only Q.\n    \"\"\"\n    p=StackPattern(rows,nops,0,0)\n\
+    \    row=p.take('sub');ops=row['operands']\n    need(len(ops)==2 and p.reg(row,ops[0])==('rsp',64)\
+    \ and ops[1]['type']==2,\n         'stack gcd frame allocation')\n    frame=ops[1]['immediate'];need(0<frame<=512,'stack\
+    \ gcd frame bound')\n    p.high=frame\n    inputs=[]\n    for role in ('a','b'):\n\
+    \        row=p.take('mov');ops=row['operands']\n        need(len(ops)==2,'stack\
+    \ gcd input store')\n        reg,width=p.reg(row,ops[1]);need(width==64 and\
+    \ reg in ABI,'stack gcd input word')\n        p.local(row,ops[0],role,64,True);inputs.append(reg)\n\
+    \    p.mi('cmp','a',0);p.branch('je','zero_a')\n    p.mi('cmp','b',0);p.branch('je','zero_b');p.branch('jmp','nonzero')\n\
+    \    p.mark('zero_a');p.load('rax','b');p.store('result','rax');p.branch('jmp','epilogue')\n\
+    \    p.mark('nonzero');p.load('rcx','a');p.rm('or','rcx','b');p.store('debug_or','rcx')\n\
+    \    p.ri('mov','rax',64,32);p.rr('tzcnt','rax','rcx')\n    p.store('common','rax',32);p.store('debug_common','rax',32)\n\
+    \    p.ri('cmp','rax',64,32);p.branch('jb','shift_a');p.branch('jmp','dead_shr_a')\n\
+    \    p.mark('zero_b');p.load('rax','a');p.store('result','rax');p.branch('jmp','epilogue')\n\
+    \    p.mark('shift_a');p.load('rax','common',32);p.load('rdx','a')\n    p.rr('mov','rcx','rax',32);p.masked_shift('shr','rdx')\n\
+    \    p.rr('mov','rcx','rdx');p.store('a','rcx')\n    p.ri('cmp','rax',64,32);p.branch('jb','shift_b');p.branch('jmp','dead_shr_b')\n\
+    \    p.dead_call('dead_shr_a')\n    p.mark('shift_b');p.load('rcx','common',32);p.load('rax','b')\n\
+    \    p.masked_shift('shr','rax');p.store('b','rax');p.load('rcx','a');p.store('debug_a','rcx')\n\
+    \    p.ri('mov','rax',64,32);p.rr('tzcnt','rax','rcx');p.store('a_count','rax',32)\n\
+    \    p.ri('cmp','rax',64,32);p.branch('jb','make_a_odd');p.branch('jmp','dead_shr_odd')\n\
+    \    p.dead_call('dead_shr_b')\n    p.mark('make_a_odd');p.load('rcx','a_count',32);p.load('rax','a')\n\
+    \    p.masked_shift('shr','rax');p.store('a','rax');p.branch('jmp','loop')\n\
+    \    p.dead_call('dead_shr_odd')\n    p.mark('loop');p.load('rcx','b');p.store('debug_b','rcx')\n\
+    \    p.ri('mov','rax',64,32);p.rr('tzcnt','rax','rcx');p.store('b_count','rax',32)\n\
+    \    p.ri('cmp','rax',64,32);p.branch('jae','dead_shr_loop')\n    p.load('rcx','b_count',32);p.load('rax','b');p.masked_shift('shr','rax');p.store('b','rax')\n\
+    \    p.load('rax','a');p.rm('cmp','rax','b');p.branch('ja','swap');p.branch('jmp','subtract')\n\
+    \    p.dead_call('dead_shr_loop')\n    p.mark('subtract');p.load('rcx','a');p.load('rax','b');p.rr('mov','rdx','rax')\n\
+    \    p.rr('sub','rdx','rcx');p.store('difference','rdx');p.rr('cmp','rax','rcx')\n\
+    \    p.branch('jb','dead_sub');p.branch('jmp','update')\n    p.mark('swap');p.load('rax','a');p.store('debug_swap','rax');p.load('rcx','b')\n\
+    \    p.store('a','rcx');p.store('b','rax');p.branch('jmp','subtract')\n    p.mark('update');p.load('rax','difference');p.store('b','rax');p.mi('cmp','b',0)\n\
+    \    p.branch('je','exit');p.branch('jmp','loop')\n    p.dead_call('dead_sub')\n\
+    \    p.mark('exit');p.load('rax','common',32);p.load('rcx','a');p.store('exit_a','rcx')\n\
+    \    p.ri('cmp','rax',64,32);p.branch('jae','dead_shl')\n    p.load('rax','exit_a');p.load('rcx','common',32);p.masked_shift('shl','rax')\n\
+    \    p.store('result','rax');p.branch('jmp','epilogue')\n    p.dead_call('dead_shl')\n\
+    \    p.mark('epilogue');p.load('rax','result');p.ri('add','rsp',frame);p.finish()\n\
+    \    return 'binary_gcd',inputs[0],inputs[1]\n\n\ndef prove_stack_saturating_mul(rows,nops):\n\
+    \    \"\"\"Complete call-free unsigned MUL/OF selection using private red-zone\
+    \ spills.\n\n    RAX*operand is a full 128-bit unsigned product; OF is precisely\
+    \ high!=0.\n    The low word is saved before SETO writes AL. TEST of that saved\
+    \ Boolean\n    selects MAX on overflow and the exact low word otherwise. Every\
+    \ stack field\n    is disjoint and remains below the unmodified RSP/return slot.\n\
+    \    \"\"\"\n    p=StackPattern(rows,nops,-128,0)\n    row=p.take('mov');ops=row['operands']\n\
+    \    need(len(ops)==2 and p.reg(row,ops[0])==('rax',64),'saturating MUL accumulator')\n\
+    \    left,width=p.reg(row,ops[1]);need(width==64 and left in ABI,'saturating\
+    \ MUL first input')\n    p.store('debug_left','rax')\n    row=p.take('mov');ops=row['operands'];need(len(ops)==2,'saturating\
+    \ MUL input spill')\n    right,width=p.reg(row,ops[1]);need(width==64 and right\
+    \ in ABI,'saturating MUL second input')\n    p.local(row,ops[0],'debug_right',64,True)\n\
+    \    row=p.take('mul');ops=row['operands']\n    need(len(ops)==1 and p.reg(row,ops[0])==(right,64),'saturating\
+    \ unsigned full-word MUL')\n    p.rr('mov','rcx','rax');p.store('product','rcx')\n\
+    \    row=p.take('seto');need(len(row['operands'])==1 and\n        p.reg(row,row['operands'][0])==('rax',8),'saturating\
+    \ product overflow Boolean')\n    p.rr('mov','rdx','rax',8);p.ri('and','rdx',1,8);p.store('debug_overflow','rdx',8)\n\
+    \    p.store('debug_product','rcx');p.ri('test','rax',1,8);p.branch('jne','overflow')\n\
+    \    p.load('rax','product');p.store('success_value','rax');p.mi('mov','success_tag',1)\n\
+    \    p.load('rax','success_value');p.store('result','rax');p.branch('jmp','join')\n\
+    \    p.mark('overflow');p.mi('mov','result',(1<<64)-1)\n    p.mark('join');p.load('rax','result');p.finish()\n\
+    \    return 'saturating_mul',left,right\n\n\ndef prove_scalar_wrapper(rows,nops):\n\
+    \    \"\"\"One direct call bracketed only by private spills and a balanced frame.\"\
+    \"\"\n    p=StackPattern(rows,nops,0,0)\n    row=p.take('sub');ops=row['operands']\n\
+    \    need(len(ops)==2 and p.reg(row,ops[0])==('rsp',64) and ops[1]['type']==2,\n\
+    \         'scalar wrapper allocation')\n    frame=ops[1]['immediate']\n    need(0<frame<=512\
+    \ and frame%16==8,'scalar wrapper frame/alignment')\n    p.high=frame\n    for\
+    \ i in range(8):\n        if p.at>=len(rows) or rows[p.at]['mnemonic']!='mov':break\n\
+    \        row=p.take('mov');ops=row['operands']\n        need(len(ops)==2,'scalar\
+    \ wrapper private spill')\n        reg,width=p.reg(row,ops[1]);need(width==64\
+    \ and reg in VOLATILE,'scalar wrapper full spill')\n        p.local(row,ops[0],'spill_'+str(i),64,True)\n\
+    \    row=p.take('call');target=p.target(row)\n    need(row['size']==5 and row['bytes'].startswith('e8'),'scalar\
+    \ wrapper direct call encoding')\n    p.ri('add','rsp',frame);p.finish()\n \
+    \   return target\n\n\ndef prove_private_scalar(binary,entry,forbidden,sections,relocations,depth=0):\n\
+    \    need(depth<=2,'private scalar wrapper depth')\n    reasons=[]\n    try:\n\
+    \        left,right=prove(binary,entry,forbidden,sections,relocations)\n   \
+    \     return 'binary_gcd',left,right\n    except Decline as error:\n       \
+    \ reasons.append('register gcd: '+str(error))\n    rows,nops,end=stack_scalar_body(binary,entry,forbidden,sections,relocations)\n\
+    \    for name,recognize in (('stack gcd',prove_stack_gcd),\n               \
+    \            ('saturating multiply',prove_stack_saturating_mul)):\n        try:return\
+    \ recognize(rows,nops)\n        except Decline as error:reasons.append(name+':\
+    \ '+str(error))\n    try:\n        child=prove_scalar_wrapper(rows,nops)\n \
+    \       return prove_private_scalar(binary,child,tuple(forbidden)+((entry,end),),\n\
+    \                                    sections,relocations,depth+1)\n    except\
+    \ Decline as error:\n        reasons.append('wrapper: '+str(error))\n      \
+    \  raise Decline(' | '.join(reasons))\n\n\nclass ClosedWordArithmetic:\n   \
+    \ \"\"\"Closed unsigned gcd -> quotient -> saturated product, from x86 transfers.\n\
+    \n    Both zero exits of the binary gcd are checked. On the nonzero path K is\n\
+    \    ctz(A|B), each loop keeps a positive odd minimum and an absolute difference,\n\
+    \    and the only backedge requires a nonzero difference. This preserves gcd\n\
+    \    and strictly decreases the maximum. The common shift is restored without\n\
+    \    overflow, giving gcd of the original input words, including gcd(0,0)=0.\n\
+    \n    The next guard invokes the pinned divide-by-zero panic exactly when this\n\
+    \    divisor is zero. Its alternate entry is reached only when the first input\n\
+    \    is nonzero and the second is zero, so the divisor there is also nonzero.\n\
+    \    OR followed by SHR 32 selects DIV32 only when dividend and divisor both\n\
+    \    fit in 32 bits. Both divisions have zero high words and equal quotients.\n\
+    \    MUL's OF then selects either the unsigned product or the maximal word.\n\
+    \n    The replacement computes gcd by guarded Euclidean remainder: gcd is\n\
+    \    preserved and the second operand strictly decreases. Division by zero\n\
+    \    retains the pinned panic behavior. Saturating multiplication spells the\n\
+    \    exact final unsigned operation. There are no observable memory accesses,\n\
+    \    saved-register changes, calls on normal paths or unmodeled edges.\n   \
+    \ \"\"\"\n    PANIC = 'core::panicking::panic_const::panic_const_div_by_zero'\n\
+    \    def __init__(self, function, snapshot, binary):\n        self.f, self.binary\
+    \ = function, binary\n        need(binary is not None, 'closed scalar needs\
+    \ stripped bytes')\n        ordered = sorted((a, i, n, m) for f,i,a,n,m in snapshot['asm_inst']\
+    \ if f == function)\n        need(0 < len(ordered) <= 128, 'closed scalar instruction\
+    \ bound')\n        entries = {i for f,i in snapshot['asm_entry'] if f == function}\n\
+    \        need(entries == {ordered[0][1]}, 'closed scalar unique target entry')\n\
+    \        need(len({i for _,i,_,_ in ordered}) == len(ordered), 'closed scalar\
+    \ repeated instruction ID')\n        self.library = {}\n        for f,i,name\
+    \ in snapshot['asm_call_library']:\n            if f == function: self.library.setdefault(i,set()).add(name)\n\
+    \        self.conflicts = {i for relation in ('asm_call_library_conflict','asm_call_symbol_conflict')\n\
+    \                          for f,i in snapshot[relation] if f == function}\n\
+    \        self.divergent = {i for f,i in snapshot['asm_ordinary_diverges'] if\
+    \ f == function}\n        start, end = ordered[0][0], ordered[-1][0] + ordered[-1][2]\n\
+    \        need(0 < end-start <= 768, 'closed scalar byte bound')\n        sections\
+    \ = binary.query(operation='sections')['sections']\n        need(sum(s['address']<=start\
+    \ and end<=s['address']+s['size'] and\n                 s['kind']!=8 and s['flags']&6==6\
+    \ and not s['flags']&1\n                 for s in sections)==1, 'closed scalar\
+    \ is not immutable code')\n        for relocation in binary.query(operation='relocations')['relocations']:\n\
+    \            offset=relocation.get('offset',relocation.get('address'))\n   \
+    \         need(type(offset) is int, 'closed scalar relocation coordinate')\n\
+    \            if offset>=end: continue\n            need(relocation.get('kind')\
+    \ in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n                 'closed scalar\
+    \ relocation extent')\n            need(not(offset<end and start<offset+8),\
+    \ 'closed scalar relocated bytes')\n        decoded = binary.decode(start,end-start)\n\
+    \        need(len(decoded)==len(ordered), 'closed scalar incomplete target decode')\n\
+    \        self.rows, self.nops, self.ids, self.roles = [], {}, {}, {}\n     \
+    \   address=start\n        for raw,(a,i,n,m) in zip(decoded,ordered):\n    \
+    \        need(a==address and raw.get('address')==a and raw.get('size')==n and\n\
+    \                 raw.get('mnemonic')==m and not raw.get('undecoded') and\n\
+    \                 not raw.get('detail_error') and raw.get('instruction_id')\
+    \ and\n                 0<n<=15 and len(bytes.fromhex(raw['bytes']))==n,\n \
+    \                'closed scalar target identity/decode mismatch')\n        \
+    \    need(raw['x86']['addr_size']==8, 'closed scalar address size')\n      \
+    \      prefix=raw.get('prefix')\n            need(prefix==[0,0,0,0] or m=='tzcnt'\
+    \ and prefix==[243,0,0,0] or\n                 m=='nop' and prefix in ([0,0,102,0],[0,46,102,0],[0,46,0,0]),\n\
+    \                 'closed scalar unsupported prefix')\n            if m=='nop':\n\
+    \                need(len(self.nops)<8 and len(raw['operands'])<=1,\n      \
+    \               'closed scalar NOP form/bound')\n                self.nops[a]=a+n\n\
+    \            else:\n                need(all(o['type'] in (1,2) for o in raw['operands']),\n\
+    \                     'closed scalar memory or unknown operand')\n         \
+    \       self.rows.append(raw)\n            self.ids[a]=i\n            self.roles[i]='root'\n\
+    \            address+=n\n        need(address==end, 'closed scalar incomplete\
+    \ target extent')\n        self.at, self.labels, self.edges, self.role = 0,\
+    \ {}, [], 'gcd'\n        self.left,self.right=self.prove()\n\n    def take(self,m):\n\
+    \        need(self.at<len(self.rows),'short inline scalar body')\n        row=self.rows[self.at]\n\
+    \        need(row['mnemonic']==m,'inline scalar expected '+m)\n        self.at+=1\n\
+    \        self.roles[self.ids[row['address']]]=self.role\n        return row\n\
+    \n    def reg(self,row,op):\n        need(op['type']==1,'inline scalar register\
+    \ operand')\n        name=row['register_names'].get(str(op['register']),\n \
+    \                   row['register_names'].get(op['register'],''))\n        aliases={'rax':('eax','ax','al'),'rcx':('ecx','cx','cl'),\n\
+    \                 'rdx':('edx','dx','dl'),'rdi':('edi','di','dil'),\n      \
+    \           'rsi':('esi','si','sil')}\n        for r in ('r8','r9','r10','r11'):\n\
+    \            aliases[r]=(r+'d',r+'w',r+'b')\n        for r,low in aliases.items():\n\
+    \            width=64 if name==r else (32,16,8)[low.index(name)] if name in\
+    \ low else None\n            if width is not None:\n                need(op['size']*8==width,'inline\
+    \ scalar register width mismatch')\n                return r,width\n       \
+    \ raise Decline('inline scalar nonvolatile/unsupported register')\n\n    def\
+    \ rr(self,m,left,right,width=64,rw=None):\n        row=self.take(m);ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==(left,width) and\n     \
+    \           self.reg(row,ops[1])==(right,rw or width),'inline scalar register\
+    \ relation')\n        return row\n\n    def ri(self,m,left,value,width=64):\n\
+    \        row=self.take(m);ops=row['operands']\n        need(len(ops)==2 and\
+    \ self.reg(row,ops[0])==(left,width) and\n                ops[1]['type']==2\
+    \ and ops[1]['immediate']&((1<<width)-1)==value&((1<<width)-1),\n          \
+    \      'inline scalar immediate relation')\n        return row\n\n    def unary(self,m,reg,width=64):\n\
+    \        row=self.take(m);ops=row['operands']\n        need(len(ops)==1 and\
+    \ self.reg(row,ops[0])==(reg,width),\n                'inline scalar unary register\
+    \ relation')\n        return row\n\n    def mark(self,label):\n        need(label\
+    \ not in self.labels and self.at<len(self.rows),'inline scalar label')\n   \
+    \     self.labels[label]=self.rows[self.at]['address']\n\n    def target(self,row):\n\
+    \        ops=row['operands']\n        need(len(ops)==1 and ops[0]['type']==2,'inline\
+    \ scalar direct edge')\n        target=ops[0]['immediate'];seen=set()\n    \
+    \    while target in self.nops:\n            need(target not in seen,'inline\
+    \ scalar NOP cycle')\n            seen.add(target);target=self.nops[target]\n\
+    \        return target\n\n    def branch(self,m,label):\n        self.edges.append((self.target(self.take(m)),label))\n\
+    \n    def count_initializer(self):\n        if self.at<len(self.rows):\n   \
+    \         row=self.rows[self.at];ops=row['operands']\n            if (row['mnemonic']=='mov'\
+    \ and len(ops)==2 and ops[1]['type']==2 and\n                    self.reg(row,ops[0])==('rcx',32)):\n\
+    \                self.roles[self.ids[row['address']]]=self.role\n          \
+    \      self.at+=1 # Immediately overwritten by a nonzero TZCNT.\n\n    def plain_ret(self):\n\
+    \        row=self.take('ret')\n        need(row['bytes']=='c3' and not row['operands'],'inline\
+    \ scalar nonplain return')\n\n    def prove(self):\n        row=self.take('mov');ops=row['operands']\n\
+    \        need(len(ops)==2,'inline scalar initial copy')\n        g,w=self.reg(row,ops[0]);right,rw=self.reg(row,ops[1])\n\
+    \        need(w==rw==64 and right in ABI,'inline scalar second word input')\n\
+    \        row=self.take('test');ops=row['operands']\n        need(len(ops)==2,'inline\
+    \ scalar first zero test')\n        left,w=self.reg(row,ops[0])\n        need(w==64\
+    \ and left in ABI and self.reg(row,ops[1])==(left,64) and\n                {left,right}=={'rdi','rsi'},\
+    \ 'inline scalar two leading ABI word inputs')\n        self.branch('je','guard')\n\
+    \        self.rr('mov',g,left);self.rr('test',right,right);self.branch('je','quotient')\n\
+    \        row=self.take('mov');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.reg(row,ops[1])==(right,64),'inline scalar common factor')\n    \
+    \    common,w=self.reg(row,ops[0]);need(w==64,'inline scalar common factor width')\n\
+    \        self.rr('or',common,left);self.rr('tzcnt',common,common)\n        self.rr('mov',g,left);self.rr('mov','rcx',common,32);self.rr('shr',g,'rcx',64,8)\n\
+    \        row=self.take('mov');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.reg(row,ops[1])==(right,64),'inline scalar shifted right')\n    \
+    \    b,w=self.reg(row,ops[0]);need(w==64,'inline scalar right work width')\n\
+    \        self.rr('shr',b,'rcx',64,8);self.count_initializer()\n        self.rr('tzcnt','rcx',g);self.rr('shr',g,'rcx',64,8)\n\
+    \        self.mark('loop')\n        row=self.take('mov');ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[1])==(g,64),'inline scalar previous\
+    \ odd word')\n        temp,w=self.reg(row,ops[0])\n        need(w==64 and len({left,right,g,b,common,temp,'rcx'})==7\
+    \ and\n                g not in ('rax','rdx'),'inline scalar disjoint live register\
+    \ roles')\n        self.count_initializer();self.rr('tzcnt','rcx',b);self.rr('shr',b,'rcx',64,8)\n\
+    \        self.rr('mov','rcx',g);self.rr('sub','rcx',b);self.rr('mov',g,b)\n\
+    \        self.rr('cmovb',g,temp);self.rr('sub',b,temp);self.rr('cmovb',b,'rcx')\n\
+    \        self.rr('test',b,b);self.branch('jne','loop')\n        self.rr('mov','rcx',common,32);self.rr('shl',g,'rcx',64,8)\n\
+    \        self.role='guard'\n        self.mark('guard');self.rr('test',g,g);self.branch('je','panic')\n\
+    \        self.role='quotient'\n        self.mark('quotient');self.rr('mov','rax',left);self.rr('or','rax',g)\n\
+    \        self.ri('shr','rax',32);self.branch('je','div32')\n        self.rr('mov','rax',left);self.rr('xor','rdx','rdx',32);self.unary('div',g)\n\
+    \        self.role='product'\n        self.unary('mul',right);self.branch('jo','maximum')\n\
+    \        self.role='root'\n        self.mark('return');self.plain_ret()\n  \
+    \      self.role='quotient'\n        self.mark('div32');self.rr('mov','rax',left,32);self.rr('xor','rdx','rdx',32)\n\
+    \        self.unary('div',g,32)\n        self.role='product'\n        self.unary('mul',right);self.branch('jno','return')\n\
+    \        self.mark('maximum');self.ri('mov','rax',(1<<64)-1)\n        self.role='root';self.plain_ret()\n\
+    \        self.role='panic'\n        self.mark('panic');self.unary('push','rax')\n\
+    \        row=self.take('mov');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.reg(row,ops[0])==('rdi',32) and ops[1]['type']==2,\n            \
+    \    'inline scalar pinned panic location')\n        row=self.take('call');self.target(row);i=self.ids[row['address']]\n\
+    \        need(row['size']==5 and row['bytes'].startswith('e8') and\n       \
+    \         self.library.get(i)=={self.PANIC} and i not in self.conflicts and\
+    \ i in self.divergent,\n                'inline scalar nondiverging or ambiguous\
+    \ panic call')\n        need(self.at==len(self.rows) and all(self.labels.get(label)==target\n\
+    \                    for target,label in self.edges),'inline scalar unmodeled\
+    \ tail or edge')\n        self.panic=i\n        return left,right\n\n\n# The\
+    \ call summary remains independent. A target summary is selected only after\n\
+    # checking the complete immutable entry-to-exit graph; it emits no source text,\n\
+    # names, source types, or helper/context instruction identities.\n\ndef transform_before_bounded_counter(snapshot,\
+    \ binary=None):\n    out = private_scalar_calls(snapshot, binary)\n    out.update({'ps_target_arithmetic':[],\
+    \ 'ps_target_origin':[], 'ps_target_rejected':[]})\n    if binary is None: return\
+    \ out\n    for (function,) in sorted(snapshot['asm_target'], key=repr):\n  \
+    \      rows = [r for r in snapshot['asm_inst'] if r[0] == function]\n      \
+    \  mnemonics = {r[4] for r in rows}\n        if not 0 < len(rows) <= 128 or\
+    \ not {'tzcnt','div','mul'}.issubset(mnemonics):\n            continue\n   \
+    \     if not any(f==function and name==ClosedWordArithmetic.PANIC\n        \
+    \           for f,_,name in snapshot['asm_call_library']):\n            continue\n\
+    \        try:\n            proof = ClosedWordArithmetic(function, snapshot,\
+    \ binary)\n            out['ps_target_arithmetic'].append((function,proof.left,proof.right,proof.panic))\n\
+    \            out['ps_target_origin'].extend((function,role,instruction)\n  \
+    \              for instruction,role in sorted(proof.roles.items(),key=lambda\
+    \ item:repr(item[0])))\n        except (Decline,KeyError,IndexError,TypeError,ValueError)\
+    \ as error:\n            out['ps_target_rejected'].append((function,'closed\
+    \ word arithmetic: '+str(error)))\n    return out\n\n\nclass BoundedCounterPattern(ClosedWordArithmetic):\n\
+    \    \"\"\"Complete word-counter update and three finite unsigned-division loops.\n\
+    \n    For base>0 the helper has q=floor(value/base**k) after k divisions,\n\
+    \    with 0<=k<=width. A zero quotient is absorbing, so its early return is\n\
+    \    equal to completing the remaining divisions. The incrementing loop uses\n\
+    \    CMP/ADC to advance only while the old index is below width, including\n\
+    \    width=MAX; the decreasing loop decrements only a positive count. DIV32\n\
+    \    is selected only with a zero high dividend word; the zero-extended byte\n\
+    \    divisor always fits in 32 bits. Both unsigned divisions are then equal.\n\
+    \    Zero base with positive width reaches the uniquely pinned panic before\n\
+    \    a DIV; width zero returns value==0. No helper accesses caller memory.\n\
+    \n    The enclosing target preserves its three saved registers, increments the\n\
+    \    word modulo 2**64, exits on zero, and only stores the incremented word\n\
+    \    after the complete helper returns true. Only its low return byte is\n \
+    \   summarized. Every target instruction is retained, never a context ID.\n\
+    \    \"\"\"\n    SAVED = ('rbx','rbp','r12','r13','r14','r15')\n    def __init__(self,\
+    \ rows):\n        self.rows=[];self.nops={};self.ids={};self.roles={}\n    \
+    \    for row in rows:\n            a=row['address'];self.ids[a]=a;self.roles[a]='root'\n\
+    \            if row['mnemonic']=='nop':\n                need(len(self.nops)<8\
+    \ and len(row['operands'])<=1,'counter NOP bound/form')\n                self.nops[a]=a+row['size']\n\
+    \            else: self.rows.append(row)\n        self.at=0;self.labels={};self.edges=[];self.role='counter'\n\
+    \n    def reg(self,row,op):\n        need(op['type']==1,'counter register operand')\n\
+    \        key=op['register'];name=row['register_names'].get(str(key),row['register_names'].get(key,''))\n\
+    \        aliases={'rbx':('ebx','bx','bl'),'rbp':('ebp','bp','bpl'),'rsp':('esp','sp','spl')}\n\
+    \        for r in ('r12','r13','r14','r15'): aliases[r]=(r+'d',r+'w',r+'b')\n\
+    \        for r,low in aliases.items():\n            width=64 if name==r else\
+    \ (32,16,8)[low.index(name)] if name in low else None\n            if width\
+    \ is not None:\n                need(op['size']*8==width,'counter saved register\
+    \ width');return r,width\n        return register(row,op)\n\n    def mem(self,row,op,base,width):\n\
+    \        need(op['type']==3 and op['size']*8==width,'counter memory width/form')\n\
+    \        mem=op['memory'];names=row['register_names'];key=mem['base']\n    \
+    \    need(names.get(str(key),names.get(key,''))==base and not mem['index'] and\n\
+    \             not mem['segment'] and mem['scale']==1,'counter indexed/segmented\
+    \ memory')\n        return mem['disp']\n\n    def load(self,dest,base,width):\n\
+    \        row=self.take('mov');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.reg(row,ops[0])==(dest,width),'counter field load register')\n  \
+    \      return self.mem(row,ops[1],base,width)\n\n    def store(self,base,source,disp):\n\
+    \        row=self.take('mov');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.mem(row,ops[0],base,64)==disp and\n             self.reg(row,ops[1])==(source,64),'counter\
+    \ commit store')\n\n    def raw_target(self,row):\n        raw=bytes.fromhex(row['bytes']);ops=row['operands'];m=row['mnemonic']\n\
+    \        need(len(ops)==1 and ops[0]['type']==2,'counter direct transfer operand')\n\
+    \        if m=='call': need(len(raw)==5 and raw[0]==0xe8,'counter direct CALL\
+    \ encoding');tail=raw[1:]\n        elif m=='jmp':\n            need((len(raw)==2\
+    \ and raw[0]==0xeb) or (len(raw)==5 and raw[0]==0xe9),'counter JMP encoding');tail=raw[1:]\n\
+    \        else:\n            need((len(raw)==2 and 0x70<=raw[0]<=0x7f) or\n \
+    \                (len(raw)==6 and raw[0]==0x0f and 0x80<=raw[1]<=0x8f),'counter\
+    \ Jcc encoding')\n            tail=raw[1:] if len(raw)==2 else raw[2:]\n   \
+    \     target=row['address']+row['size']+int.from_bytes(tail,'little',signed=True)\n\
+    \        need(0<=target<1<<64 and target==ops[0]['immediate'],'counter transfer\
+    \ coordinate')\n        return target\n\n    def target(self,row):\n       \
+    \ target=self.raw_target(row);seen=set()\n        while target in self.nops:\n\
+    \            need(target not in seen,'counter NOP cycle');seen.add(target);target=self.nops[target]\n\
+    \        return target\n\n    def finish(self):\n        need(self.at==len(self.rows)\
+    \ and all(self.labels.get(label)==a for a,label in self.edges),\n          \
+    \   'counter unmodeled instruction or transfer')\n\n    def outer(self):\n \
+    \       saves=[]\n        for unused in range(3):\n            row=self.take('push');ops=row['operands'];need(len(ops)==1,'counter\
+    \ save arity')\n            r,w=self.reg(row,ops[0]);need(w==64 and r in self.SAVED\
+    \ and r not in saves,'counter saved role');saves.append(r)\n        row=self.rows[self.at];ops=row['operands']\n\
+    \        need(len(ops)==2,'counter load arity');current,w=self.reg(row,ops[0])\n\
+    \        need(w==64 and current in saves,'counter increment saved role')\n \
+    \       current_disp=self.load(current,'rdi',64)\n        row=self.rows[self.at];ops=row['operands'];need(len(ops)==2,'counter\
+    \ result initializer')\n        result,w=self.reg(row,ops[0]);need(w==8 and\
+    \ result in saves and result!=current,'counter byte result role')\n        self.ri('mov',result,1,8);self.unary('inc',current);self.branch('je','exit')\n\
+    \        row=self.rows[self.at];ops=row['operands'];need(len(ops)==2,'counter\
+    \ pointer copy')\n        pointer,w=self.reg(row,ops[0]);need(w==64 and set((current,result,pointer))==set(saves),'counter\
+    \ distinct saved roles')\n        self.rr('mov',pointer,'rdi')\n        width_disp=self.load('rsi','rdi',64)\n\
+    \        radix_disp=self.load('rdi','rdi',32)\n        self.rr('mov','rdx',current)\n\
+    \        helper=self.raw_target(self.take('call'))\n        self.rr('test','rax','rax',8);self.branch('je','exit')\n\
+    \        self.store(pointer,current,current_disp);self.rr('xor',result,result,32)\n\
+    \        self.mark('exit');self.rr('mov','rax',result,32)\n        for reg in\
+    \ reversed(saves): self.unary('pop',reg)\n        self.plain_ret();self.finish()\n\
+    \        # Separate primitive fields must not overlap. No larger allocation\n\
+    \        # extent or alignment is inferred from these independent accesses.\n\
+    \        fields=[(current_disp,8),(width_disp,8),(radix_disp,4)]\n        need(all(-(1<<31)<=a\
+    \ and a+n<1<<31 for a,n in fields),'counter displacement domain')\n        need(all(a+n<=b\
+    \ or b+m<=a for i,(a,n) in enumerate(fields) for b,m in fields[i+1:]),'counter\
+    \ overlapping fields')\n        return current_disp,width_disp,radix_disp,helper\n\
+    \n    def panic(self,snapshot):\n        self.mark('panic');self.unary('push','rax')\
+    \ # aligned from entry rsp=8 mod16\n        row=self.take('mov');ops=row['operands']\n\
+    \        need(len(ops)==2 and self.reg(row,ops[0])==('rdi',32) and ops[1]['type']==2,'counter\
+    \ panic location')\n        self.panic_location=ops[1]['immediate']\n      \
+    \  address=self.raw_target(self.take('call'))\n        symbols={symbol for a,symbol\
+    \ in snapshot['link_target'] if a==address}\n        need(len(symbols)==1,'counter\
+    \ ambiguous/missing panic link')\n        symbol=next(iter(symbols))\n     \
+    \   names={name for _,_,name,s in snapshot['library_function'] if s==symbol}\n\
+    \        need(names=={self.PANIC},'counter unpinned division panic')\n     \
+    \   self.finish()\n\n    def helper(self,snapshot):\n        # Distinguish only\
+    \ decoded transfer forms, never optimizer labels.\n        first=self.rows[0];ops=first['operands']\n\
+    \        need(len(ops)==2,'bounded division initial copy')\n        q,w=self.reg(first,ops[0]);need(w==64\
+    \ and q in VOLATILE,'bounded quotient volatile word')\n        if q!='rax':\n\
+    \            self.rr('mov',q,'rdx')\n            row=self.rows[self.at];ops=row['operands'];need(len(ops)==2,'bounded\
+    \ byte base')\n            base,w=self.reg(row,ops[0]);need(w==32 and base in\
+    \ VOLATILE,'bounded byte widening volatile register')\n            self.rr('movzx',base,'rdi',32,8)\n\
+    \            row=self.rows[self.at];ops=row['operands'];need(len(ops)==2,'bounded\
+    \ index initialization')\n            index,w=self.reg(row,ops[0]);need(w==32\
+    \ and index in VOLATILE and len({q,base,index,'rax','rdx','rsi','rdi'})==7,'bounded\
+    \ distinct volatile roles')\n            self.rr('xor',index,index,32)\n   \
+    \         self.mark('loop');self.rr('mov','rax',index);self.rr('cmp',index,'rsi')\n\
+    \            self.ri('adc',index,0);self.rr('cmp','rax','rsi');self.branch('jae','finish')\n\
+    \            self.rr('test','rdi','rdi',8);self.branch('je','panic')\n     \
+    \       self.rr('mov','rax',q);self.rr('xor','rdx','rdx',32);self.unary('div',base)\n\
+    \            self.rr('cmp',q,base);self.rr('mov',q,'rax');self.branch('jae','loop')\n\
+    \            self.ri('mov','rax',1,8);self.plain_ret()\n            self.mark('finish');self.rr('test',q,q);self.unary('sete','rax',8);self.plain_ret()\n\
+    \            self.panic(snapshot);return 'increasing_count_div64'\n        self.rr('mov','rax','rdx')\n\
+    \        row=self.rows[self.at];ops=row['operands']\n        hoisted=(row['mnemonic']=='test'\
+    \ and len(ops)==2 and self.reg(row,ops[0])==('rdi',8))\n        if hoisted:\
+    \ self.rr('test','rdi','rdi',8);self.branch('je','zero_base')\n        self.rr('test','rsi','rsi');self.branch('je','finish')\n\
+    \        self.rr('movzx','rcx','rdi',32,8);self.branch('jmp','loop')\n     \
+    \   self.mark('div64');self.rr('xor','rdx','rdx',32);self.unary('div','rcx')\n\
+    \        self.unary('dec','rsi');self.branch('je','finish')\n        self.mark('loop')\n\
+    \        if not hoisted: self.rr('test','rdi','rdi',8);self.branch('je','panic')\n\
+    \        self.rr('cmp','rax','rcx');self.branch('jb','true')\n        self.rr('mov','rdx','rax');self.ri('shr','rdx',32);self.branch('jne','div64')\n\
+    \        self.rr('xor','rdx','rdx',32);self.unary('div','rcx',32)\n        self.unary('dec','rsi');self.branch('jne','loop')\n\
+    \        if hoisted:\n            self.branch('jmp','finish');self.mark('zero_base')\n\
+    \            self.rr('test','rsi','rsi');self.branch('jne','panic')\n      \
+    \  self.mark('finish');self.rr('test','rax','rax');self.unary('sete','rax',8);self.plain_ret()\n\
+    \        self.mark('true');self.ri('mov','rax',1,8);self.plain_ret()\n     \
+    \   self.panic(snapshot)\n        return 'decreasing_count_div32_div64_hoisted'\
+    \ if hoisted else 'decreasing_count_div32_div64'\n\n\ndef counter_immutable(binary,start,end,sections,relocations):\n\
+    \    need(0<end-start<=512 and sum(s['address']<=start and end<=s['address']+s['size']\
+    \ and\n         s['kind']!=8 and s['flags']&6==6 and not s['flags']&1 for s\
+    \ in sections)==1,\n         'counter interval is not bounded immutable executable\
+    \ code')\n    for row in relocations:\n        a=row.get('offset',row.get('address'));need(type(a)\
+    \ is int,'counter relocation coordinate')\n        if a>=end: continue\n   \
+    \     need(row.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),'counter\
+    \ relocation extent')\n        need(not(a<end and start<a+8),'counter relocated\
+    \ instruction bytes')\n\n\ndef counter_decode(binary,start,size,stop_call=False):\n\
+    \    rows=[];address=start\n    for row in binary.decode(start,size):\n    \
+    \    need(row.get('address')==address and not row.get('undecoded') and not row.get('detail_error')\
+    \ and\n             row.get('instruction_id') and 0<row['size']<=15 and\n  \
+    \           len(bytes.fromhex(row['bytes']))==row['size'] and row['x86']['addr_size']==8,\n\
+    \             'counter incomplete or unsupported decode')\n        prefix=row.get('prefix');m=row['mnemonic']\n\
+    \        need(prefix==[0,0,0,0] or m=='nop' and prefix in ([0,0,102,0],[0,46,102,0],[0,46,0,0]),\n\
+    \             'counter instruction prefix')\n        need(all(o['type'] in (1,2,3)\
+    \ for o in row['operands']),'counter unknown operand')\n        rows.append(row);address+=row['size']\n\
+    \        if stop_call and m=='call': break\n        need(len(rows)<=96,'counter\
+    \ instruction bound')\n    need(rows and (stop_call and rows[-1]['mnemonic']=='call'\
+    \ or not stop_call and address==start+size),\n         'counter incomplete closed\
+    \ extent')\n    return rows\n\n\ndef transform_before_width_constructor(snapshot,binary=None):\n\
+    \    out=transform_before_bounded_counter(snapshot,binary)\n    out.update({'ps_bounded_counter':[],'ps_bounded_counter_origin':[],'ps_bounded_counter_rejected':[]})\n\
+    \    if binary is None: return out\n    sections=relocations=None\n    for (f,)\
+    \ in sorted(snapshot['asm_target'],key=repr):\n        ordered=sorted((a,i,n,m)\
+    \ for function,i,a,n,m in snapshot['asm_inst'] if function==f)\n        if not\
+    \ 0<len(ordered)<=48 or not {'push','inc','call','pop','ret'}.issubset({m for\
+    \ _,_,_,m in ordered}): continue\n        try:\n            start=ordered[0][0];end=ordered[-1][0]+ordered[-1][2]\n\
+    \            need({i for function,i in snapshot['asm_entry'] if function==f}=={ordered[0][1]},'counter\
+    \ unique target entry')\n            need(len({i for _,i,_,_ in ordered})==len(ordered),'counter\
+    \ duplicate target IDs')\n            if sections is None:\n               \
+    \ sections=binary.query(operation='sections')['sections'];relocations=binary.query(operation='relocations')['relocations']\n\
+    \            counter_immutable(binary,start,end,sections,relocations)\n    \
+    \        rows=counter_decode(binary,start,end-start)\n            need(len(rows)==len(ordered)\
+    \ and all((r['address'],r['size'],r['mnemonic'])==(a,n,m)\n                \
+    \ for r,(a,_,n,m) in zip(rows,ordered)),'counter immutable target mismatch')\n\
+    \            current,width,radix,helper=BoundedCounterPattern(rows).outer()\n\
+    \            section=[s for s in sections if s['address']<=helper<s['address']+s['size']]\n\
+    \            need(len(section)==1,'counter helper section')\n            context=counter_decode(binary,helper,min(256,section[0]['address']+section[0]['size']-helper),True)\n\
+    \            context_end=context[-1]['address']+context[-1]['size']\n      \
+    \      need(end<=helper or context_end<=start,'counter helper overlaps target')\n\
+    \            counter_immutable(binary,helper,context_end,sections,relocations)\n\
+    \            helper_proof=BoundedCounterPattern(context)\n            form=helper_proof.helper(snapshot)\n\
+    \            location=helper_proof.panic_location\n            need(location%8==0,'counter\
+    \ panic Location alignment')\n            record=counter_data_read(binary,location,24,sections,relocations)\n\
+    \            file_address=int.from_bytes(record[:8],'little');file_length=int.from_bytes(record[8:16],'little')\n\
+    \            need(0<file_length<=4096,'counter panic Location filename length')\n\
+    \            counter_data_read(binary,file_address,file_length,sections,relocations).decode('utf-8')\n\
+    \            out['ps_bounded_counter'].append((f,current,width,radix,32,form))\n\
+    \            out['ps_bounded_counter_origin'].extend((f,i) for _,i,_,_ in ordered)\n\
+    \        except (Decline,KeyError,IndexError,TypeError,ValueError) as error:\n\
+    \            out['ps_bounded_counter_rejected'].append((f,'bounded counter:\
+    \ '+str(error)))\n    return out\n\n\n\ndef counter_data_read(binary,address,size,sections,relocations):\n\
+    \    need(type(address) is int and type(size) is int and 0<=address<address+size<=1<<64\
+    \ and size<=4096,\n         'counter immutable data coordinate')\n    need(sum(s['kind']!=8\
+    \ and s['flags']&2 and not s['flags']&1 and s['address']<=address and\n    \
+    \     address+size<=s['address']+s['size'] for s in sections)==1,'counter panic\
+    \ data is not immutable')\n    for row in relocations:\n        a=row.get('offset',row.get('address'));need(type(a)\
+    \ is int,'counter data relocation coordinate')\n        if a>=address+size:continue\n\
+    \        need(row.get('kind') in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),'counter\
+    \ data relocation extent')\n        need(not(a<address+size and address<a+8),'counter\
+    \ relocated panic data')\n    data=binary.read(address,size);need(len(data)==size,'counter\
+    \ incomplete panic data')\n    return data\n\n\n\"\"\"Closed private-frame lowering\
+    \ of a bounded unsigned division predicate.\n\nThis fragment uses the learned\
+    \ StackPattern, need and Decline definitions.\nNothing selects a target by name,\
+    \ address, build level, or training contract.\n\"\"\"\n\ndef width_frame_body(binary,\
+    \ entry, forbidden, sections, relocations):\n    \"\"\"Read a bounded immutable\
+    \ body through its first explicit INT3 padding.\n\n    The caller must consume\
+    \ every non-padding transfer and validate every edge.\n    A RET alone cannot\
+    \ delimit this body: its conditional arms may follow it.\n    \"\"\"\n    candidates\
+    \ = [s for s in sections if s['address'] <= entry < s['address'] + s['size']\n\
+    \                  and s['kind'] != 8 and s['flags'] & 6 == 6 and not s['flags']\
+    \ & 1]\n    need(len(candidates) == 1, 'width frame is not immutable executable\
+    \ code')\n    section = candidates[0]\n    raw = binary.decode(entry, min(768,\
+    \ section['address'] + section['size'] - entry))\n    rows, nops, address, ended\
+    \ = [], {}, entry, False\n    for row in raw:\n        need(row.get('address')\
+    \ == address and not row.get('undecoded') and\n             not row.get('detail_error')\
+    \ and row.get('instruction_id') and\n             0 < row['size'] <= 15 and\
+    \ len(bytes.fromhex(row['bytes'])) == row['size'],\n             'width frame\
+    \ incomplete contiguous decode')\n        need(not any(address < b and a < address\
+    \ + row['size'] for a, b in forbidden),\n             'width frame overlaps\
+    \ target or ancestor code')\n        need(row['x86']['addr_size'] == 8, 'width\
+    \ frame address size')\n        mnemonic, prefix = row['mnemonic'], row.get('prefix')\n\
+    \        need(prefix == [0, 0, 0, 0] or mnemonic == 'nop' and\n            \
+    \ prefix in ([0, 0, 102, 0], [0, 46, 102, 0], [0, 46, 0, 0]),\n            \
+    \ 'width frame unsupported prefix')\n        if mnemonic == 'int3':\n      \
+    \      need(row['bytes'] == 'cc' and not row['operands'], 'width frame padding\
+    \ form')\n            ended = True\n            break\n        if mnemonic ==\
+    \ 'nop':\n            need(len(nops) < 8 and len(row['operands']) <= 1, 'width\
+    \ frame NOP bound/form')\n            nops[address] = address + row['size']\n\
+    \        else:\n            need(all(op['type'] in (1, 2, 3) for op in row['operands']),\n\
+    \                 'width frame unknown operand')\n            rows.append(row)\n\
+    \        address += row['size']\n        need(len(rows) <= 128, 'width frame\
+    \ instruction bound')\n    need(ended and rows, 'width frame has no complete\
+    \ padded boundary')\n    for relocation in relocations:\n        offset = relocation.get('offset',\
+    \ relocation.get('address'))\n        need(type(offset) is int, 'width frame\
+    \ relocation coordinate')\n        if offset >= address:\n            continue\n\
+    \        need(relocation.get('kind') in (1, 2, 4, 6, 7, 8, 9, 10, 11, 16, 17,\
+    \ 18, 24, 37),\n             'width frame relocation extent')\n        need(not\
+    \ (offset < address and entry < offset + 8), 'width frame relocated code')\n\
+    \    return rows, nops, address\n\n\nclass WidthFramePattern(StackPattern):\n\
+    \    def __init__(self, rows, nops, framed=True):\n        super().__init__(rows,\
+    \ nops, -128 if not framed else 0, 0)\n        self.frame = None\n        if\
+    \ framed:\n            row = self.take('sub'); ops = row['operands']\n     \
+    \       need(len(ops) == 2 and self.reg(row, ops[0]) == ('rsp', 64) and\n  \
+    \               ops[1]['type'] == 2 and 0 < ops[1]['immediate'] <= 4096 and\n\
+    \                 ops[1]['immediate'] % 16 == 8, 'width frame balanced aligned\
+    \ allocation')\n            self.frame = self.high = ops[1]['immediate']\n\n\
+    \    def call(self):\n        row = self.take('call')\n        need(row['size']\
+    \ == 5 and row['bytes'].startswith('e8'), 'width frame direct call encoding')\n\
+    \        return self.target(row)\n\n    def plain_return(self):\n        row\
+    \ = self.take('ret')\n        need(row['bytes'] == 'c3' and not row['operands'],\
+    \ 'width frame plain return')\n\n    def complete(self):\n        need(self.at\
+    \ == len(self.rows) and all(self.labels.get(label) == target\n             \
+    \    for target, label in self.edges), 'width frame unconsumed code or open\
+    \ edge')\n\n    def address(self, reg, role):\n        row = self.take('lea');\
+    \ ops = row['operands']\n        need(len(ops) == 2 and self.reg(row, ops[0])\
+    \ == (reg, 64), 'width frame local address')\n        self.local(row, ops[1],\
+    \ role, 64)\n\n    def external(self, row, op, base, offset, width=64):\n  \
+    \      need(op['type'] == 3 and op['size'] * 8 == width, 'width frame range\
+    \ field width')\n        mem, names = op['memory'], row['register_names']; key\
+    \ = mem['base']\n        need(names.get(str(key), names.get(key, '')) == base\
+    \ and not mem['segment'] and\n             not mem['index'] and mem['scale']\
+    \ == 1 and mem['disp'] == offset,\n             'width frame range field address')\n\
+    \n    def field_load(self, reg, base, offset):\n        row = self.take('mov');\
+    \ ops = row['operands']\n        need(len(ops) == 2 and self.reg(row, ops[0])\
+    \ == (reg, 64), 'width frame range load')\n        self.external(row, ops[1],\
+    \ base, offset)\n\n    def field_store(self, base, offset, reg):\n        row\
+    \ = self.take('mov'); ops = row['operands']\n        need(len(ops) == 2 and\
+    \ self.reg(row, ops[1]) == (reg, 64), 'width frame range store')\n        self.external(row,\
+    \ ops[0], base, offset)\n\n    def constant_address(self, reg):\n        need(self.at\
+    \ < len(self.rows) and self.rows[self.at]['mnemonic'] in ('mov', 'movabs'),\n\
+    \             'width frame static address instruction')\n        row = self.take(self.rows[self.at]['mnemonic']);\
+    \ ops = row['operands']\n        need(len(ops) == 2 and self.reg(row, ops[0])\
+    \ == (reg, 64) and ops[1]['type'] == 2,\n             'width frame static address\
+    \ operand')\n        return ops[1]['immediate']\n\n\ndef prove_width_range_identity(rows,\
+    \ nops):\n    p = WidthFramePattern(rows, nops, False)\n    p.rr('mov', 'rdx',\
+    \ 'rsi'); p.rr('mov', 'rax', 'rdi')\n    p.store('start', 'rax'); p.store('end',\
+    \ 'rdx')\n    p.plain_return(); p.complete()\n    # Only the two returned words\
+    \ are claimed. All red-zone spills are private.\n\n\ndef prove_width_next_wrapper(rows,\
+    \ nops):\n    p = WidthFramePattern(rows, nops, False)\n    row = p.take('push');\
+    \ ops = row['operands']\n    need(len(ops) == 1 and p.reg(row, ops[0]) == ('rax',\
+    \ 64), 'width next wrapper allocation')\n    p.low, p.high = 0, 8\n    p.store('borrow',\
+    \ 'rdi')\n    child = p.call()\n    row = p.take('pop'); ops = row['operands']\n\
+    \    need(len(ops) == 1 and p.reg(row, ops[0]) == ('rcx', 64), 'width next wrapper\
+    \ deallocation')\n    p.plain_return(); p.complete()\n    return child\n\n\n\
+    def prove_width_step_guard(rows, nops):\n    \"\"\"Prove the complete reachable\
+    \ guard path for a+1 <= usize::MAX.\n\n    Its taken overflow arm is deliberately\
+    \ not assigned semantics. The caller\n    has independently proved a < end <=\
+    \ MAX and the second operand is one.\n    Thus unsigned add(a,1) >= a, and the\
+    \ JB is impossible. Every instruction\n    before the normal RET is consumed;\
+    \ only private spills occur.\n    \"\"\"\n    p = WidthFramePattern(rows, nops)\n\
+    \    p.rr('mov', 'rax', 'rdi'); p.store('location', 'rdx')\n    p.store('value',\
+    \ 'rax'); p.store('increment', 'rsi')\n    p.rr('mov', 'rdi', 'rax'); p.rr('add',\
+    \ 'rdi', 'rsi'); p.rr('cmp', 'rdi', 'rax')\n    impossible = p.target(p.take('jb'))\n\
+    \    p.ri('add', 'rsp', p.frame); p.plain_return()\n    need(p.at < len(rows)\
+    \ and impossible == rows[p.at]['address'], 'width guard impossible edge boundary')\n\
+    \    need(all(row['address'] != impossible for row in rows[:p.at]), 'width guard\
+    \ normal-path backedge')\n    # The dead suffix cannot execute under this summary's\
+    \ explicit precondition.\n    # It contributes no context or target instruction\
+    \ coverage.\n\n\ndef prove_width_step(rows, nops):\n    p = WidthFramePattern(rows,\
+    \ nops)\n    p.store('value', 'rdi'); p.store('increment', 'rsi')\n    p.store('value_debug',\
+    \ 'rdi'); p.store('increment_debug', 'rsi')\n    p.load('rsi', 'increment');\
+    \ p.load('rdi', 'value')\n    p.constant_address('rdx'); guard = p.call()\n\
+    \    p.load('rcx', 'increment'); p.load('rax', 'value'); p.rr('add', 'rax',\
+    \ 'rcx')\n    p.ri('add', 'rsp', p.frame); p.plain_return(); p.complete()\n\
+    \    return guard\n\n\ndef prove_width_range_next(rows, nops):\n    \"\"\"Exactly\
+    \ if start<end, write start+1 and return (1,start), else tag0.\n\n    The optional\
+    \ payload on tag0 may contain undefined stack bits and is never\n    claimed.\
+    \ The parent observes only bit0 of the initialized tag word.\n    \"\"\"\n \
+    \   p = WidthFramePattern(rows, nops)\n    p.store('borrow', 'rdi'); p.store('borrow_debug',\
+    \ 'rdi')\n    p.rr('mov', 'rax', 'rdi'); p.ri('add', 'rax', 8)\n    p.store('start_ref_debug',\
+    \ 'rdi'); p.store('end_ref_debug', 'rax')\n    p.field_load('rax', 'rdi', 0)\n\
+    \    row = p.take('cmp'); ops = row['operands']\n    need(len(ops) == 2 and\
+    \ p.reg(row, ops[0]) == ('rax', 64), 'width next unsigned bound comparison')\n\
+    \    p.external(row, ops[1], 'rdi', 8)\n    p.branch('jb', 'some')\n    p.mi('mov',\
+    \ 'tag', 0); p.branch('jmp', 'return')\n    p.mark('some'); p.load('rax', 'borrow');\
+    \ p.field_load('rdi', 'rax', 0)\n    p.store('old', 'rdi'); p.store('old_debug',\
+    \ 'rdi'); p.ri('mov', 'rsi', 1, 32)\n    step = p.call()\n    p.load('rcx',\
+    \ 'borrow'); p.rr('mov', 'rdx', 'rax'); p.load('rax', 'old')\n    p.field_store('rcx',\
+    \ 0, 'rdx'); p.store('payload', 'rax'); p.mi('mov', 'tag', 1)\n    p.mark('return');\
+    \ p.load('rax', 'tag'); p.load('rdx', 'payload')\n    p.ri('add', 'rsp', p.frame);\
+    \ p.plain_return(); p.complete()\n    return step\n\n\ndef prove_width_frame_loop(rows,\
+    \ nops):\n    p = WidthFramePattern(rows, nops)\n    p.rr('mov', 'rax', 'rdi',\
+    \ 8)\n    p.store('base_debug', 'rax', 8); p.store('width_debug', 'rsi'); p.store('value_debug',\
+    \ 'rdx')\n    p.rr('movzx', 'rax', 'rax', 32, 8)\n    p.store('base', 'rax');\
+    \ p.store('base_wide_debug', 'rax'); p.store('remaining', 'rdx')\n    p.rr('xor',\
+    \ 'rax', 'rax', 32); p.rr('mov', 'rdi', 'rax', 32)\n    identity = p.call()\n\
+    \    p.store('start', 'rax'); p.store('end', 'rdx')\n    need(p.slots['end']\
+    \ == (p.slots['start'][0] + 8, 8), 'width iterator is not two adjacent words')\n\
+    \    p.mark('loop'); p.address('rdi', 'start'); next_entry = p.call()\n    p.ri('test',\
+    \ 'rax', 1); p.branch('je', 'exhausted')\n    p.load('rax', 'base'); p.ri('cmp',\
+    \ 'rax', 0); p.branch('je', 'panic')\n    p.branch('jmp', 'divide')\n    p.mark('exhausted');\
+    \ p.mi('cmp', 'remaining', 0)\n    row = p.take('sete'); ops = row['operands']\n\
+    \    need(len(ops) == 1 and p.reg(row, ops[0]) == ('rax', 8), 'width exhausted\
+    \ boolean')\n    p.ri('and', 'rax', 1, 8); p.store('result', 'rax', 8)\n   \
+    \ p.mark('return'); p.load('rax', 'result', 8); p.ri('and', 'rax', 1, 8)\n \
+    \   p.ri('add', 'rsp', p.frame); p.plain_return()\n    p.mark('divide'); p.load('rcx',\
+    \ 'base'); p.load('rax', 'remaining')\n    p.rr('xor', 'rdx', 'rdx', 32)\n \
+    \   row = p.take('div'); ops = row['operands']\n    need(len(ops) == 1 and p.reg(row,\
+    \ ops[0]) == ('rcx', 64), 'width zero-high unsigned division')\n    p.store('remaining',\
+    \ 'rax'); p.mi('cmp', 'remaining', 0); p.branch('je', 'zero')\n    p.branch('jmp',\
+    \ 'loop')\n    p.mark('panic'); location = p.constant_address('rdi'); panic\
+    \ = p.call()\n    p.mark('zero'); p.mi('mov', 'result', 1, 8); p.branch('jmp',\
+    \ 'return'); p.complete()\n    return identity, next_entry, panic, location\n\
+    \n\ndef prove_stack_width_predicate(binary, entry, forbidden, sections, relocations,\
+    \ pinned_panic):\n    \"\"\"Return semantic roles only after all reachable private\
+    \ bodies close.\n\n    Invariant at the loop head: 0 <= index <= width; remaining\
+    \ is the input\n    divided by the nonzero base exactly index times. A successful\
+    \ range step\n    strictly increases index without overflow. Division runs once\
+    \ for each step,\n    may return true early upon zero, and otherwise returns\
+    \ remaining==0 at the\n    exhausted bound. For base0 the pinned panic occurs\
+    \ iff width>0, including\n    input0. No source type, upper return bits, or\
+    \ other volatile outputs follow.\n    The panic linkage/location validator is\
+    \ supplied by the caller's existing\n    immutable binary context service.\n\
+    \    \"\"\"\n    footprints = list(forbidden)\n    def body(address):\n    \
+    \    rs, ns, end = width_frame_body(binary, address, footprints, sections, relocations)\n\
+    \        footprints.append((address, end))\n        return rs, ns\n    identity,\
+    \ next_entry, panic, location = prove_width_frame_loop(*body(entry))\n    need(pinned_panic(panic,\
+    \ location), 'width predicate lacks the exact pinned zero-divisor panic')\n\
+    \    prove_width_range_identity(*body(identity))\n    next_body = prove_width_next_wrapper(*body(next_entry))\n\
+    \    step = prove_width_range_next(*body(next_body))\n    guard = prove_width_step(*body(step))\n\
+    \    prove_width_step_guard(*body(guard))\n    return {'base': 'rdi', 'base_bits':\
+    \ 8, 'width': 'rsi', 'value': 'rdx',\n            'return': 'rax', 'return_bits':\
+    \ 8, 'result': 'bounded_unsigned_division_zero',\n            'context_ranges':\
+    \ tuple(footprints[len(forbidden):]),\n            'panic_target': panic, 'panic_location':\
+    \ location}\n\n\nclass WidthConstructorPattern(WidthFramePattern):\n    \"\"\
+    \"Closed constructor transfers; fields retain physical byte coordinates.\"\"\
+    \"\n    def __init__(self, rows, nops, framed):\n        super().__init__(rows,\
+    \ nops, framed)\n        self.output_fields = {}\n\n    def reg(self, row, op):\n\
+    \        need(op['type'] == 1, 'width constructor register operand')\n     \
+    \   names = row['register_names']; key = op['register']\n        name = names.get(str(key),\
+    \ names.get(key, ''))\n        aliases = {'rbx': ('ebx', 'bx', 'bl'), 'rbp':\
+    \ ('ebp', 'bp', 'bpl')}\n        for base in ('r12', 'r13', 'r14', 'r15'):\n\
+    \            aliases[base] = (base + 'd', base + 'w', base + 'b')\n        for\
+    \ base, lows in aliases.items():\n            width = 64 if name == base else\
+    \ (32, 16, 8)[lows.index(name)] if name in lows else None\n            if width\
+    \ is not None:\n                need(op['size'] * 8 == width, 'width constructor\
+    \ register width disagreement')\n                return base, width\n      \
+    \  return super().reg(row, op)\n\n    def pushed(self):\n        row = self.take('push');\
+    \ ops = row['operands']\n        need(len(ops) == 1, 'width constructor push\
+    \ form')\n        reg, width = self.reg(row, ops[0]); need(width == 64, 'width\
+    \ constructor full push')\n        return reg\n\n    def popped(self, reg):\n\
+    \        row = self.take('pop'); ops = row['operands']\n        need(len(ops)\
+    \ == 1 and self.reg(row, ops[0]) == (reg, 64), 'width constructor saved-register\
+    \ restoration')\n\n    def output(self, op, row, base, role, width):\n     \
+    \   need(op['type'] == 3 and op['size'] * 8 == width, 'width constructor output\
+    \ store width')\n        mem, names = op['memory'], row['register_names']; key\
+    \ = mem['base']\n        need(names.get(str(key), names.get(key, '')) == base\
+    \ and not mem['segment'] and\n             not mem['index'] and mem['scale']\
+    \ == 1 and 0 <= mem['disp'] <= 4096,\n             'width constructor output\
+    \ store address')\n        offset, size = mem['disp'], width // 8\n        if\
+    \ role not in self.output_fields:\n            need(not any(offset < a + n and\
+    \ a < offset + size for a, n in self.output_fields.values()),\n            \
+    \     'width constructor overlapping output roles')\n            self.output_fields[role]\
+    \ = offset, size\n        need(self.output_fields[role] == (offset, size), 'width\
+    \ constructor output role changed')\n\n    def output_store(self, base, role,\
+    \ reg, width=64):\n        row = self.take('mov'); ops = row['operands']\n \
+    \       need(len(ops) == 2 and self.reg(row, ops[1]) == (reg, width), 'width\
+    \ constructor output source')\n        self.output(ops[0], row, base, role,\
+    \ width)\n\n    def output_constant(self, base, role, value):\n        row =\
+    \ self.take('mov'); ops = row['operands']\n        need(len(ops) == 2 and ops[1]['type']\
+    \ == 2 and ops[1]['immediate'] == value,\n             'width constructor output\
+    \ constant')\n        self.output(ops[0], row, base, role, 64)\n\n\ndef prove_register_width_constructor(rows,\
+    \ nops):\n    p = WidthConstructorPattern(rows, nops, False)\n    saved = [p.pushed()\
+    \ for _ in range(4)]\n    need(len(set(saved)) == 4 and set(saved) <= {'rbx',\
+    \ 'rbp', 'r12', 'r13', 'r14', 'r15'},\n         'width constructor distinct\
+    \ saved registers')\n    need(p.pushed() == 'rax', 'width constructor call-alignment\
+    \ slot')\n    roles = {}\n    for role, arg, width in [('value', 'rcx', 64),\
+    \ ('width', 'rdx', 64),\n                             ('base', 'rsi', 32), ('output',\
+    \ 'rdi', 64)]:\n        row = p.take('mov'); ops = row['operands']\n       \
+    \ need(len(ops) == 2 and p.reg(row, ops[1]) == (arg, width), 'width constructor\
+    \ incoming scalar role')\n        reg, rw = p.reg(row, ops[0])\n        need(rw\
+    \ == width and reg in saved and reg not in roles.values(), 'width constructor\
+    \ disjoint retained roles')\n        roles[role] = reg\n    p.rr('mov', 'rdi',\
+    \ 'rsi', 32); p.rr('mov', 'rsi', 'rdx'); p.rr('mov', 'rdx', 'rcx')\n    predicate\
+    \ = p.call(); p.ri('mov', 'rcx', 1, 32); p.rr('test', 'rax', 'rax', 8)\n   \
+    \ p.branch('je', 'tag')\n    p.output_store(roles['output'], 'width', roles['width'])\n\
+    \    p.output_store(roles['output'], 'value', roles['value'])\n    p.output_store(roles['output'],\
+    \ 'base', roles['base'], 8)\n    p.rr('xor', 'rcx', 'rcx', 32)\n    p.mark('tag');\
+    \ p.output_store(roles['output'], 'tag', 'rcx')\n    p.rr('mov', 'rax', roles['output']);\
+    \ p.ri('add', 'rsp', 8)\n    for reg in reversed(saved): p.popped(reg)\n   \
+    \ p.plain_return(); p.complete()\n    return predicate, dict(p.output_fields),\
+    \ 1\n\n\ndef prove_stack_width_constructor(rows, nops):\n    p = WidthConstructorPattern(rows,\
+    \ nops, True)\n    p.store('value', 'rcx'); p.rr('mov', 'rax', 'rdx'); p.load('rdx',\
+    \ 'value')\n    p.store('width', 'rax'); p.rr('mov', 'rax', 'rsi', 32); p.load('rsi',\
+    \ 'width')\n    p.store('output', 'rdi'); p.store('base', 'rax', 8); p.store('output_return',\
+    \ 'rdi')\n    p.store('base_debug', 'rax', 8); p.store('width_debug', 'rsi');\
+    \ p.store('value_debug', 'rdx')\n    p.rr('movzx', 'rdi', 'rax', 32, 8); predicate\
+    \ = p.call()\n    p.ri('test', 'rax', 1, 8); p.branch('jne', 'success')\n  \
+    \  p.load('rax', 'output'); p.output_constant('rax', 'tag', 1); p.branch('jmp',\
+    \ 'return')\n    p.mark('success'); p.load('rax', 'output'); p.load('rcx', 'value');\
+    \ p.load('rdx', 'width')\n    p.load('rsi', 'base', 8); p.store('record_base',\
+    \ 'rsi', 8)\n    p.store('record_width', 'rdx'); p.store('record_value', 'rcx')\n\
+    \    p.load('rcx', 'record_width'); p.output_store('rax', 'width', 'rcx')\n\
+    \    p.load('rcx', 'record_value'); p.output_store('rax', 'value', 'rcx')\n\
+    \    # This word contains one initialized low byte and seven unknown bytes.\n\
+    \    # Preserve that distinction; the transfer does not prove a u64 value.\n\
+    \    row = p.take('mov'); ops = row['operands']\n    need(len(ops) == 2 and\
+    \ p.reg(row, ops[0]) == ('rcx', 64), 'width constructor padded-byte copy')\n\
+    \    start, size = p.slots.pop('record_base')\n    need(size == 1 and start\
+    \ + 8 <= p.high, 'width constructor padded byte leaves private frame')\n   \
+    \ p.local(row, ops[1], 'record_base_word', 64, True)\n    need(p.slots['record_base_word']\
+    \ == (start, 8), 'width constructor low-byte position')\n    p.output_store('rax',\
+    \ 'base', 'rcx')\n    p.output_constant('rax', 'tag', 0)\n    p.mark('return');\
+    \ p.load('rax', 'output_return'); p.ri('add', 'rsp', p.frame)\n    p.plain_return();\
+    \ p.complete()\n    return predicate, dict(p.output_fields), 8\n\n\ndef width_panic_location(binary,\
+    \ location, sections, relocations):\n    need(location % 8 == 0, 'width predicate\
+    \ panic Location alignment')\n    record = counter_data_read(binary, location,\
+    \ 24, sections, relocations)\n    file_address = int.from_bytes(record[:8],\
+    \ 'little')\n    file_length = int.from_bytes(record[8:16], 'little')\n    need(0\
+    \ < file_length <= 4096, 'width predicate panic filename bound')\n    counter_data_read(binary,\
+    \ file_address, file_length, sections, relocations).decode('utf-8')\n\n\ndef\
+    \ prove_uniform_width_predicate(snapshot, binary, entry, forbidden, sections,\
+    \ relocations):\n    \"\"\"The same scalar operation across register and private-frame\
+    \ lowerings.\"\"\"\n    first = binary.decode(entry, 15)\n    need(first and\
+    \ first[0].get('address') == entry, 'width predicate undecoded entry')\n   \
+    \ if first[0]['mnemonic'] == 'sub':\n        def pinned(address, location):\n\
+    \            symbols = {s for a, s in snapshot['link_target'] if a == address}\n\
+    \            need(len(symbols) == 1, 'width predicate ambiguous panic link')\n\
+    \            symbol = next(iter(symbols))\n            names = {name for _,\
+    \ _, name, s in snapshot['library_function'] if s == symbol}\n            need(names\
+    \ == {BoundedCounterPattern.PANIC}, 'width predicate unpinned zero divisor panic')\n\
+    \            width_panic_location(binary, location, sections, relocations)\n\
+    \            return True\n        proof = prove_stack_width_predicate(binary,\
+    \ entry, forbidden, sections, relocations, pinned)\n        return 'private_frame_range_div64',\
+    \ proof['context_ranges']\n    regions = [s for s in sections if s['address']\
+    \ <= entry < s['address'] + s['size']]\n    need(len(regions) == 1, 'width predicate\
+    \ helper section')\n    rows = counter_decode(binary, entry, min(256, regions[0]['address']\
+    \ + regions[0]['size'] - entry), True)\n    end = rows[-1]['address'] + rows[-1]['size']\n\
+    \    need(not any(entry < b and a < end for a, b in forbidden), 'width predicate\
+    \ overlaps target')\n    counter_immutable(binary, entry, end, sections, relocations)\n\
+    \    proof = BoundedCounterPattern(rows)\n    form = proof.helper(snapshot)\n\
+    \    width_panic_location(binary, proof.panic_location, sections, relocations)\n\
+    \    return form, ((entry, end),)\n\n\ndef transform_before_tagged_counter(snapshot,\
+    \ binary=None):\n    out = transform_before_width_constructor(snapshot, binary)\n\
+    \    out.update({'ps_width_constructor': [], 'ps_width_constructor_origin':\
+    \ [],\n                'ps_width_constructor_property': [], 'ps_width_constructor_rejected':\
+    \ []})\n    if binary is None:\n        return out\n    sections = relocations\
+    \ = None\n    for (function,) in sorted(snapshot['asm_target'], key=repr):\n\
+    \        ordered = sorted((a, i, n, m) for f, i, a, n, m in snapshot['asm_inst']\
+    \ if f == function)\n        mnemonics = {m for _, _, _, m in ordered}\n   \
+    \     if not 0 < len(ordered) <= 64 or not {'mov', 'call', 'ret'}.issubset(mnemonics):\n\
+    \            continue\n        try:\n            start, end = ordered[0][0],\
+    \ ordered[-1][0] + ordered[-1][2]\n            need({i for f, i in snapshot['asm_entry']\
+    \ if f == function} == {ordered[0][1]},\n                 'width constructor\
+    \ unique target entry')\n            need(len({i for _, i, _, _ in ordered})\
+    \ == len(ordered), 'width constructor repeated target ID')\n            if sections\
+    \ is None:\n                sections = binary.query(operation='sections')['sections']\n\
+    \                relocations = binary.query(operation='relocations')['relocations']\n\
+    \            counter_immutable(binary, start, end, sections, relocations)\n\
+    \            rows = counter_decode(binary, start, end - start)\n           \
+    \ need(len(rows) == len(ordered) and all((r['address'], r['size'], r['mnemonic'])\
+    \ == (a, n, m)\n                 for r, (a, _, n, m) in zip(rows, ordered)),\
+    \ 'width constructor complete target decode')\n            nops = {r['address']:\
+    \ r['address'] + r['size'] for r in rows if r['mnemonic'] == 'nop'}\n      \
+    \      need(len(nops) <= 8, 'width constructor NOP bound')\n            rows\
+    \ = [r for r in rows if r['mnemonic'] != 'nop']\n            recognizer = prove_stack_width_constructor\
+    \ if rows[0]['mnemonic'] == 'sub' else prove_register_width_constructor\n  \
+    \          predicate, fields, byte_copy = recognizer(rows, nops)\n         \
+    \   form, contexts = prove_uniform_width_predicate(snapshot, binary, predicate,\
+    \ [(start, end)], sections, relocations)\n            need(set(fields) == {'tag',\
+    \ 'width', 'value', 'base'}, 'width constructor output role completeness')\n\
+    \            tag, width, value, base = [fields[k][0] for k in ('tag', 'width',\
+    \ 'value', 'base')]\n            out['ps_width_constructor'].append((function,\
+    \ tag, width, value, base, byte_copy))\n            out['ps_width_constructor_origin'].extend((function,\
+    \ i) for _, i, _, _ in ordered)\n            out['ps_width_constructor_property'].append((function,\
+    \ 'division_form', form))\n            out['ps_width_constructor_property'].append((function,\
+    \ 'context_bodies', len(contexts)))\n        except (Decline, KeyError, IndexError,\
+    \ TypeError, ValueError) as error:\n            out['ps_width_constructor_rejected'].append((function,\
+    \ 'closed width constructor: ' + str(error)))\n    return out\n\n\nclass CounterTagFrame(BoundedCounterPattern):\n\
+    \    \"\"\"Private stack transport of checked arithmetic and low-bit result\
+    \ tags.\n\n    Stack offsets bind roles; constants never identify a function.\
+    \ All cells\n    lie in the allocated frame or a call-free SysV red zone and\
+    \ distinct roles\n    are disjoint. Returned payload bits on the failure arms\
+    \ are deliberately\n    unspecified: the complete enclosing target only uses\
+    \ the success payload.\n    A constant-tag helper ignores its argument, including\
+    \ its location address.\n    The division predicate is deliberately not summarized\
+    \ by this certificate.\n    \"\"\"\n    def __init__(self,rows,frame=0):\n \
+    \       super().__init__(rows);self.frame=frame;self.cells={}\n\n    def cell(self,row,op,key,width,define=False):\n\
+    \        disp=self.mem(row,op,'rsp',width);n=width//8\n        lo,hi=(0,self.frame)\
+    \ if self.frame else (-128,0)\n        need(lo<=disp and disp+n<=hi,'tag transport\
+    \ outside private stack')\n        if key not in self.cells:\n            need(define,'tag\
+    \ transport unknown cell')\n            need(all(disp+n<=d or d+m<=disp for\
+    \ d,m in self.cells.values()),'tag transport overlapping roles')\n         \
+    \   self.cells[key]=(disp,n)\n        need(self.cells[key]==(disp,n),'tag transport\
+    \ inconsistent cell')\n        return disp\n\n    def put(self,key,source,width=64):\n\
+    \        row=self.take('mov');ops=row['operands'];need(len(ops)==2,'tag stack\
+    \ write arity')\n        self.cell(row,ops[0],key,width,True)\n        need(self.reg(row,ops[1])==(source,width),'tag\
+    \ stack write source')\n\n    def get(self,dest,key,width=64,dead=False):\n\
+    \        row=self.take('mov');ops=row['operands'];need(len(ops)==2,'tag stack\
+    \ read arity')\n        need(self.reg(row,ops[0])==(dest,width),'tag stack read\
+    \ destination')\n        self.cell(row,ops[1],key,width,dead)\n\n    def put_imm(self,key,value,width=64):\n\
+    \        row=self.take('mov');ops=row['operands'];need(len(ops)==2,'tag immediate\
+    \ store arity')\n        self.cell(row,ops[0],key,width,True)\n        need(ops[1]['type']==2\
+    \ and ops[1]['immediate']&((1<<width)-1)==value,'tag immediate store value')\n\
+    \n    def test_cell(self,key):\n        row=self.take('test');ops=row['operands'];need(len(ops)==2,'tag\
+    \ stack test arity')\n        self.cell(row,ops[0],key,64)\n        need(ops[1]['type']==2\
+    \ and ops[1]['immediate']==1,'tag stack low-bit test')\n\n    def absolute_word(self,dest):\n\
+    \        row=self.take('mov');ops=row['operands'];need(len(ops)==2,'tag literal\
+    \ load arity')\n        need(self.reg(row,ops[0])==(dest,64),'tag literal load\
+    \ destination')\n        op=ops[1];need(op['type']==3 and op['size']==8,'tag\
+    \ literal load width')\n        m=op['memory'];need(not m['base'] and not m['index']\
+    \ and not m['segment'] and m['scale']==1,\n                           'tag literal\
+    \ indexed/segmented load')\n        return m['disp']\n\n    def checked_add(self,binary,sections,relocations):\n\
+    \        self.rr('mov','rax','rdi');self.put('left','rax');self.put('right','rsi')\n\
+    \        self.put('left_debug','rax');self.put('right_debug','rsi')\n      \
+    \  self.rr('mov','rdi','rax');self.rr('add','rdi','rsi');self.rr('cmp','rdi','rax')\n\
+    \        self.unary('setb','rax',8);self.rr('mov','rcx','rax',8);self.ri('and','rcx',1,8)\n\
+    \        self.put('carry_debug','rcx',8);self.ri('test','rax',1,8);self.branch('jne','overflow')\n\
+    \        self.get('rcx','right');self.get('rax','left');self.rr('add','rax','rcx')\n\
+    \        self.put('payload','rax');self.put_imm('tag',1);self.branch('jmp','return')\n\
+    \        self.mark('overflow');tag_address=self.absolute_word('rcx');payload_address=self.absolute_word('rax')\n\
+    \        tag=int.from_bytes(counter_data_read(binary,tag_address,8,sections,relocations),'little')\n\
+    \        # Loading either word is an actual reachable memory access. Both need\n\
+    \        # immutable readable bytes, even though the failing payload is dead.\n\
+    \        counter_data_read(binary,payload_address,8,sections,relocations)\n\
+    \        need(tag&1==0,'tag checked-add overflow low bit')\n        self.put('tag','rcx');self.put('payload','rax')\n\
+    \        self.mark('return');self.get('rax','tag');self.get('rdx','payload');self.plain_ret();self.finish()\n\
+    \        return 'checked_add_u64_tag1_success'\n\n    def tag_map(self,invert):\n\
+    \        self.put('input_tag','rdi');self.put('input_payload','rsi');self.test_cell('input_tag')\n\
+    \        self.branch('je','zero')\n        if invert:\n            self.get('rax','input_payload');self.put('payload_debug','rax');self.put('output_payload','rax')\n\
+    \            self.put_imm('output_tag',0)\n        else:self.put_imm('output_tag',1)\n\
+    \        self.branch('jmp','return');self.mark('zero')\n        if invert:self.put_imm('output_tag',1)\n\
+    \        else:\n            self.get('rax','input_payload');self.put('payload_debug','rax');self.put('output_payload','rax')\n\
+    \            self.put_imm('output_tag',0)\n        self.mark('return');self.get('rax','output_tag');self.get('rdx','output_payload')\n\
+    \        self.plain_ret();self.finish()\n        return 'low_bit_tag_invert_success_payload'\
+    \ if invert else 'low_bit_tag_preserve_success_payload'\n\n    def constant_error(self):\n\
+    \        self.ri('mov','rax',1,8);self.ri('and','rax',1,8);self.plain_ret();self.finish()\n\
+    \        return 'low_byte_one'\n\n    def outer(self):\n        row=self.rows[0];ops=row['operands']\n\
+    \        need(row['mnemonic']=='sub' and len(ops)==2 and self.reg(row,ops[0])==('rsp',64)\
+    \ and\n             ops[1]['type']==2,'tagged counter private frame')\n    \
+    \    self.frame=ops[1]['immediate'];need(8<=self.frame<=128 and self.frame%16==8,'tagged\
+    \ counter call alignment')\n        self.ri('sub','rsp',self.frame)\n      \
+    \  self.put('pointer','rdi');self.put('pointer_debug','rdi')\n        current=self.load('rdi','rdi',64);self.ri('mov','rsi',1,32)\n\
+    \        checked_add=self.raw_target(self.take('call'))\n        self.rr('mov','rdi','rax');self.rr('mov','rsi','rdx');invert=self.raw_target(self.take('call'))\n\
+    \        self.rr('mov','rdi','rax');self.rr('mov','rsi','rdx');preserve=self.raw_target(self.take('call'))\n\
+    \        self.put('tag','rax');self.put('payload','rdx');self.test_cell('tag');self.branch('je','success')\n\
+    \        row=self.take('movabs');ops=row['operands']\n        need(len(ops)==2\
+    \ and self.reg(row,ops[0])==('rdi',64) and ops[1]['type']==2,'tagged counter\
+    \ ignored error argument')\n        residual=self.raw_target(self.take('call'));self.ri('and','rax',1,8);self.put('result','rax',8)\n\
+    \        self.branch('jmp','return');self.mark('success')\n        self.get('rcx','pointer');self.get('rdx','payload');self.put('next','rdx');self.put('next_debug','rdx')\n\
+    \        radix=self.load('rax','rcx',8);width=self.load('rsi','rcx',64)\n  \
+    \      self.rr('movzx','rdi','rax',32,8);predicate=self.raw_target(self.take('call'))\n\
+    \        self.ri('test','rax',1,8);self.branch('jne','commit')\n        self.put_imm('result',1,8);self.branch('jmp','return');self.mark('commit')\n\
+    \        self.get('rax','pointer');self.get('rcx','next');self.store('rax','rcx',current);self.put_imm('result',0,8)\n\
+    \        self.mark('return');self.get('rax','result',8);self.ri('and','rax',1,8)\n\
+    \        self.ri('add','rsp',self.frame);self.plain_ret();self.finish()\n  \
+    \      fields=[(current,8),(width,8),(radix,1)]\n        need(all(-(1<<31)<=a\
+    \ and a+n<1<<31 for a,n in fields),'tagged counter field domain')\n        need(all(a+n<=b\
+    \ or b+m<=a for i,(a,n) in enumerate(fields) for b,m in fields[i+1:]),\n   \
+    \          'tagged counter overlapping fields')\n        calls=[checked_add,invert,preserve,residual,predicate]\n\
+    \        need(len(set(calls))==len(calls),'tagged counter distinct call roles')\n\
+    \        return current,width,radix,predicate,calls[:-1]\n\n\ndef counter_tag_leaf_context(binary,entry,sections,relocations,forbidden):\n\
+    \    regions=[s for s in sections if s['address']<=entry<s['address']+s['size']]\n\
+    \    need(len(regions)==1,'tag transport helper section')\n    raw=binary.decode(entry,min(256,regions[0]['address']+regions[0]['size']-entry))\n\
+    \    terminal=next((r for r in raw if r.get('mnemonic')=='ret'),None)\n    need(terminal\
+    \ is not None,'tag transport helper has no return')\n    end=terminal['address']+terminal['size']\n\
+    \    need(not any(entry<b and a<end for a,b in forbidden),'tag transport overlapping\
+    \ code roles')\n    counter_immutable(binary,entry,end,sections,relocations)\n\
+    \    rows=counter_decode(binary,entry,end-entry)\n    return rows,(entry,end)\n\
+    \n\ndef transform_before_closed_dispatch(snapshot,binary=None):\n    out=transform_before_tagged_counter(snapshot,binary)\n\
+    \    if binary is None:return out\n    sections=relocations=None\n    for (f,)\
+    \ in sorted(snapshot['asm_target'],key=repr):\n        if any(r[0]==f for r\
+    \ in out['ps_bounded_counter']):continue\n        ordered=sorted((a,i,n,m) for\
+    \ function,i,a,n,m in snapshot['asm_inst'] if function==f)\n        if not 0<len(ordered)<=64\
+    \ or sum(m=='call' for _,_,_,m in ordered)!=5:continue\n        try:\n     \
+    \       start=ordered[0][0];end=ordered[-1][0]+ordered[-1][2]\n            need({i\
+    \ for function,i in snapshot['asm_entry'] if function==f}=={ordered[0][1]},'tagged\
+    \ counter unique entry')\n            need(len({i for _,i,_,_ in ordered})==len(ordered),'tagged\
+    \ counter duplicate target IDs')\n            if sections is None:\n       \
+    \         sections=binary.query(operation='sections')['sections'];relocations=binary.query(operation='relocations')['relocations']\n\
+    \            counter_immutable(binary,start,end,sections,relocations)\n    \
+    \        rows=counter_decode(binary,start,end-start)\n            need(len(rows)==len(ordered)\
+    \ and all((r['address'],r['size'],r['mnemonic'])==(a,n,m)\n                \
+    \ for r,(a,_,n,m) in zip(rows,ordered)),'tagged counter complete target extent')\n\
+    \            current,width,radix,predicate,helpers=CounterTagFrame(rows).outer()\n\
+    \            forbidden=[(start,end)]\n            for kind,address in zip(('checked_add','invert','preserve','residual'),helpers):\n\
+    \                rows,extent=counter_tag_leaf_context(binary,address,sections,relocations,forbidden);forbidden.append(extent)\n\
+    \                proof=CounterTagFrame(rows)\n                if kind=='checked_add':proof.checked_add(binary,sections,relocations)\n\
+    \                elif kind=='invert':proof.tag_map(True)\n                elif\
+    \ kind=='preserve':proof.tag_map(False)\n                else:proof.constant_error()\n\
+    \            need(not any(a<=predicate<b for a,b in forbidden),'tagged counter\
+    \ predicate overlaps proved code')\n            # All helper calls are now closed.\
+    \ The shared predicate proof\n            # checks byte radix / word width /\
+    \ word value and low-byte Boolean\n            # output, private stack effects\
+    \ and exact zero-divisor panic.\n            form,context_ranges=prove_uniform_width_predicate(\n\
+    \                snapshot,binary,predicate,forbidden,sections,relocations)\n\
+    \            out['ps_bounded_counter'].append((f,current,width,radix,8,'private_tags_'+form))\n\
+    \            out['ps_bounded_counter_origin'].extend((f,i) for _,i,_,_ in ordered)\n\
+    \        except (Decline,KeyError,IndexError,TypeError,ValueError) as error:\n\
+    \            out['ps_bounded_counter_rejected'].append((f,'tagged counter composition:\
+    \ '+str(error)))\n    return out\n\nclass ClosedDispatchBytes(BoundedCounterPattern):\n\
+    \    \"\"\"Abstract execution of a closed three-way tagged copy decision.\n\n\
+    \    A nullable word is split into zero/nonzero predicates but its bytes remain\n\
+    \    symbolic. The two-choice optional tag has the explicit validity domain\n\
+    \    0, 1, 2; both low-byte flags have validity domain 0, 1. Payload bytes stay\n\
+    \    symbolic, including when the absent tag makes them uninitialized. Every\n\
+    \    abstract case is an entire partition of valid inputs, not a concrete\n\
+    \    witness. Branches demand a proved Boolean; undefined bytes may only move.\n\
+    \    Only private stack and a fresh output are writable. Output and input word\n\
+    \    bytes retain provenance via MaybeUninit byte copies in the renderer.\n\
+    \    \"\"\"\n    def __init__(self, rows):\n        super().__init__(rows)\n\
+    \        need(not self.nops, 'dispatch padding not in closed body')\n      \
+    \  self.by_address = {r['address']:r for r in rows}\n        need(len(self.by_address)==len(rows),\
+    \ 'dispatch duplicate address')\n        self.start=rows[0]['address']; self.all_seen=set();\
+    \ self.cases=[]\n        for null in (0,1):\n            for tag in (0,1,2):\n\
+    \                for flag in (0,1):\n                    for sync in (0,1):\n\
+    \                        self.cases.append(((null,tag,flag,sync),self.run_case(null,tag,flag,sync)))\n\
+    \        need(self.all_seen==set(self.by_address), 'dispatch unproved target\
+    \ instruction')\n        self.extent=max((k for _,case in self.cases for k in\
+    \ case),default=-1)+1\n        need(0<self.extent<=64, 'dispatch output extent')\n\
+    \        need(all(any(v is not None for v in case.values()) for _,case in self.cases),\
+    \ 'dispatch empty output path')\n        need(all(not any(isinstance(b,tuple)\
+    \ and b[0]=='payload' for b in values.values())\n                 for key,values\
+    \ in self.cases if key[1]==2), 'dispatch absent payload escapes')\n        for\
+    \ kind in ('nullable','payload'):\n            need(any((kind,0) in values.values()\
+    \ for _,values in self.cases),'dispatch missing symbolic input copy')\n    \
+    \    normalized={}\n        for key,values in self.cases:\n            normalized[key]=tuple((offset,key[2]\
+    \ if b==('flag',0) else key[3] if b==('sync',0) else b)\n                  \
+    \                for offset,b in sorted(values.items()) if b is not None)\n\
+    \        for axis in range(4):\n            need(any(all(a[j]==b[j] for j in\
+    \ range(4) if j!=axis) and normalized[a]!=normalized[b]\n                  \
+    \   for a in normalized for b in normalized), 'dispatch selector has no observed\
+    \ effect')\n\n\n    @staticmethod\n    def number(value,size):\n        return\
+    \ tuple((value>>(8*i))&255 for i in range(size))\n\n    @staticmethod\n    def\
+    \ symbolic(kind,size=8):\n        return tuple((kind,i) for i in range(size))\n\
+    \n    def run_case(self,null,tag,flag,sync):\n        number=self.number; sym=self.symbolic\n\
+    \        self.null=null;self.tag=tag;self.flag=flag;self.sync=sync\n       \
+    \ self.regs={r:(None,)*8 for r in VOLATILE}\n        self.regs.update(rdi=sym('out'),rsi=sym('nullable'),rdx=number(tag,8),\n\
+    \                         rcx=sym('payload'),r8=sym('flag',1)+(None,)*7,\n \
+    \                        r9=sym('sync',1)+(None,)*7)\n        self.stack={};self.output={};self.sp=0;self.frame=0;self.zero=None\n\
+    \        pc=self.start;seen=set()\n        while True:\n            need(pc\
+    \ in self.by_address and pc not in seen, 'dispatch outside body or cyclic path')\n\
+    \            seen.add(pc);self.all_seen.add(pc)\n            row=self.by_address[pc];\
+    \ m=row['mnemonic']; ops=row['operands']; pc+=row['size']\n            need(m\
+    \ in ('mov','movabs','movzx','xor','and','sub','add','cmp','test','cmove','cmovne','jmp','je','jne','ret'),\
+    \ 'dispatch unsupported transfer '+m)\n            if m=='ret':\n          \
+    \      need(not ops and self.sp==0 and self.regs['rax']==sym('out'), 'dispatch\
+    \ non-sret or unbalanced return')\n                return dict(self.output)\n\
+    \            if m in ('jmp','je','jne'):\n                target=self.raw_target(row)\n\
+    \                need(target in self.by_address, 'dispatch external branch')\n\
+    \                if m=='jmp':pc=target\n                else:\n            \
+    \        need(type(self.zero) is bool, 'dispatch unknown branch flags')\n  \
+    \                  if self.zero==(m=='je'):pc=target\n                continue\n\
+    \            need(len(ops)==2, 'dispatch operand count')\n            if m in\
+    \ ('sub','add') and ops[0]['type']==1 and self.reg(row,ops[0])==('rsp',64):\n\
+    \                need(ops[1]['type']==2 and 0<ops[1]['immediate']<=4096 and\
+    \ ops[1]['immediate']%8==0, 'dispatch frame extent')\n                delta=ops[1]['immediate']\n\
+    \                if m=='sub':\n                    need(self.sp==0 and self.frame==0\
+    \ and row['address']==self.start,'dispatch frame setup')\n                 \
+    \   self.sp=-delta;self.frame=delta\n                else:\n               \
+    \     need(self.sp==-delta and self.frame==delta,'dispatch frame teardown');self.sp=0\n\
+    \                self.zero=None  # Stack-pointer arithmetic flags are not input-independent.\n\
+    \                continue\n            if m in ('mov','movabs','movzx'):\n \
+    \               value=self.read(row,ops[1])\n                size=ops[0]['size']\n\
+    \                if m=='movzx':\n                    need(ops[0]['type']==1\
+    \ and len(value)<size, 'dispatch zero extension widths')\n                 \
+    \   value=value+(0,)*(size-len(value))\n                else:need(len(value)==size,'dispatch\
+    \ move widths')\n                self.write(row,ops[0],value)\n            elif\
+    \ m=='xor':\n                need(ops[0]['type']==1 and self.reg(row,ops[0])==self.reg(row,ops[1]),'dispatch\
+    \ only zeroing xor')\n                self.write(row,ops[0],(0,)*ops[0]['size']);self.zero=True\n\
+    \            elif m=='and':\n                left=self.read(row,ops[0]);right=self.read(row,ops[1]);need(len(left)==len(right),'dispatch\
+    \ and widths')\n                need(all(type(v) is int for v in right),'dispatch\
+    \ and mask')\n                value=[]\n                for a,b in zip(left,right):\n\
+    \                    if b==0:value.append(0)\n                    elif type(a)\
+    \ is int:value.append(a&b)\n                    elif a in (('flag',0),('sync',0))\
+    \ and b==1:value.append(a)\n                    else:raise Decline('dispatch\
+    \ symbolic mask not proved')\n                self.write(row,ops[0],tuple(value));self.zero=self.is_zero(tuple(value))\n\
+    \            elif m in ('cmp','test'):\n                left=self.read(row,ops[0]);right=self.read(row,ops[1]);need(len(left)==len(right),'dispatch\
+    \ compare widths')\n                if m=='cmp':self.zero=self.equal(left,right)\n\
+    \                elif left==right:self.zero=self.is_zero(left)\n           \
+    \     else:\n                    lv=self.concrete(left);rv=self.concrete(right)\n\
+    \                    need(lv is not None and rv is not None,'dispatch undefined/symbolic\
+    \ test')\n                    self.zero=(lv&rv)==0\n            elif m in ('cmove','cmovne'):\n\
+    \                need(ops[0]['type']==1 and type(self.zero) is bool,'dispatch\
+    \ unknown conditional move')\n                value=self.read(row,ops[1]);need(len(value)==ops[0]['size'],'dispatch\
+    \ conditional move widths')\n                if self.zero==(m=='cmove'):self.write(row,ops[0],value)\n\
+    \            else:raise Decline('dispatch arithmetic beyond stack')\n\n    def\
+    \ concrete(self,bytes_):\n        result=0\n        for i,b in enumerate(bytes_):\n\
+    \            if type(b) is int:v=b\n            elif b==('flag',0):v=self.flag\n\
+    \            elif b==('sync',0):v=self.sync\n            else:return None\n\
+    \            result|=v<<(8*i)\n        return result\n\n    def is_zero(self,bytes_):\n\
+    \        if bytes_==self.symbolic('nullable'):return bool(self.null)\n     \
+    \   value=self.concrete(bytes_)\n        need(value is not None,'dispatch uninitialized/symbolic\
+    \ zero test')\n        return value==0\n\n    def equal(self,left,right):\n\
+    \        if self.concrete(right)==0:return self.is_zero(left)\n        if self.concrete(left)==0:return\
+    \ self.is_zero(right)\n        a,b=self.concrete(left),self.concrete(right)\n\
+    \        need(a is not None and b is not None,'dispatch uninitialized/symbolic\
+    \ comparison')\n        return a==b\n\n    def memory(self,row,op):\n      \
+    \  mem=op['memory'];names=row['register_names'];key=mem['base']\n        name=names.get(str(key),names.get(key,''))\n\
+    \        need(not mem['index'] and not mem['segment'] and mem['scale']==1,'dispatch\
+    \ complex memory address')\n        need(name in VOLATILE or name=='rsp','dispatch\
+    \ unknown memory base')\n        disp=mem['disp'];size=op['size']\n        need(size\
+    \ in (1,2,4,8),'dispatch memory width')\n        if name=='rsp':\n         \
+    \   offset=self.sp+disp\n            need(-self.frame-128<=offset and offset+size<=0,'dispatch\
+    \ access beyond frame/redzone')\n            return self.stack,offset\n    \
+    \    need(self.regs[name]==self.symbolic('out'),'dispatch read/write through\
+    \ other pointer')\n        need(0<=disp and disp+size<=64,'dispatch output access\
+    \ bound')\n        return self.output,disp\n\n    def read(self,row,op):\n \
+    \       size=op['size'];need(size in (1,2,4,8),'dispatch operand width')\n \
+    \       if op['type']==1:\n            reg,width=self.reg(row,op);need(reg in\
+    \ VOLATILE,'dispatch reading saved register')\n            return self.regs[reg][:size]\n\
+    \        if op['type']==2:return self.number(op['immediate'],size)\n       \
+    \ need(op['type']==3,'dispatch operand kind')\n        memory,offset=self.memory(row,op)\n\
+    \        need(memory is self.stack,'dispatch observes previous output bytes')\n\
+    \        return tuple(memory.get(offset+i) for i in range(size))\n\n    def\
+    \ write(self,row,op,value):\n        size=op['size'];need(len(value)==size,'dispatch\
+    \ write size')\n        if op['type']==1:\n            reg,width=self.reg(row,op);need(reg\
+    \ in VOLATILE,'dispatch writes saved register')\n            self.regs[reg]=value+((0,)*4\
+    \ if size==4 else self.regs[reg][size:])\n        else:\n            need(op['type']==3,'dispatch\
+    \ destination kind')\n            memory,offset=self.memory(row,op)\n      \
+    \      for i,b in enumerate(value):memory[offset+i]=b\n\n\ndef transform(snapshot,binary=None):\n\
+    \    import json\n    out=transform_before_closed_dispatch(snapshot,binary)\n\
+    \    retain_root_division_predicate(snapshot,binary,out)\n    out.update({'ps_closed_dispatch':[],\
+    \ 'ps_dispatch_case':[], 'ps_dispatch_origin':[], 'ps_dispatch_rejected':[]})\n\
+    \    if binary is None:return out\n    sections=relocations=None\n    for (function,)\
+    \ in sorted(snapshot['asm_target'],key=repr):\n        ordered=sorted((a,i,n,m)\
+    \ for f,i,a,n,m in snapshot['asm_inst'] if f==function)\n        mnemonics={r[3]\
+    \ for r in ordered}\n        if not 12<=len(ordered)<=256 or 'ret' not in mnemonics\
+    \ or not ({'test','cmp'}&mnemonics) or 'call' in mnemonics:continue\n      \
+    \  try:\n            start,end=ordered[0][0],ordered[-1][0]+ordered[-1][2]\n\
+    \            need(end-start<=2048,'dispatch byte bound')\n            need({i\
+    \ for f,i in snapshot['asm_entry'] if f==function}=={ordered[0][1]},'dispatch\
+    \ unique entry')\n            need(len({i for _,i,_,_ in ordered})==len(ordered),'dispatch\
+    \ unique target identities')\n            if sections is None:\n           \
+    \     sections=binary.query(operation='sections')['sections'];relocations=binary.query(operation='relocations')['relocations']\n\
+    \            need(sum(s['address']<=start and end<=s['address']+s['size'] and\n\
+    \                 s['kind']!=8 and s['flags']&6==6 and not s['flags']&1 for\
+    \ s in sections)==1,\n                 'dispatch interval is not immutable executable\
+    \ code')\n            for a in range(start,end,512):\n                counter_immutable(binary,a,min(a+512,end),sections,relocations)\n\
+    \            rows=binary.decode(start,end-start)\n            need(len(rows)==len(ordered),'dispatch\
+    \ complete decode')\n            cursor=start\n            for row,(address,i,size,m)\
+    \ in zip(rows,ordered):\n                need(row.get('address')==address==cursor\
+    \ and row.get('size')==size and row.get('mnemonic')==m and\n               \
+    \      row.get('instruction_id') and not row.get('undecoded') and not row.get('detail_error')\
+    \ and\n                     row.get('prefix')==[0,0,0,0] and row['x86']['addr_size']==8\
+    \ and\n                     len(bytes.fromhex(row['bytes']))==size,'dispatch\
+    \ complete immutable target bytes')\n                need(all(op['type'] in\
+    \ (1,2,3) for op in row['operands']),'dispatch unknown operand')\n         \
+    \       cursor+=size\n            need(cursor==end,'dispatch exact target extent')\n\
+    \            proof=ClosedDispatchBytes(rows)\n            out['ps_closed_dispatch'].append((function,proof.extent))\n\
+    \            for case,values in proof.cases:\n                payload=[values.get(k)\
+    \ for k in range(proof.extent)]\n                out['ps_dispatch_case'].append((function,*case,json.dumps(payload,separators=(',',':'))))\n\
+    \            out['ps_dispatch_origin'].extend((function,i) for _,i,_,_ in ordered)\n\
+    \        except (Decline,KeyError,IndexError,TypeError,ValueError) as error:\n\
+    \            out['ps_dispatch_rejected'].append((function,'closed byte dispatch:\
+    \ '+str(error)))\n    return out\n\ndef retain_root_division_predicate(snapshot,binary,out):\n\
+    \    \"\"\"Apply the closed unsigned division recurrence proof to a whole target.\"\
+    \"\"\n    out['root_division_predicate']=[]\n    if binary is None:\n      \
+    \  return\n    for function, in snapshot['asm_target']:\n        ordered=sorted((p,i,n,m)\
+    \ for f,i,p,n,m in snapshot['asm_inst'] if f==function)\n        mnemonics={m\
+    \ for _,_,_,m in ordered}\n        if not 8<=len(ordered)<=128 or not {'div','ret','call'}<=mnemonics:\n\
+    \            continue\n        first=ordered[0][0]\n        end=ordered[-1][0]+ordered[-1][2]\n\
+    \        if {i for f,i in snapshot['asm_entry'] if f==function}!={ordered[0][1]}:\n\
+    \            continue\n        try:\n            sections=binary.query(operation='sections')['sections']\n\
+    \            reloc=binary.query(operation='relocations')['relocations']\n  \
+    \          form,ranges=prove_uniform_width_predicate(snapshot,binary,first,[],sections,reloc)\n\
+    \            need(ranges[0]==(first,end) and sum(n for _,_,n,_ in ordered)==end-first,\n\
+    \                 'closed recurrence occupies the whole target extent')\n  \
+    \          out['root_division_predicate'].append((function,form))\n        except\
+    \ (Decline,KeyError,IndexError,TypeError,ValueError):\n            continue\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_entry
+- asm_inst
+- asm_op_imm
+- asm_ordinary_diverges
+- asm_target
+- library_function
+- link_target
+outputs:
+- ps_bounded_counter
+- ps_bounded_counter_origin
+- ps_bounded_counter_rejected
+- ps_closed_dispatch
+- ps_dispatch_case
+- ps_dispatch_origin
+- ps_dispatch_rejected
+- ps_empty_call
+- ps_empty_call_rejected
+- ps_gcd_call
+- ps_saturating_mul_call
+- ps_scalar_rejected
+- ps_target_arithmetic
+- ps_target_origin
+- ps_target_rejected
+- ps_width_constructor
+- ps_width_constructor_origin
+- ps_width_constructor_property
+- ps_width_constructor_rejected
+- root_division_predicate
+phase: compute
+role: analysis
+vocabulary: []

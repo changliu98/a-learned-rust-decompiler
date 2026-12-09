@@ -1,0 +1,42 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: Derive unique type arguments, primitive scalar facts, thin reference
+  targets, and record field layout validity once for place consumers. Reject ambiguous
+  indices, overlaps, unknown alignment, and incomplete layouts. Reconstruct a standard
+  atomic cell and the Arc data displacement only from their complete, verified declared
+  layouts. These rows describe places, not operations or target instruction origins.
+inputs:
+- declared_field
+- declared_type
+- declared_type_arg
+outputs:
+- place_arc_data
+- place_atomic_scalar
+- place_checked_record
+- place_field_alignment
+- place_intrinsic_leaf
+- place_one_type_arg
+- place_thin_referent
+phase: compute
+role: analysis
+vocabulary:
+- dlp_aligned
+- dlp_arc_alignment
+- dlp_arc_extra_arg
+- dlp_arc_extra_field
+- dlp_arc_fields
+- dlp_arc_head
+- dlp_atomic_layout
+- dlp_duplicate
+- dlp_extra_scalar
+- dlp_has_intrinsic
+- dlp_invalid
+- dlp_layout
+- dlp_not_one_argument
+- dlp_overlap
+- dlp_profile
+- dlp_range
+- dlp_record_kind
+- dlp_region_bad
+- dlp_region_extent
+- dlp_scalar_layout

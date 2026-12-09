@@ -1,0 +1,238 @@
+control: imperative
+group: source type hypotheses
+guideline: Transport declared input/result borrowing and visible named byte-storage/usize
+  field paths for a single borrowed concrete record returning a byte slice. Records
+  may be nested; no field name selects a target or operation. Vec metadata corroborates
+  the pinned compiler-measured byte-vector pointer/length layout with the declared
+  length and RawVec extent; a consumer must independently prove the actual pointer
+  load and complete region operation. This stage earns no instruction coverage.
+  Consume rust_safety_ownership for intrinsic Copy/no-Drop and reborrow capabilities;
+  these do not discharge body aliasing, initialization, lifetime or Drop obligations.
+implementation:
+  inputs:
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    place_checked_record:
+    - name: profile
+      type: str
+    - name: node
+      type: scalar
+    place_one_type_arg:
+    - name: node
+      type: scalar
+    - name: argument
+      type: scalar
+    rust_ownership_type:
+    - name: type
+      type: scalar
+    - name: property
+      type: str
+    rust_reborrow_capability:
+    - name: type
+      type: scalar
+    - name: mode
+      type: str
+  language: python
+  outputs:
+    dbp_record:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Declared byte-storage and word-field paths for a borrowed region\
+    \ result.\n\nNames and offsets are interface evidence, never a body classifier.\
+    \ A consumer\nmust independently close the complete binary region operation\
+    \ and match all\nfour memory roles. Vec pointer position uses the pinned compiler's\
+    \ byte-vector\nlayout, corroborated by this input's declared Vec length and\
+    \ RawVec extent.\n\"\"\"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\n\
+    PATH = IDENT + r\"(?:::\" + IDENT + r\")*\"\nKEYWORDS = set(\"abstract as async\
+    \ await become box break const continue crate do dyn else enum extern false\
+    \ final fn for gen if impl in let loop macro match mod move mut override priv\
+    \ pub ref return self Self static struct super trait true try type typeof union\
+    \ unsafe unsized use virtual where while yield\".split())\n\ndef field_identifier(name):\n\
+    \    if (re.fullmatch(IDENT, name) is None or re.fullmatch(r\"__[0-9]+\", name)\n\
+    \            or name in (\"self\", \"Self\", \"super\", \"crate\")):\n     \
+    \   return None\n    return (\"r#\" if name in KEYWORDS else \"\") + name\n\n\
+    def transform(snapshot, binary=None):\n    # Ownership traits and reborrow capabilities\
+    \ are inferred by the shared Datalog stage.\n    ownership = {}\n    for node,\
+    \ property in snapshot.get(\"rust_ownership_type\", ()):\n        ownership.setdefault(node,\
+    \ set()).add(property)\n    reborrows = set(snapshot.get(\"rust_reborrow_capability\"\
+    , ()))\n    result = {\"dbp_record\": []}\n    types = {row[0]: tuple(row[1:])\
+    \ for row in snapshot.get(\"declared_type\", ())}\n    args, fields, params,\
+    \ returns, owners = {}, {}, {}, {}, {}\n    for owner, index, argument in snapshot.get(\"\
+    declared_type_arg\", ()):\n        args.setdefault(owner, []).append((index,\
+    \ argument))\n    for owner in args:\n        args[owner].sort()\n    for owner,\
+    \ index, name, field, offset, size, access in snapshot.get(\"declared_field\"\
+    , ()):\n        fields.setdefault(owner, []).append((index, name, field, offset,\
+    \ size, access))\n    for function, index, name, node, text in snapshot.get(\"\
+    declared_param\", ()):\n        params.setdefault(function, []).append((index,\
+    \ name, node, text))\n    for function, node, text in snapshot.get(\"declared_result\"\
+    , ()):\n        returns.setdefault(function, []).append((node, text))\n    for\
+    \ function, kind, header in snapshot.get(\"declared_impl\", ()):\n        owners.setdefault(function,\
+    \ []).append((kind, header))\n\n    single_arg = dict(snapshot['place_one_type_arg']).get\n\
+    \    valid_records = {n for profile,n in snapshot['place_checked_record'] if\
+    \ profile == 'region'}\n\n    def primitive(node, name, size):\n        ty =\
+    \ types.get(node)\n        return (ty is not None and ty[:3] == (\"primitive\"\
+    , name, size)\n                and {\"copy\", \"no_drop\"} <= ownership.get(node,\
+    \ set()))\n\n    def checked_fields(node):\n        return sorted(fields.get(node,\
+    \ ())) if node in valid_records else None\n\n    def storage(node):\n      \
+    \  ty = types.get(node)\n        if ty is None:\n            return None\n \
+    \       if ty[0] in (\"&[]\", \"&mut []\") and ty[2:] == (16, 8) and primitive(single_arg(node),\
+    \ \"u8\", 1):\n            # Pinned x86-64 fat-reference ABI: data pointer then\
+    \ usize length.\n            return (\"slice_mut\" if ty[0] == \"&mut []\" else\
+    \ \"slice\", 0, 8, 8)\n        if ty != (\"struct\", \"alloc::vec::Vec<u8, alloc::alloc::Global>\"\
+    , 24, 8):\n            return None\n        parameters = args.get(node, ())\n\
+    \        if ([i for i, _ in parameters] != [0, 1]\n                or not primitive(parameters[0][1],\
+    \ \"u8\", 1)\n                or types.get(parameters[1][1]) != (\"struct\"\
+    , \"alloc::alloc::Global\", 0, 1)):\n            return None\n        rows =\
+    \ checked_fields(node)\n        if rows is None or len(rows) != 2:\n       \
+    \     return None\n        length = [row for row in rows if row[1] == \"len\"\
+    \ and primitive(row[2], \"usize\", 8)]\n        backing = [row for row in rows\
+    \ if row[1] == \"buf\" and\n                   types.get(row[2]) == (\"struct\"\
+    , \"alloc::raw_vec::RawVec<u8, alloc::alloc::Global>\", 16, 8)\n           \
+    \        and args.get(row[2], ()) == parameters]\n        if len(length) !=\
+    \ 1 or len(backing) != 1:\n            return None\n        # Pinned rustc 1.99\
+    \ byte-vector accessor compilation reads its data\n        # pointer at byte\
+    \ 8 and length at byte 16 (compile_rust, 2026-11-16).\n        # Require this\
+    \ input's declarations to agree with that library layout;\n        # the consumer\
+    \ still must prove those exact loads in the target body.\n        if backing[0][3:5]\
+    \ != (0, 16) or length[0][3] != 16:\n            return None\n        return\
+    \ (\"vec\", 8, 16, 16)\n\n    for function, parameters in params.items():\n\
+    \        if len(parameters) != 1 or parameters[0][0] != 0 or len(returns.get(function,\
+    \ ())) != 1:\n            continue\n        _, binding, receiver_node, parameter_text\
+    \ = parameters[0]\n        receiver = types.get(receiver_node)\n        returned,\
+    \ result_text = returns[function][0]\n        return_type = types.get(returned)\n\
+    \        if (receiver is None or receiver[0] not in (\"&\", \"&mut\") or receiver[2:]\
+    \ != (8, 8)\n                or return_type is None or return_type[0] not in\
+    \ (\"&[]\", \"&mut []\")\n                or return_type[2:] != (16, 8) or not\
+    \ primitive(single_arg(returned), \"u8\", 1)\n                or (receiver_node,\
+    \ \"exclusive\" if return_type[0] == \"&mut []\" else \"shared\") not in reborrows):\n\
+    \            continue\n        # With one input reference, an elided result\
+    \ is tied to that borrow.\n        # Do not silently shorten an explicitly static/independent\
+    \ lifetime.\n        result_match = re.fullmatch(r\"&\\s*(mut\\s+)?\\[\\s*u8\\\
+    s*\\]\", result_text.strip())\n        if result_match is None or bool(result_match[1])\
+    \ != (return_type[0] == \"&mut []\"):\n            continue\n        root =\
+    \ single_arg(receiver_node)\n        root_type = types.get(root)\n        if\
+    \ root_type is None or root_type[0] != \"struct\" or root in args or root_type[2]\
+    \ <= 0:\n            continue\n        root_owned = False\n        spelling\
+    \ = None\n        if binding == \"self\" and len(owners.get(function, ())) ==\
+    \ 1:\n            kind, header = owners[function][0]\n            pattern =\
+    \ (r\"impl\\s+(\" + IDENT + r\")\" if kind == \"inherent\" else\n          \
+    \             r\"impl\\s+\" + PATH + r\"\\s+for\\s+(\" + IDENT + r\")\" if kind\
+    \ == \"trait\" else \"\")\n            match = re.fullmatch(pattern, header.strip())\
+    \ if pattern else None\n            if match:\n                spelling, root_owned\
+    \ = match[1], True\n        elif not owners.get(function) and re.fullmatch(IDENT,\
+    \ binding):\n            match = re.fullmatch(r\"(?:mut\\s+)?\" + re.escape(binding)\
+    \ +\n                r\"\\s*:\\s*&\\s*(?:'[A-Za-z_][A-Za-z_0-9]*\\s+)?(mut\\\
+    s+)?(\" + PATH + r\")\", parameter_text.strip())\n            if match and bool(match[1])\
+    \ == (receiver[0] == \"&mut\"):\n                spelling = match[2]\n     \
+    \   if spelling is None or not (root_type[1] == spelling or root_type[1].endswith(\"\
+    ::\" + spelling)):\n            continue\n        words, containers = [], []\n\
+    \        pending = [(root, (), 0, frozenset())]\n        visits = 0\n      \
+    \  while pending and visits < 256:\n            node, path, base, seen = pending.pop()\n\
+    \            visits += 1\n            if node in seen or len(path) >= 16:\n\
+    \                continue\n            rows = checked_fields(node)\n       \
+    \     if rows is None:\n                continue\n            for index, name,\
+    \ child, offset, size, access in rows:\n                ident = field_identifier(name)\n\
+    \                if ident is None or not size or (path or not root_owned) and\
+    \ access != \"public\":\n                    continue\n                parent_type,\
+    \ child_type = types[node], types[child]\n                # Taking a slice borrow\
+    \ through a packed/unaligned containing\n                # record would require\
+    \ a different ownership proof.\n                if child_type[3] > 0 and (parent_type[3]\
+    \ < child_type[3] or offset % child_type[3]):\n                    continue\n\
+    \                child_path = path + (ident,)\n                absolute = base\
+    \ + offset\n                if not 0 <= absolute < absolute + size <= root_type[2]:\n\
+    \                    continue\n                if primitive(child, \"usize\"\
+    , 8):\n                    words.append((\".\".join(child_path), absolute))\n\
+    \                    continue\n                view = storage(child)\n     \
+    \           if view is not None:\n                    kind, pointer_begin, pointer_end,\
+    \ length = view\n                    if return_type[0] != \"&mut []\" or kind\
+    \ != \"slice\":\n                        containers.append((\".\".join(child_path),\
+    \ kind, absolute + pointer_begin,\n                                        \
+    \   absolute + pointer_end, absolute + length))\n                    continue\n\
+    \                child_type = types.get(child)\n                if child_type\
+    \ is not None and child_type[0] == \"struct\" and child not in args:\n     \
+    \               pending.append((child, child_path, absolute, seen | {node}))\n\
+    \        if pending or not words or not containers:\n            continue\n\
+    \        if len({offset for _, offset in words}) != len(words):\n          \
+    \  continue\n        lines = [\"declared-byte-region-fields-v1\", \"input\\\
+    t\" + receiver[0] + \" \" + spelling,\n                 \"result\\t\" + (\"\
+    &mut [u8]\" if return_type[0] == \"&mut []\" else \"&[u8]\"),\n            \
+    \     \"size\\t\" + str(root_type[2])]\n        lines.extend(\"word\\t\" + path\
+    \ + \"\\t\" + str(offset) for path, offset in sorted(words))\n        lines.extend(\"\
+    storage\\t\" + \"\\t\".join(str(value) for value in row) for row in sorted(containers))\n\
+    \        result[\"dbp_record\"].append((function, \"\\n\".join(lines)))\n  \
+    \  return result\n"
+inputs:
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_type
+- declared_type_arg
+- place_checked_record
+- place_one_type_arg
+- rust_ownership_type
+- rust_reborrow_capability
+outputs:
+- dbp_record
+phase: compute
+role: analysis
+vocabulary: []

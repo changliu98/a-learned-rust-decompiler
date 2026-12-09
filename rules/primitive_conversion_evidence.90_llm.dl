@@ -1,0 +1,11 @@
+pc_integer_pair("u8", "i8").
+
+pc_integer_pair("u16", "i16").
+
+pc_integer_pair("u32", "i32").
+
+pc_integer_pair("u64", "i64").
+
+pc_positive_overflow_payload("owned_string", "called `Result::unwrap()` on an `Err` value: TryFromIntError(PosOverflow)").
+
+primitive_conversion_panic(F, U, I, Kind, Message) :- asm_target(F), pc_integer_pair(U, I), pc_positive_overflow_payload(Kind, Message).

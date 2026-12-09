@@ -1,0 +1,131 @@
+version: 1
+summary: A bare per-function plan and its connection to learner-authored Rust.
+prose: |
+  Protocol rlcrafter.function-plan.v1 is mandatory under both function_plan and
+  the current function_context policy. In function_context, the immutable target
+  instruction set is fixed by load_input; binary context queries do not extend it.
+  It defines a data boundary, not an algorithm or an IR ladder. The rulebase starts
+  with no stages or implementations. Agents design all node kinds, edge roles,
+  scalar properties, signatures, analyses, selection, recovery and Rust rendering.
+  No renderer, control-flow lowering, unknown helper or default body is supplied.
+  The existing signature contract is available for source-type predictions.
+
+  function_plan names one root for the sole input function. Nodes have
+  learner-defined nonempty kind strings. Edges have learner-defined nonempty roles
+  and nonnegative ordinals unique within a parent's role. Graph cycles are allowed:
+  the interface can carry control flow as well as structured expressions. Properties
+  have learner-defined names and scalar values. There is no opcode vocabulary,
+  required block/SSA/type hierarchy, prescribed stage list or implementation seed.
+
+  Origins refer to this input's capstone_instruction identities. They are claims
+  about representation, not a proof of semantics or reachability. The report lists
+  every input instruction without a reachable owner and every unreachable node.
+  Overlapping origins are allowed for evidence and compound regions. No origin or
+  row ceiling applies. Missing coverage does not suppress an otherwise valid emission.
+
+  Instruction-to-Rust coverage counts unique input instruction identities, not Rust
+  statements, lines or plan nodes. An identified Rust statement may implement several
+  plan nodes and each plan node may represent many instructions; repeated origins count once.
+  When a learned step folds earlier operations, retain their combined instruction
+  origins on the resulting node, or explicitly link their surviving plan nodes to
+  the shared Rust node. Earlier facts alone do not establish an emitted path.
+  The framework does not infer origin inheritance through learner-defined edges:
+  a CFG successor or a function root's descendant is not necessarily a contributor
+  to a particular Rust expression. All such provenance is learner-authored.
+
+  The instruction_coverage report gives covered, total, uncovered and percent;
+  the displayed name is instruction provenance coverage. instruction_paths
+  exposes each target ID's plan owners, unknowns, declared statement mappings
+  and credited statement IDs before and after each reconstruction step. Missing-link
+  facts and optimization_coverage_changes explain the measured paths without
+  interpreting instruction semantics. See contracts/rust_syntax.md.
+  coverage_steps lists every declared full representation step, actual Rust
+  emission, and each applied reconstruction step. Each row reports total, covered,
+  unresolved, retained, gained, lost and still_unresolved instruction counts.
+  Transitions compare target-ID sets with the preceding row; the first row's
+  transition counts are null. Representation holes earn no coverage, including
+  instructions also bound as known. Analysis substeps are not full representations
+  and do not appear as coverage-loss steps. Evaluation feedback displays this
+  table per label and sums counts across labels with the same step sequence,
+  explicitly identifying any labels without a measurement. Existing historical
+  results without coverage_steps remain unmeasured.
+  An instruction counts as covered when a reachable origin-owning plan node
+  explicitly maps to a validated Rust statement ID, unless any reachable
+  unknown node also owns that instruction. Refused or absent emission
+  counts zero. Unknowns without instruction origins remain separately visible;
+  even 100% linked coverage cannot certify their behavior or a complete function.
+  Every unique capstone_instruction in this function input is in the denominator;
+  no opcode is automatically removed as useless and no separate Rust statement is
+  required for each instruction. An empty denominator is unmeasured, not 100%.
+  Cohort coverage sums instruction counts across function inputs, not percentages,
+  and is unmeasured if any input lacks this measurement. Historical reports are
+  not reinterpreted as zero coverage. These are structural claims, not semantic
+  proof. Coverage is recomputed for final Rust after reconstruction from its
+  validated statement IDs and explicit lineage. Dropped lineage loses coverage;
+  rewriting or shortening text alone earns no coverage. Reports predating the
+  rust-statements.v1 boundary are not comparable statement-coverage measurements.
+
+  Unknown rows describe unresolved nodes, including unresolved values, effects,
+  control flow or signatures. They are valid plan data. Their Rust spelling is
+  learner-authored; the framework never supplies a stub or repairs a candidate.
+  Only a plan with full reported instruction coverage, no reachable unknown and
+  no unmapped instruction-owning node can be reported complete. This is structural
+  accounting, not a semantic certificate. Compilation and behavior remain separate.
+
+  function_plan_emit links a plan node to a rust_emit_span node.
+  Separately, an emitted unit must map its plan root to its text root. This
+  root link is structural and earns no instruction coverage. Instruction-owning
+  and unresolved nodes without a statement mapping are listed as unmapped;
+  a partial function can still emit. All references are scoped to the input function.
+
+  rust_emit_span(Function, Node, Start, End) declares one explicit emission ID for
+  one Rust statement in the completely assembled source. Start is inclusive and
+  End exclusive, both zero-based UTF-8 byte offsets, excluding surrounding whitespace
+  and comments. The trusted syntax parser checks exact statement boundaries, including
+  nested statements, helper bodies, local items and tail expressions. Every statement
+  has exactly one ID; an ID names exactly one statement and differs from the whole-unit
+  root ID. IDs are function-scoped integers or nonempty strings supplied by the
+  learner, optionally using the syntax helper's source-local handles.
+  They need not be template nodes: a renderer can assemble text in any way and publish
+  its statement map separately. A whole-function span cannot substitute for statement IDs.
+  Every span is unconditional: alternatives are resolved before emission (DESIGN 20.130).
+
+  Missing IDs, duplicate IDs/locations, wrong spans, foreign/dangling references and
+  Rust syntax that prevents checking statement boundaries are named contract refusals.
+  Rejected source remains evidence. Valid syntax does not imply valid types or behavior;
+  name/type/compiler errors remain independent oracle feedback. Macro invocations are
+  opaque source statements: tokens are not expanded or guessed to be statements.
+  Comments and string contents create no statements. Empty bodies have no statements
+  and earn no instruction coverage from their function root. Statements without
+  assembly provenance may emit, but earn no coverage. The optional syntax service
+  returns exact spans and constructs rows from explicit bindings. Validation never
+  repairs submitted rows or invents provenance. IDs/spans are sidecar data, not
+  injected Rust comments.
+
+  The complete source, including wrappers/helpers, enters the reconstruction steps
+  (contracts/reconstruction.md). Each must read rust_emit_span and return both a complete
+  rust_emit_span map of the rewritten source and rust_emit_origin(Function, Node,
+  SourceNode) links to statement IDs from its input snapshot. This last schema belongs
+  only to the step wire protocol, not the Datalog graph. A fold can link one new
+  statement to several input statements; splits can share an input. Only explicitly
+  linked surviving statements carry their combined instruction origins forward, counted
+  once. IDs alone never imply lineage, even when unchanged. New scaffolding may have
+  no lineage and earns no coverage. All output statements are checked again. The
+  original plan's unknowns remain visible and cannot be cleared by text edits.
+
+  Identifiers are integers or nonempty strings, never booleans. Kind, role, property
+  name and reason are nonempty strings. Property values are strings, integers or
+  booleans. A root, node kind or named property cannot have conflicting definitions;
+  dangling references, foreign targets, wrong column counts and malformed values
+  are contract errors. The validator changes no rows and generates no Rust.
+relations:
+  function_plan: function root
+  function_plan_node: function node kind
+  function_plan_edge: function parent role ordinal child
+  function_plan_value: function node name value
+  function_plan_origin: function node instruction
+  function_plan_unknown: function node reason
+  function_plan_emit: function node emit_node
+  rust_emit_span: function node start end
+versions:
+  rust_statement_ids: 1

@@ -1,0 +1,113 @@
+.code python
+"""Raw loader records from the same admitted stripped ELF, never process state.
+
+These rows describe file bytes and mappings. They do not assert runtime pointer
+identity, memory protection, callee behavior or any target instruction coverage.
+"""
+import struct
+
+RELATIONS = {
+    'elf_image_abi': ('type', 'machine', 'osabi', 'abi_version', 'entry'),
+    'elf_program_header': ('index', 'kind', 'flags', 'offset', 'address', 'file_bytes', 'memory_bytes', 'alignment'),
+    'elf_dynamic_interpreter': ('index', 'path'),
+    'elf_dynamic_tag': ('index', 'tag', 'value'),
+    'elf_dynamic_relocation': ('table', 'index', 'address', 'kind', 'symbol', 'addend'),
+    'elf_dynamic_copy_symbol': ('symbol', 'value', 'bytes', 'kind', 'binding', 'section'),
+    'elf_linkage_word': ('address', 'value', 'segment'),
+}
+
+def read(image, cs):
+    data = image._data
+    if len(data) < 64 or data[:7] != b'\x7fELF\x02\x01\x01':
+        image.note('program header reader: unsupported ELF identification'); return
+    header = struct.unpack_from('<16sHHIQQQIHHHHHH', data, 0)
+    ident, kind, machine, version, entry, phoff, shoff, flags, ehsize, phsize, phnum, shsize, shnum, shstr = header
+    if version != 1 or ehsize != 64 or phsize != 56 or not 0 < phnum < 65535 or phoff < ehsize or phoff + phnum * phsize > len(data):
+        image.note('program header reader: unsupported or incomplete table'); return
+    rows = []; interpreters = []; dynamics = []
+    for index in range(phnum):
+        tag, access, offset, address, physical, file_bytes, memory_bytes, alignment = struct.unpack_from('<IIQQQQQQ', data, phoff + index * phsize)
+        if offset + file_bytes > len(data) or address + memory_bytes > (1 << 64) or (tag == 1 and memory_bytes < file_bytes):
+            image.note('program header reader: segment exceeds image/address space'); return
+        rows.append((index, tag, access, offset, address, file_bytes, memory_bytes, alignment))
+        if tag == 3:
+            value = data[offset:offset + file_bytes]
+            if not value or value[-1:] != b'\0' or b'\0' in value[:-1]:
+                image.note('program header reader: malformed interpreter string'); return
+            try: path = value[:-1].decode('utf-8')
+            except UnicodeDecodeError:
+                image.note('program header reader: non-UTF8 interpreter'); return
+            interpreters.append((index, path))
+        if tag == 2:
+            dynamics.append((offset, address, file_bytes))
+    image.row('elf_image_abi', kind, machine, ident[7], ident[8], entry)
+    for row in rows: image.row('elf_program_header', *row)
+    for row in interpreters: image.row('elf_dynamic_interpreter', *row)
+
+    def mapped(address, size):
+        matches = [r for r in rows if r[1] == 1 and r[4] <= address and address + size <= r[4] + r[5]]
+        if len(matches) != 1: return None
+        r = matches[0]; offset = r[3] + address - r[4]
+        value = data[offset:offset + size]
+        if image.read(address, size) != value: return None
+        return r, value
+
+    # Exact section/file/segment agreement is retained beside every observed
+    # initial word; a consumer must separately justify loader protection.
+    for section in image.sections:
+        if section.name not in ('.got', '.got.plt') or not section.allocated or not section.initialized:
+            continue
+        if section.size > 65536 or section.address % 8 or section.size % 8:
+            continue
+        for address in range(section.address, section.address + section.size, 8):
+            found = mapped(address, 8)
+            if found:
+                segment, value = found
+                image.row('elf_linkage_word', address, int.from_bytes(value, 'little'), segment[0])
+
+    if len(dynamics) != 1:
+        image.note('program header reader: dynamic table is not unique'); return
+    offset, address, size = dynamics[0]
+    found = mapped(address, size)
+    if not size or size % 16 or size > 65536 or found is None or found[1] != data[offset:offset + size]:
+        image.note('program header reader: unsupported dynamic mapping'); return
+    tags = []; ended = False
+    for index in range(size // 16):
+        tag, value = struct.unpack_from('<qQ', data, offset + 16 * index)
+        if tag == 0:
+            ended = True; break
+        tags.append((index, tag, value))
+    if not ended:
+        image.note('program header reader: unterminated dynamic table'); return
+    for row in tags: image.row('elf_dynamic_tag', *row)
+    values = {}
+    for index, tag, value in tags: values.setdefault(tag, []).append(value)
+    def unique(tag):
+        found = values.get(tag, [])
+        return found[0] if len(found) == 1 else None
+    # The table kind and complete extents remain explicit. Unsupported formats
+    # do not produce substitute records; consumers must reject their tags.
+    tables = []
+    if 7 in values and unique(7) is not None and unique(8) is not None and unique(9) == 24:
+        tables.append(('rela', unique(7), unique(8)))
+    if 23 in values and unique(23) is not None and unique(2) is not None and unique(20) == 7 and unique(9) == 24:
+        tables.append(('jmprel', unique(23), unique(2)))
+    copy_symbols = set()
+    for name, start, size in tables:
+        if size < 0 or size > 1048576 or size % 24: continue
+        found = mapped(start, size)
+        if found is None: continue
+        segment, value = found
+        for index in range(size // 24):
+            address, info, addend = struct.unpack_from('<QQq', value, index * 24)
+            image.row('elf_dynamic_relocation', name, index, address, info & 0xffffffff, info >> 32, addend)
+            if info & 0xffffffff == 5:
+                copy_symbols.add(info >> 32)
+    if unique(6) is not None and unique(11) == 24:
+        for index in sorted(copy_symbols):
+            found = mapped(unique(6) + 24 * index, 24)
+            if found is not None:
+                name, info, other, section, value, size = struct.unpack('<IBBHQQ', found[1])
+                image.row('elf_dynamic_copy_symbol', index, value, size, info & 15, info >> 4, section)
+
+.endcode

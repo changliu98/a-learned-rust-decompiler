@@ -1,0 +1,40 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: Select a safe borrowed receiver for a complete decoded atomic exchange
+  when its unique declared AtomicU8 field matches every physical dereference and
+  byte displacement. Preserve the existing SeqCst operation, operand, full decoded
+  body and all target origins. Keep the preceding decoded outputs for all other
+  functions. Also bind unit-returning constant byte stores whose entire pointer
+  path resolves to the declared atomic field, preserving the decoded Release model.
+inputs:
+- ae_decoded_origin
+- ae_decoded_param
+- ae_decoded_property
+- ae_decoded_statement
+- ae_exchange_offset
+- ae_root
+- ae_store_offset
+- ae_whole_byte_exchange
+- ae_whole_byte_store
+- dap_offset
+- dap_parameter
+- dap_place
+- dap_signature
+outputs:
+- ae_origin
+- ae_param
+- ae_property
+- ae_statement
+- typed_atomic_operand
+- typed_atomic_receiver
+- typed_atomic_selected
+phase: compute
+role: analysis
+vocabulary:
+- ap_ambiguous
+- ap_binding
+- ap_candidate
+- ap_has_parameter
+- ap_matched
+- ap_mismatch
+- ap_observed_offset

@@ -1,0 +1,1157 @@
+control: imperative
+group: calls and library effects
+guideline: Prove exact normal returns of private byte dispatches reached with a
+  bounded shared input suffix and a private result place. Validate slice read bounds,
+  byte comparisons, both branch senses, preserved registers, balanced frame, immediate
+  output bytes, and a plain return from immutable stripped code. Unsupported input
+  paths retain the call cut. Only caller instructions enter target coverage. Resolve
+  a fully witnessed terminal tagged byte allocation against the declared String
+  field and its enclosing return variants. Identify String-carrying error variants
+  in complete token dispatch using their declared representation.
+implementation:
+  inputs:
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_stack_access:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: slot
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    asm_target:
+    - name: function
+      type: scalar
+    bounded_suffix_stack_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: place
+      type: int
+    - name: frame
+      type: int
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    elf_program_header:
+    - name: index
+      type: int
+    - name: kind
+      type: int
+    - name: flags
+      type: int
+    - name: offset
+      type: int
+    - name: address
+      type: int
+    - name: file_bytes
+      type: int
+    - name: memory_bytes
+      type: int
+    - name: alignment
+      type: int
+    inline_owned_candidate:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: start
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: data_reg
+      type: str
+    - name: count_reg
+      type: str
+    - name: result_base
+      type: str
+    - name: frame_depth
+      type: int
+    - name: tag_offset
+      type: int
+    - name: owner_offset
+      type: int
+    - name: tag
+      type: str
+    literal_boolean_machine:
+    - name: function
+      type: scalar
+    - name: receiver
+      type: str
+    - name: recipe
+      type: str
+    owned_suffix_enum_machine:
+    - name: function
+      type: scalar
+    - name: receiver
+      type: str
+    - name: recipe
+      type: str
+    owned_text_guard_machine:
+    - name: function
+      type: int
+    - name: argument
+      type: int
+    - name: pointer_register
+      type: str
+    - name: length_register
+      type: str
+    - name: delimiter
+      type: int
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner_offset
+      type: int
+    - name: pointer_offset
+      type: int
+    - name: scan
+      type: str
+    - name: constructor
+      type: str
+    - name: stores
+      type: str
+    - name: exits
+      type: str
+    - name: excluded_keys
+      type: str
+    private_numeric_field_writes:
+    - name: function
+      type: int
+    - name: call
+      type: scalar
+    - name: conditional_writes
+      type: str
+    private_owned_length_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: lower
+      type: int
+    - name: upper
+      type: int
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner_offset
+      type: int
+    - name: exclusions
+      type: str
+    private_token_error:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: entry
+      type: int
+    - name: kind
+      type: str
+    - name: length
+      type: int
+    - name: token
+      type: str
+    - name: excluded
+      type: str
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner_offset
+      type: int
+    token_receiver_effect:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: base
+      type: str
+    - name: offset
+      type: int
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: template
+      type: str
+    token_receiver_window:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: entry
+      type: int
+    - name: place
+      type: int
+    - name: frame
+      type: int
+    - name: str_separator
+      type: int
+    whole_byte_tagged_exit:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: owner_offset
+      type: int
+    - name: tag
+      type: str
+    whole_token_arm:
+    - name: function
+      type: scalar
+    - name: delimiter
+      type: int
+    - name: token
+      type: str
+    - name: updates
+      type: str
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner
+      type: int
+    - name: sites
+      type: str
+  language: python
+  outputs:
+    byte_dispatch_domain:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: codes
+      type: str
+    byte_dispatch_return:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: pointer
+      type: str
+    - name: length
+      type: str
+    - name: place
+      type: int
+    - name: frame
+      type: int
+    - name: template
+      type: str
+    byte_dispatch_slot:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: slot
+      type: scalar
+    - name: kind
+      type: str
+    - name: value
+      type: int
+    byte_owned_forward:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: store
+      type: scalar
+    - name: base
+      type: str
+    - name: template
+      type: str
+    - name: evidence
+      type: str
+    byte_owned_forward_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+    byte_packet_transport:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: base
+      type: str
+    - name: description
+      type: str
+    inline_string_return_layout:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: offset
+      type: int
+    - name: tag
+      type: str
+    - name: constructor
+      type: str
+    owned_suffix_enum:
+    - name: function
+      type: scalar
+    - name: receiver
+      type: str
+    - name: recipe
+      type: str
+    owned_text_guard:
+    - name: function
+      type: int
+    - name: pointer_register
+      type: str
+    - name: length_register
+      type: str
+    - name: recipe
+      type: str
+    separate_string_return_layout:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: returned
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: owner_offset
+      type: int
+    - name: tag
+      type: str
+    - name: constructor
+      type: str
+    token_error_constructor:
+    - name: function
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: tag
+      type: str
+    - name: owner
+      type: int
+    - name: constructor
+      type: str
+    token_error_forward:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: base
+      type: str
+    - name: template
+      type: str
+    - name: evidence
+      type: str
+    token_packet_transport:
+    - name: function
+      type: scalar
+    - name: call
+      type: scalar
+    - name: store
+      type: scalar
+    - name: base
+      type: str
+    - name: description
+      type: str
+    typed_literal_branches:
+    - name: function
+      type: scalar
+    - name: receiver
+      type: str
+    - name: recipe
+      type: str
+    typed_numeric_error_return:
+    - name: function
+      type: int
+    - name: call
+      type: scalar
+    - name: recipe
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Recover guarded byte-slice dispatch returns from private machine\
+    \ code.\"\"\"\n\nimport re\nimport json\n\nclass LiteralPathRefusal(Exception):\n\
+    \    \"\"\"A path of a local call lacks a complete byte comparison or write\
+    \ proof.\"\"\"\n\n\ndef require_literal(condition):\n    if not condition:\n\
+    \        raise LiteralPathRefusal()\n\n\nclass LocalByteDispatch:\n    \"\"\"\
+    Prove individual exact-input returns using the bytes of a private function.\n\
+    \n    Every admitted path is independent of all unspecified entry registers\
+    \ and\n    flags. It can read the bounded shared slice, save and restore registers\
+    \ in\n    its private frame, and write constants relative to its caller's result\n\
+    \    place. Equality constraints are collected from machine flags. At RET the\n\
+    \    whole input must be determined, and every earlier inequality is checked\n\
+    \    against that same input. Other paths remain unresolved.\n    \"\"\"\n \
+    \   saved = ('rbx', 'rbp', 'r12', 'r13', 'r14', 'r15')\n    words = {\n    \
+    \    'rax': ('eax', 'ax', 'al'), 'rbx': ('ebx', 'bx', 'bl'),\n        'rcx':\
+    \ ('ecx', 'cx', 'cl'), 'rdx': ('edx', 'dx', 'dl'),\n        'rsi': ('esi', 'si',\
+    \ 'sil'), 'rdi': ('edi', 'di', 'dil'),\n        'rbp': ('ebp', 'bp', 'bpl'),\n\
+    \    }\n    words.update({r: (r+'d', r+'w', r+'b') for r in ('r8','r9','r10','r11','r12','r13','r14','r15')})\n\
+    \    data, length, output = ('data',), ('length',), ('output',)\n\n    def __init__(self,\
+    \ binary, entry, sections, relocations, forbidden, headers):\n        self.entry\
+    \ = entry\n        self.binary, self.sections, self.relocations = binary, sections,\
+    \ relocations\n        self.headers, self.imports = headers, None\n        regions\
+    \ = [r for r in sections if r['address'] <= entry < r['address'] + r['size']]\n\
+    \        require_literal(len(regions) == 1)\n        region = regions[0]\n \
+    \       require_literal(region['kind'] != 8 and region['flags'] & 7 == 6)\n\
+    \        end = min(entry + 512, region['address'] + region['size'])\n      \
+    \  for relocation in relocations:\n            address = relocation['offset']\n\
+    \            if address >= end:\n                continue\n            require_literal(relocation['kind']\
+    \ in (1,2,4,6,7,8,9,10,11,16,17,18,24,37))\n            require_literal(address\
+    \ + 8 <= entry)\n        self.rows = {}\n        cursor = entry\n        for\
+    \ row in binary.decode(entry, end-entry):\n            address, size = row['address'],\
+    \ row['size']\n            if address != cursor or not 0 < size <= 15 or address\
+    \ + size > end:\n                break\n            if any(address < hi and\
+    \ lo < address+size for lo,hi in forbidden):\n                break\n      \
+    \      self.rows[address] = row\n            cursor += size\n        require_literal(entry\
+    \ in self.rows)\n        self.cases = {}\n\n    @staticmethod\n    def name(row,\
+    \ register):\n        names = row['register_names']\n        return names.get(str(register),\
+    \ names.get(register))\n\n    def register(self, row, operand):\n        require_literal(operand['type']\
+    \ == 1)\n        name = self.name(row, operand['register'])\n        for full,\
+    \ partial in self.words.items():\n            if name in (full,) + partial:\n\
+    \                width = (8,4,2,1)[((full,) + partial).index(name)]\n      \
+    \          require_literal(operand['size'] == width)\n                return\
+    \ full, width\n        raise LiteralPathRefusal()\n\n    def memory(self, row,\
+    \ operand, regs):\n        require_literal(operand['type'] == 3 and operand['size']\
+    \ in (1,2,4,8))\n        mem = operand['memory']\n        require_literal(not\
+    \ mem['index'] and not mem['segment'] and mem['scale'] == 1)\n        base =\
+    \ self.name(row, mem['base'])\n        require_literal(base in self.words and\
+    \ 0 <= mem['disp'] <= 128-operand['size'])\n        return regs.get(base), mem['disp'],\
+    \ operand['size']\n\n    def narrow(self, value, width):\n        if type(value)\
+    \ is int:\n            return value & ((1 << (8*width))-1)\n        if value\
+    \ and value[0] == 'piece':\n            return ('piece', value[1], min(width,\
+    \ value[2]))\n        if value and value[0] == 'c_int':\n            require_literal(width\
+    \ == 4)\n            return ('diff',value[1],4)\n        if value and value[0]\
+    \ == 'diff':\n            require_literal(width >= value[2])\n            return\
+    \ value\n        require_literal(width == 8 and value is not None)\n       \
+    \ return value\n\n    def get(self, row, operand, regs, size):\n        if operand['type']\
+    \ == 1:\n            reg, width = self.register(row, operand)\n            return\
+    \ self.narrow(regs.get(reg), width)\n        if operand['type'] == 2:\n    \
+    \        return self.narrow(int(operand['immediate']), operand['size'])\n  \
+    \      base, offset, width = self.memory(row, operand, regs)\n        require_literal(base\
+    \ == self.data and size is not None and offset+width <= size)\n        return\
+    \ ('piece', offset, width)\n\n    def put(self, row, operand, value, regs):\n\
+    \        reg, width = self.register(row, operand)\n        require_literal(width\
+    \ in (4,8))\n        regs[reg] = self.narrow(value, width)\n\n    def equality(self,\
+    \ left, right, width):\n        if type(left) is int:\n            left, right\
+    \ = right, left\n        require_literal(type(right) is int)\n        if type(left)\
+    \ is int:\n            return (('fixed', left == right),)\n        if left ==\
+    \ self.length:\n            require_literal(width == 8)\n            return\
+    \ (('len', right),)\n        if left[0] == 'piece':\n            if right >=\
+    \ 1 << (8*left[2]):\n                return (('fixed', False),)\n          \
+    \  return (('bytes', left[1], right.to_bytes(left[2], 'little')),)\n       \
+    \ if left[0] == 'diff' and right == 0:\n            return left[1]\n       \
+    \ raise LiteralPathRefusal()\n\n    def finish(self, regs, saved, out, size,\
+    \ guards):\n        require_literal(size is not None and 0 < size <= 128 and\
+    \ not saved and\n                        regs.get('rax') == self.output and\n\
+    \                        all(regs.get(r) == ('initial',r) for r in self.saved)\
+    \ and out)\n        values = {}\n        for atoms, equal in guards:\n     \
+    \       if equal:\n                for a in atoms:\n                    if a[0]\
+    \ == 'bytes':\n                        for off, byte in enumerate(a[2], a[1]):\n\
+    \                            require_literal(0 <= off < size and values.get(off,byte)\
+    \ == byte)\n                            values[off] = byte\n        require_literal(len(values)\
+    \ == size)\n        data = bytes(values[n] for n in range(size))\n        for\
+    \ atoms, equal in guards:\n            def holds(a):\n                if a[0]\
+    \ == 'len':\n                    return size == a[1]\n                if a[0]\
+    \ == 'bytes':\n                    return data[a[1]:a[1]+len(a[2])] == a[2]\n\
+    \                return a[1]\n            require_literal(all(holds(a) for a\
+    \ in atoms) == equal)\n        self.cases.setdefault(data,set()).add(tuple(sorted(out.items())))\n\
+    \n    def compare_call(self, row, ops, regs, size, saved):\n        require_literal(size\
+    \ is not None and len(saved)%2 == 1 and len(ops)==1 and\n                  \
+    \      ops[0]['type']==3 and ops[0]['size']==8 and row['prefix']==[0,0,0,0])\n\
+    \        mem = ops[0]['memory']\n        require_literal(self.name(row,mem['base'])\
+    \ == 'rip' and not mem['segment'] and not mem['index'])\n        slot = row['address']+row['size']+mem['disp']\n\
+    \        require_literal(any(kind == 0x6474e552 and lo <= slot and slot+8 <=\
+    \ lo+memsz\n                            for _,kind,_,_,lo,_,memsz,_ in self.headers))\n\
+    \        entries = [r for r in self.relocations if r['offset']==slot]\n    \
+    \    require_literal(len(entries)==1)\n        link = entries[0]\n        require_literal(link['kind']\
+    \ in (6,7) and link['symbol'] in ('memcmp','bcmp') and link['addend']==0)\n\
+    \        if self.imports is None:\n            self.imports = {(s['table'],s['index'],s['name'])\
+    \ for s in self.binary.query(operation='symbols')['symbols']\n             \
+    \               if s['section_index']==0 and s['binding']==1 and s['kind']==2\
+    \ and not s['value']}\n        require_literal((link['symbol_table'],link['symbol_index'],link['symbol'])\
+    \ in self.imports)\n        one,two = regs.get('rdi'),regs.get('rsi')\n    \
+    \    if two == self.data: one,two=two,one\n        require_literal(one == self.data\
+    \ and type(two) is int and regs.get('rdx') in (self.length,size))\n        require_literal(sum(s['kind']!=8\
+    \ and s['flags']&3==2 and s['address']<=two and\n                          \
+    \  two+size<=s['address']+s['size'] for s in self.sections)==1)\n        for\
+    \ r in self.relocations:\n            if r['offset'] < two+size:\n         \
+    \       require_literal(r['kind'] in (1,2,4,6,7,8,9,10,11,16,17,18,24,37) and\
+    \ r['offset']+8<=two)\n        literal = self.binary.read(two,size)\n      \
+    \  require_literal(len(literal)==size)\n        for reg in self.words:\n   \
+    \         if reg not in self.saved:\n                regs.pop(reg,None)\n  \
+    \      regs['rax'] = ('c_int',(('bytes',0,literal),))\n\n    def run(self):\n\
+    \        regs = {r:('initial',r) for r in self.words}\n        regs.update(rsi=self.data,\
+    \ rdx=self.length, rdi=self.output)\n        work = [(self.entry, regs, [],\
+    \ {}, None, (), None, frozenset())]\n        fuel = 3072\n        while work\
+    \ and fuel > 0:\n            pc, regs, saved, out, size, guards, flags, seen\
+    \ = work.pop()\n            try:\n                while fuel > 0:\n        \
+    \            fuel -= 1\n                    require_literal(pc not in seen and\
+    \ len(seen) < 128 and pc in self.rows)\n                    seen = seen | {pc}\n\
+    \                    row = self.rows[pc]; m = row['mnemonic']; ops = row['operands']\n\
+    \                    require_literal(row.get('instruction_id') and not row.get('undecoded')\
+    \ and not row.get('detail_error')\n                                    and len(bytes.fromhex(row['bytes']))\
+    \ == row['size'] and row['x86']['addr_size'] == 8\n                        \
+    \            and row['prefix'] in ([0,0,0,0],[0,0,102,0]))\n               \
+    \     pc += row['size']\n                    if m in ('mov','movabs','movzx')\
+    \ and len(ops) == 2:\n                        value = self.get(row,ops[1],regs,size)\n\
+    \                        if ops[0]['type'] == 1:\n                         \
+    \   require_literal(m != 'movzx' or ops[1]['size'] < ops[0]['size'])\n     \
+    \                       self.put(row,ops[0],value,regs)\n                  \
+    \      else:\n                            base, offset, width = self.memory(row,ops[0],regs)\n\
+    \                            require_literal(m != 'movzx' and base == self.output\
+    \ and type(value) is int)\n                            out.update(enumerate(self.narrow(value,width).to_bytes(width,'little'),offset))\n\
+    \                    elif m in ('push','pop') and len(ops) == 1:\n         \
+    \               reg,width = self.register(row,ops[0])\n                    \
+    \    require_literal(width == 8)\n                        if m == 'push':\n\
+    \                            require_literal(reg in regs)\n                \
+    \            saved.append(regs[reg])\n                        else:\n      \
+    \                      require_literal(saved)\n                            regs[reg]\
+    \ = saved.pop()\n                    elif (m in ('add','sub') and len(ops) ==\
+    \ 2 and ops[0]['type'] == 1 and\n                          self.name(row,ops[0]['register'])\
+    \ == 'rsp' and ops[0]['size'] == 8 and\n                          ops[1]['type']\
+    \ == 2):\n                        delta = ops[1]['immediate']\n            \
+    \            require_literal(0 < delta <= 512 and delta % 8 == 0)\n        \
+    \                if m == 'sub':\n                            require_literal(len(saved)+delta//8\
+    \ <= 96)\n                            saved.extend([None]*(delta//8))\n    \
+    \                    else:\n                            require_literal(delta\
+    \ <= len(saved)*8)\n                            del saved[-(delta//8):]\n  \
+    \                      flags = None\n                    elif m in ('cmp','test','xor','or')\
+    \ and len(ops) == 2:\n                        width = ops[0]['size']\n     \
+    \                   require_literal(width in (1,2,4,8) and width == ops[1]['size'])\n\
+    \                        left = self.get(row,ops[0],regs,size); right = self.get(row,ops[1],regs,size)\n\
+    \                        if m == 'cmp':\n                            flags =\
+    \ self.equality(left,right,width)\n                        elif m == 'test':\n\
+    \                            require_literal(left == right)\n              \
+    \              flags = self.equality(left,0,width)\n                       \
+    \ elif m == 'xor':\n                            flags = self.equality(left,right,width)\n\
+    \                            self.put(row,ops[0],('diff',flags,width),regs)\n\
+    \                        else:\n                            require_literal(isinstance(left,tuple)\
+    \ and isinstance(right,tuple) and\n                                        \
+    \    left[0] == right[0] == 'diff')\n                            flags = left[1]\
+    \ + right[1]\n                            self.put(row,ops[0],('diff',flags,width),regs)\n\
+    \                    elif m in ('je','jz','jne','jnz') and len(ops) == 1:\n\
+    \                        require_literal(flags and ops[0]['type'] == 2)\n  \
+    \                      for jump in (False, True):\n                        \
+    \    equal = jump == (m in ('je','jz'))\n                            constraints\
+    \ = [a[1] for a in flags if a[0] == 'len'] if equal else []\n              \
+    \              if size is not None: constraints.append(size)\n             \
+    \               if len(set(constraints)) > 1: continue\n                   \
+    \         n = constraints[0] if constraints else None\n                    \
+    \        if n is not None and not 0 < n <= 128: continue\n                 \
+    \           dst = ops[0]['immediate'] if jump else pc\n                    \
+    \        work.append((dst,dict(regs),saved.copy(),dict(out),n,guards+((flags,equal),),flags,seen))\n\
+    \                        break\n                    elif m == 'jmp' and len(ops)\
+    \ == 1 and ops[0]['type'] == 2:\n                        pc = ops[0]['immediate']\n\
+    \                    elif m == 'call':\n                        self.compare_call(row,ops,regs,size,saved)\n\
+    \                        flags = None\n                    elif m == 'ret' and\
+    \ not ops and row['bytes'] == 'c3':\n                        self.finish(regs,saved,out,size,guards)\n\
+    \                        break\n                    elif m != 'nop':\n     \
+    \                   break\n            except (LiteralPathRefusal, KeyError,\
+    \ IndexError, TypeError, ValueError):\n                continue\n        return\
+    \ {key:dict(next(iter(maps))) for key,maps in self.cases.items() if len(maps)\
+    \ == 1}\n\n\n\n\ndef byte_pattern(value):\n    # Escape bytes that could introduce\
+    \ Rust string syntax or template slots.\n    return 'b\"' + ''.join(chr(b) if\
+    \ 32 <= b < 127 and chr(b) not in '\"\\\\$\\x7b\\x7d'\n                    \
+    \       else '\\\\x%02x' % b for b in value) + '\"'\n\n\ndef result_shape(cases):\n\
+    \    if len(cases) < 2:\n        return None\n    records = list(cases.values())\n\
+    \    offsets = set(records[0])\n    if not offsets or any(set(record) != offsets\
+    \ for record in records):\n        return None\n    varying = [i for i in offsets\
+    \ if any(record[i] != records[0][i] for record in records[1:])]\n    if len(varying)\
+    \ != 1:\n        return None\n    return {i:records[0][i] for i in offsets if\
+    \ i != varying[0]}, varying[0]\n\n\ndef result_template(cases, constants, payload):\n\
+    \    branches = ' '.join(byte_pattern(key)+' => '+str(record[payload])+'u8,'\n\
+    \                        for key,record in sorted(cases.items()))\n    # All\
+    \ original reads are from an immutable, previously proved bounded slice.\n \
+    \   # Match failure stays at the private call's explicit unresolved path.\n\
+    \    parts = ['({ let input_bytes: &[u8] = p_@{source}.as_ref();',\n       \
+    \      'let count = (@{length}) as usize;',\n             'let start = input_bytes.len().checked_sub(count).expect(\"\
+    invalid recovered slice\");',\n             'let byte: u8 = match &input_bytes[start..]\
+    \ { '+branches+\n             ' _ => ::core::panic!(\"unresolved byte dispatch\"\
+    ), };']\n    # Coalesce adjacent constant bytes into native slice fills. At\
+    \ this call\n    # all selected offsets are within one allocated private frame.\n\
+    \    def index(offset):\n        return '@{start}' if offset == 0 else '@{start}\
+    \ + '+str(offset)\n    offsets = sorted(constants)\n    n = 0\n    while n <\
+    \ len(offsets):\n        lo = offsets[n]\n        hi = lo + 1\n        n +=\
+    \ 1\n        while n < len(offsets) and offsets[n] == hi and constants[hi] ==\
+    \ constants[lo]:\n            hi += 1\n            n += 1\n        val = '::core::mem::MaybeUninit::new('+str(constants[lo])+'u8)'\n\
+    \        if hi == lo+1:\n            parts.append('stack_bytes_@{frame_name}['+index(lo)+']\
+    \ = '+val+';')\n        else:\n            parts.append('stack_bytes_@{frame_name}['+index(lo)+'..'+index(hi)+'].fill('+val+');')\n\
+    \    parts.append('stack_bytes_@{frame_name}['+index(payload)+'] = ::core::mem::MaybeUninit::<u8>::new(byte);')\n\
+    \    parts.append('byte as u64 })')\n    return ' '.join(parts).replace('@{',chr(36)+'{')\n\
+    \n\ndef classified_slots(slots, place, frame, constants, payload):\n    written\
+    \ = set(constants) | {payload}\n    for slot, offset, width in slots:\n    \
+    \    if width not in (8,16,32,64):\n            yield slot,'unknown',0\n   \
+    \         continue\n        parts = list(range(offset-place,offset-place+width//8))\n\
+    \        if offset >= frame and offset+width//8 <= 0 and not written.intersection(parts):\n\
+    \            yield slot,'preserved',0\n        elif all(i in constants for i\
+    \ in parts):\n            value = int.from_bytes(bytes(constants[i] for i in\
+    \ parts),'little')\n            yield slot, 'fixed', value if value < (1<<63)\
+    \ else value-(1<<64)\n        elif parts == [payload]:\n            yield slot,'payload',0\n\
+    \        else:\n            yield slot,'unknown',0\n\n\ndef transform(snapshot,binary):\n\
+    \    out = {'byte_dispatch_return':[], 'byte_dispatch_slot':[], 'byte_dispatch_domain':[],\
+    \ 'byte_packet_transport':[], 'byte_owned_forward':[], 'byte_owned_forward_refusal':[],\
+    \ 'token_error_forward':[], 'token_packet_transport':[]}\n    token_result_constructors(snapshot,out)\n\
+    \    token_owned_forwarding(snapshot,binary,out)\n    inline_string_layouts(snapshot,out)\n\
+    \    typed_text_guards(snapshot,out)\n    typed_numeric_error_returns(snapshot,out)\n\
+    \    if not snapshot['bounded_suffix_stack_call']:\n        return out\n   \
+    \ sections = binary.query(operation='sections')['sections']\n    relocations\
+    \ = binary.query(operation='relocations')['relocations']\n    for function,\
+    \ in snapshot['asm_target']:\n        intervals = sorted((a,a+size) for f,_,a,size,_\
+    \ in snapshot['asm_inst'] if f == function)\n        forbidden = []\n      \
+    \  for start,end in intervals:\n            if forbidden and start <= forbidden[-1][1]:\n\
+    \                forbidden[-1] = (forbidden[-1][0],max(end,forbidden[-1][1]))\n\
+    \            else:\n                forbidden.append((start,end))\n        #\
+    \ Stack access coordinates in this contract are relative to entry RSP.\n   \
+    \     by_slot = {}\n        for f,_,_,slot,base,offset,width in snapshot['asm_stack_access']:\n\
+    \            if f == function:\n                by_slot.setdefault(slot,set()).add((base,offset,width))\n\
+    \        if any(len(options) != 1 for options in by_slot.values()):\n      \
+    \      continue\n        slots = [(slot,*next(iter(options))[1:]) for slot,options\
+    \ in by_slot.items()]\n        cache = {}\n        for f,site,entry,pointer,length,place,frame\
+    \ in snapshot['bounded_suffix_stack_call']:\n            if f != function:\n\
+    \                continue\n            if entry not in cache:\n            \
+    \    try:\n                    machine = LocalByteDispatch(binary,entry,sections,relocations,forbidden,snapshot['elf_program_header'])\n\
+    \                    cases = machine.run()\n                    shape = result_shape(cases)\n\
+    \                    cache[entry] = (cases,*shape) if shape else None\n    \
+    \            except (LiteralPathRefusal,KeyError,ValueError,TypeError,IndexError):\n\
+    \                    cache[entry] = None\n            if cache[entry] is None:\n\
+    \                continue\n            cases, constants, payload = cache[entry]\n\
+    \            end = place+max(set(constants) | {payload})+1\n            if not\
+    \ -4096 <= frame <= place < end <= 0:\n                continue\n          \
+    \  template=result_template(cases,constants,payload)\n            # These are\
+    \ the scalar values on the admitted returning arms.\n            # The unresolved\
+    \ complement does not produce a capture.\n            codes = sorted({record[payload]\
+    \ for record in cases.values()})\n            if codes and all(type(code) is\
+    \ int and 0 <= code < 256 for code in codes):\n                out['byte_dispatch_domain'].append((f,\
+    \ site, ','.join(map(str, codes))))\n            out['byte_dispatch_return'].append((f,site,pointer,length,place,frame,template))\n\
+    \            try:\n                typed, transports=forwarded_string_summary(snapshot,binary,f,site,entry,place,frame,cases,payload,template)\n\
+    \                out['byte_owned_forward'].extend(typed)\n                out['byte_packet_transport'].extend(transports)\n\
+    \            except (LiteralPathRefusal,KeyError,TypeError,IndexError,ValueError)\
+    \ as error:\n                out['byte_owned_forward_refusal'].append((f,site,'caller\
+    \ or declared forwarding refused: '+str(error)))\n            out['byte_dispatch_slot'].extend((f,site,slot,kind,value)\n\
+    \                    for slot,kind,value in classified_slots(slots,place,frame,constants,payload))\n\
+    \    return out\n\n\nclass CallerResultForwarding:\n    \"\"\"Transport byte\
+    \ identities from a callee's private result to a single\n    hidden output.\
+    \ The consumer independently proves the base at a store.\n    Source padding\
+    \ can be moved; it cannot determine a conditional branch.\n    \"\"\"\n\n  \
+    \  def __init__(self, binary, body, function):\n        self.binary, self.body,\
+    \ self.cache = binary, body, {}\n        self.saved, address = [], function\n\
+    \        while len(self.saved) < 8:\n            row = self.row(address)\n \
+    \           if row['mnemonic'] != 'push':\n                break\n         \
+    \   args = row['operands']\n            require_literal(len(args)==1 and args[0]['type']==1\
+    \ and args[0]['size']==8)\n            reg = LocalByteDispatch.name(row,args[0]['register'])\n\
+    \            require_literal(reg in LocalByteDispatch.saved and reg not in self.saved)\n\
+    \            self.saved.append(reg)\n            address += row['size']\n  \
+    \      self.saved_start = -8*len(self.saved)\n        row = self.row(address)\n\
+    \        ops = row['operands']\n        require_literal(row['mnemonic']=='sub'\
+    \ and len(ops)==2 and ops[0]['type']==1 and\n                        LocalByteDispatch.name(row,ops[0]['register'])=='rsp'\
+    \ and ops[0]['size']==8\n                        and ops[1]['type']==2 and 0\
+    \ < ops[1]['immediate'] <= 4096)\n        self.frame = self.saved_start-ops[1]['immediate']\n\
+    \n    def row(self, address):\n        if address not in self.cache:\n     \
+    \       i, size, name = self.body[address]\n            decoded = self.binary.decode(address,size)\n\
+    \            require_literal(len(decoded)==1)\n            row = decoded[0]\n\
+    \            require_literal(row['address']==address and row['id']==i and row['size']==size\n\
+    \                            and row['mnemonic']==name and row.get('instruction_id')\
+    \ and not row.get('undecoded')\n                            and not row.get('detail_error')\
+    \ and row['x86']['addr_size']==8\n                            and len(bytes.fromhex(row['bytes']))==size\
+    \ and row['prefix'] in ([0,0,0,0],[0,0,102,0]))\n            self.cache[address]\
+    \ = row\n        return self.cache[address]\n\n    def prove(self, start, place,\
+    \ frame, size, tagoff, tag, base):\n        require_literal(frame==self.frame\
+    \ and frame<=place and place+size<=self.saved_start\n                      \
+    \  and base in self.saved and 0<=tagoff<=size-8)\n        # A scratch cell carries\
+    \ its offset in the callee output. Incoming\n        # pointer bytes are a separate\
+    \ domain and cannot form payload bytes.\n        stack = {place+n:('byte',n)\
+    \ for n in range(size)}\n        pointer = tuple(('return',n) for n in range(8))\n\
+    \        registers = {base:pointer}\n        target_bytes, tagstores = {}, []\n\
+    \        stack_deps, reg_deps, output_deps = {}, {}, {}\n        decisions=set()\n\
+    \        return_tail=set()\n        flag_deps=None\n        saved = self.saved.copy()\n\
+    \        sp, pc, condition, seen = frame, start, None, set()\n        def mem(row,\
+    \ op):\n            m = op['memory']\n            require_literal(not m['index']\
+    \ and not m['segment'] and m['scale']==1)\n            return LocalByteDispatch.name(row,m['base']),\
+    \ m['disp']\n        def reg(row,op):\n            name = LocalByteDispatch.name(row,op['register'])\n\
+    \            if op['size']==16:\n                require_literal(name in {'xmm'+str(n)\
+    \ for n in range(16)})\n                return name\n            for normal,short\
+    \ in LocalByteDispatch.words.items():\n                if name in (normal,)+short:\n\
+    \                    require_literal(op['size']==(8,4,2,1)[((normal,)+short).index(name)])\n\
+    \                    return normal\n            raise LiteralPathRefusal()\n\
+    \        def read(row,op):\n            w = op['size']\n            require_literal(w\
+    \ in (1,2,4,8,16))\n            if op['type']==1:\n                v = registers[reg(row,op)][:w]\n\
+    \                require_literal(len(v)==w)\n                return v\n    \
+    \        if op['type']==2:\n                return tuple((op['immediate']>>(8*i))&255\
+    \ for i in range(w))\n            require_literal(op['type']==3)\n         \
+    \   b,d = mem(row,op)\n            require_literal(b=='rsp' and frame<=sp+d<=self.saved_start-w)\n\
+    \            if row['mnemonic'] in ('movaps','movdqa'):\n                require_literal((8+sp+d)%16==0)\n\
+    \            return tuple(stack[sp+d+i] for i in range(w))\n        def dependencies(row,op):\n\
+    \            w=op['size']\n            if op['type']==1:return reg_deps.get(reg(row,op),(frozenset(),)*16)[:w]\n\
+    \            if op['type']==2:return (frozenset(),)*w\n            _,d=mem(row,op)\n\
+    \            return tuple(stack_deps.get(sp+d+i,frozenset()) for i in range(w))\n\
+    \n        def put(row,op,v,deps):\n            w=op['size']\n            require_literal(len(v)==w)\n\
+    \            if op['type']==1:\n                name=reg(row,op)\n         \
+    \       require_literal(name!=base)\n                if w==4:\n            \
+    \        v=v+(0,)*4\n                elif w<4:\n                    v=v+registers.get(name,(None,)*8)[w:8]\n\
+    \                registers[name]=v\n                old=reg_deps.get(name,(frozenset(),)*16)\n\
+    \                reg_deps[name]=deps+((frozenset(),)*4 if w==4 else old[w:8]\
+    \ if w<4 else ())\n                return\n            require_literal(op['type']==3)\n\
+    \            b,d=mem(row,op)\n            if b=='rsp':\n                require_literal(frame<=sp+d<=self.saved_start-w)\n\
+    \                if row['mnemonic'] in ('movaps','movdqa'):\n              \
+    \      require_literal((8+sp+d)%16==0)\n                stack.update(enumerate(v,sp+d))\n\
+    \                stack_deps.update(enumerate(deps,sp+d))\n            else:\n\
+    \                require_literal(b==base and registers.get(b)==pointer and 0<=d<=size-w\n\
+    \                                and row['mnemonic'] not in ('movaps','movdqa'))\n\
+    \                require_literal(all(cell==('byte',d+i) for i,cell in enumerate(v)))\n\
+    \                target_bytes.update(enumerate(v,d))\n                output_deps.update(enumerate(deps,d))\n\
+    \                if d<=tagoff and tagoff+8<=d+w:\n                    tagstores.append(row['id'])\n\
+    \        def number(v):\n            xs=[]\n            for cell in v:\n   \
+    \             if type(cell) is int:\n                    xs.append(cell)\n \
+    \               else:\n                    require_literal(cell and cell[0]=='byte'\
+    \ and tagoff<=cell[1]<tagoff+8)\n                    xs.append((tag>>(8*(cell[1]-tagoff)))&255)\n\
+    \            return int.from_bytes(bytes(xs),'little')\n        while len(seen)<96:\n\
+    \            require_literal(pc not in seen)\n            seen.add(pc)\n   \
+    \         row=self.row(pc); m=row['mnemonic']; ops=row['operands']; pc+=row['size']\n\
+    \            # Credit only the final path that executes after the whole packet\n\
+    \            # exists and contains nothing except returning it to the caller.\n\
+    \            packet_ready = len(target_bytes) == size and bool(tagstores)\n\
+    \            return_step = False\n            if m in ('mov','movzx','movabs','movups','movaps','movdqa','movdqu'):\n\
+    \                require_literal(len(ops)==2)\n                v=read(row,ops[1])\n\
+    \                deps=tuple(chain|{row['id']} if isinstance(cell,tuple) and\
+    \ cell[0]=='byte' else frozenset()\n                           for chain,cell\
+    \ in zip(dependencies(row,ops[1]),v))\n                if m=='movzx':\n    \
+    \                require_literal(ops[0]['type']==1 and len(v)<ops[0]['size']<=8)\n\
+    \                    deps+=(frozenset(),)*(ops[0]['size']-len(v))\n        \
+    \            v+=(0,)*(ops[0]['size']-len(v))\n                put(row,ops[0],v,deps)\n\
+    \                return_step = (m == 'mov' and ops[0]['type'] == ops[1]['type']\
+    \ == 1\n                               and ops[0]['size'] == ops[1]['size']\
+    \ == 8\n                               and reg(row,ops[0]) == 'rax' and v ==\
+    \ pointer)\n            elif m=='cmp' and len(ops)==2 and ops[0]['size']==ops[1]['size']:\n\
+    \                a,b=read(row,ops[0]),read(row,ops[1])\n                condition=number(a)==number(b)\n\
+    \                flag_deps=None\n                if any(isinstance(v,tuple)\
+    \ for v in a+b):\n                    flag_deps=set().union(*dependencies(row,ops[0]),*dependencies(row,ops[1]),{row['id']})\n\
+    \            elif m in ('je','jne','jz','jnz') and len(ops)==1 and ops[0]['type']==2:\n\
+    \                require_literal(type(condition) is bool)\n                if\
+    \ flag_deps is not None:decisions.update(flag_deps|{row['id']})\n          \
+    \      if condition == (m in ('je','jz')):\n                    pc=ops[0]['immediate']\n\
+    \            elif m=='jmp' and len(ops)==1 and ops[0]['type']==2:\n        \
+    \        raw = bytes.fromhex(row['bytes'])\n                offset_width = {0xeb:\
+    \ 1, 0xe9: 4}.get(raw[0])\n                return_step = (offset_width == len(raw)-1\n\
+    \                               and pc + int.from_bytes(raw[1:], 'little', signed=True)\
+    \ == ops[0]['immediate'])\n                pc=ops[0]['immediate']\n        \
+    \    elif (m=='add' and len(ops)==2 and ops[0]['type']==1 and ops[0]['size']==8\
+    \ and\n                  LocalByteDispatch.name(row,ops[0]['register'])=='rsp'\
+    \ and ops[1]['type']==2):\n                require_literal(sp==frame and sp+ops[1]['immediate']==self.saved_start)\n\
+    \                sp=self.saved_start\n                condition=None\n     \
+    \           return_step = True\n            elif m=='pop' and len(ops)==1 and\
+    \ ops[0]['type']==1 and ops[0]['size']==8:\n                name=LocalByteDispatch.name(row,ops[0]['register'])\n\
+    \                require_literal(saved and sp==-8*len(saved) and saved.pop()==name)\n\
+    \                registers.pop(name,None)\n                sp+=8\n         \
+    \       return_step = True\n            elif m=='ret' and not ops and row['bytes']=='c3':\n\
+    \                require_literal(sp==0 and not saved and registers.get('rax')==pointer\
+    \ and tagstores\n                                and len(target_bytes)==size)\n\
+    \                # Only dependencies of final output bytes survive overwritten\n\
+    \                # copies. A tagged branch is linked separately to the early\
+    \ exit.\n                self.last_output_dependencies=output_deps\n       \
+    \         self.last_transport=(set().union(*output_deps.values()), decisions,\n\
+    \                                     return_tail | {row['id']})\n         \
+    \       return tagstores[0]\n            else:\n                raise LiteralPathRefusal()\n\
+    \            if packet_ready and return_step:\n                return_tail.add(row['id'])\n\
+    \            else:\n                return_tail.clear()\n        raise LiteralPathRefusal()\n\
+    \n\ndef declared_forwarded_string(snapshot, function, off, tag, owner):\n  \
+    \  \"\"\"Decode the explicitly tagged String variant inside a transparent Err\n\
+    \    payload. Match the outer niche and every active field to this build.\"\"\
+    \"\n    def grouped(relation):\n        table={}\n        for key,*row in snapshot[relation]:\n\
+    \            table.setdefault(key,[]).append(tuple(row))\n        return table\n\
+    \    types={key:(kind,name,w,a) for key,kind,name,w,a in snapshot['declared_type']}\n\
+    \    fields=grouped('declared_field'); args=grouped('declared_type_arg')\n \
+    \   variants=grouped('declared_variant'); discriminants=grouped('declared_discriminant')\n\
+    \    tags=grouped('declared_tag'); results=grouped('declared_result')\n    ((result,_),)=results[function]\n\
+    \    ((ia,ok),(ib,error))=sorted(args[result])\n    k,name,size,align=types[result]\n\
+    \    require_literal((ia,ib)==(0,1) and k=='enum' and 24<=size<=256 and 8<=align<=16\n\
+    \                    and name=='core::result::Result<'+types[ok][1]+', '+types[error][1]+'>'\n\
+    \                    and tags[result]==[(off,8)] and tags[error]==[(off,8)])\n\
+    \    ((io,ko,vo),(ie,ke,ve))=sorted(variants[result])\n    require_literal((io,ko,ie,ke)==(0,'Ok',1,'Err')\
+    \ and fields[ve]==[(0,'__0',error,0,size,'public')]\n                    and\
+    \ types[error][0]=='enum' and types[error][2:]==(size,align))\n    ((oi, outer_tag),)=discriminants[result]\n\
+    \    require_literal(oi==io and (outer_tag & ((1<<64)-1))!=tag)\n    matching=[i\
+    \ for i,value in discriminants[error] if (value & ((1<<64)-1))==tag]\n    require_literal(len(matching)==1)\n\
+    \    [(variant,payload)]=[(v,p) for i,v,p in variants[error] if i==matching[0]]\n\
+    \    ((i,f,string,offset,width,access),)=fields[payload]\n    require_literal((i,f,offset,width,access)==(0,'__0',owner,24,'public')\n\
+    \                    and types[string]==('struct','alloc::string::String',24,8)\n\
+    \                    and types[payload][2:]==(size,align)\n                \
+    \    and (off+8<=owner or owner+24<=off) and 0<=owner<=size-24)\n    ((_,field,vec,vec_off,vec_len,_),)=fields[string]\n\
+    \    require_literal((field,vec_off,vec_len)==('vec',0,24)\n               \
+    \     and types[vec]==('struct','alloc::vec::Vec<u8, alloc::alloc::Global>',24,8))\n\
+    \    ((_,element),(_,allocator))=sorted(args[vec])\n    require_literal(types[element][1:3]==('u8',1)\
+    \ and types[allocator][1]=='alloc::alloc::Global')\n    path=types[error][1].split('::')\n\
+    \    require_literal(len(path)>=2 and all(re.fullmatch(r'[a-zA-Z_][a-zA-Z_0-9]*',n)\
+    \ for n in path+[variant]))\n    # Resolve crate:: only when the receiver occupies\
+    \ the same declared\n    # namespace. The crate-local path avoids scope-sensitive\
+    \ short names.\n    roots=[]\n    owners=[header.strip() for ff,kind,header\
+    \ in snapshot['declared_impl'] if ff==function and kind=='inherent']\n    for\
+    \ f,index,_,ty,_ in snapshot['declared_param']:\n        if f==function and\
+    \ index==0 and types[ty][0] in ('&','&mut'):\n            for pos,pointee in\
+    \ args.get(ty,()):\n                if pos==0 and types[pointee][0] in ('struct','enum'):\n\
+    \                    names=types[pointee][1].split('::')\n                 \
+    \   if len(owners)==1 and re.fullmatch(r'impl\\s+'+re.escape(names[-1]),owners[0]):\n\
+    \                        roots.append(names[:-1])\n    require_literal(roots==[path[:-1]]\
+    \ and all(p not in ('self','super','crate','Self') for p in path[1:]+[variant]))\n\
+    \    def ident(part):\n        return ('r#' if part in RUST_KEYWORDS else '')+part\n\
+    \    return size,'crate::'+'::'.join(map(ident,path[1:])),ident(variant)\n\n\
+    \nRUST_KEYWORDS=set('abstract as async await become box break const continue\
+    \ crate do dyn else enum extern false final fn for gen if impl in let loop macro\
+    \ match mod move mut override priv pub ref return self Self static struct super\
+    \ trait true try type typeof union unsafe unsized use virtual where while yield'.split())\n\
+    \n\ndef forwarded_string_summary(s, binary, f, site, entry, place, frame, cases,\
+    \ payload, template):\n    cases_for_site=[(lo,hi,off,int(tag),owner) for ff,ii,ee,lo,hi,off,tag,owner,exclusions\
+    \ in s['private_owned_length_case']\n                    if (ff,ii,ee)==(f,site,entry)\
+    \ and all(bytes.fromhex(x) in cases and len(bytes.fromhex(x))==lo==hi\n    \
+    \                    for x in exclusions.split(',') if x)]\n    if not cases_for_site:\n\
+    \        return [], []\n    by_layout={}\n    for lo,hi,off,tag,owner in cases_for_site:\n\
+    \        by_layout.setdefault((off,tag,owner),[]).append((lo,hi))\n    body={a:(i,n,m)\
+    \ for ff,i,a,n,m in s['asm_inst'] if ff==f}\n    after=[a+n for a,(i,n,m) in\
+    \ body.items() if i==site and m=='call']\n    require_literal(len(after)==1)\n\
+    \    caller=CallerResultForwarding(binary,body,f)\n    # The physical packet\
+    \ renderer implements the concrete ABI of Result<(), E>.\n    roots={ty for\
+    \ ff,ty,_ in s['declared_result'] if ff==f}\n    ok={ty for root,index,ty in\
+    \ s['declared_type_arg'] if root in roots and index==0}\n    units={ty for ty,kind,name,width,_\
+    \ in s['declared_type'] if (kind,name,width)==('primitive','()',0)}\n    unit_ok=len(roots)==len(ok)==1\
+    \ and ok<=units\n    result, transports=[], []\n    for (off,tag,owner),intervals\
+    \ in by_layout.items():\n        size,path,variant=declared_forwarded_string(s,f,off,tag,owner)\n\
+    \        witnesses=[]\n        for base in caller.saved:\n            try:\n\
+    \                witness=caller.prove(after[0],place,frame,size,off,tag,base)\n\
+    \                # Only bytes of the live String and the error tag contribute\n\
+    \                # instruction origins to the typed write; padding does not.\n\
+    \                live = set(range(off, off+8)) | set(range(owner, owner+24))\n\
+    \                moves = set().union(*(caller.last_output_dependencies[n] for\
+    \ n in live))\n                _, decisions, tail = caller.last_transport\n\
+    \                witnesses.append((witness, base, moves, decisions, tail))\n\
+    \            except (LiteralPathRefusal,KeyError,TypeError,IndexError,ValueError):\n\
+    \                continue\n        if len(witnesses)!=1:\n            continue\n\
+    \        merged=[]\n        for lo,hi in sorted(set(intervals)):\n         \
+    \   if merged and lo==merged[-1][1]+1:\n                merged[-1]=(merged[-1][0],hi)\n\
+    \            else:\n                merged.append((lo,hi))\n        require_literal(type(site)\
+    \ is int and site>=0)\n        marker='pending_owned_bytes_'+str(site)\n   \
+    \     fallback='_ => ::core::panic!(\"unresolved byte dispatch\")'\n       \
+    \ require_literal(template.count(fallback)==1)\n        selected=template.replace(fallback,marker+'\
+    \ => ::core::panic!(\"unresolved byte dispatch\")')\n        branches=' '.join(byte_pattern(key)+'\
+    \ => '+str(record[payload])+'u8,' for key,record in sorted(cases.items()))\n\
+    \        doc='\\t'.join((marker,path,variant,branches,','.join(str(lo)+'..'+str(hi)\
+    \ for lo,hi in merged)))\n        store, base, moves, decisions, tail = witnesses[0]\n\
+    \        result.append((f,site,store,base,selected,doc))\n        if unit_ok\
+    \ and merged==[(0,(1<<63)-1)] and moves and decisions:\n            trace='\\\
+    t'.join((marker, ','.join(map(str,sorted(moves))),\n                       \
+    \      ','.join(map(str,sorted(decisions | tail)))))\n            transports.append((f,site,store,base,trace))\n\
+    \    return (result, transports) if len(result)==1 else ([], [])\n\n\ndef token_owned_forwarding(s,binary,out):\n\
+    \    \"\"\"Prove that a private token's complete owned error reaches the outer\n\
+    \    return place unchanged. Put recognized exact tokens before residuals.\"\
+    \"\"\n    windows={(f,i):(pc,place,frame,sep) for f,i,pc,place,frame,sep in\
+    \ s['token_receiver_window']}\n    by_call={}\n    for f,i,target,kind,n,key,omit,off,tag,owner\
+    \ in s['private_token_error']:\n        by_call.setdefault((f,i,target),[]).append((kind,n,key,omit,off,int(tag),owner))\n\
+    \    for f,i,_,_,_,_,_,_,template in s['token_receiver_effect']:\n        if\
+    \ (f,i) not in windows:continue\n        entry,place,frame,sep=windows[f,i]\n\
+    \        cases=by_call.get((f,i,entry),())\n        if not cases:continue\n\
+    \        try:\n            body={a:(j,w,m) for ff,j,a,w,m in s['asm_inst'] if\
+    \ ff==f}\n            starts=[a+w for a,(j,w,m) in body.items() if i==j and\
+    \ m=='call']\n            require_literal(len(starts)==1)\n            caller=CallerResultForwarding(binary,body,f)\n\
+    \            typed={}\n            for off,tag,owner in {(r[4],r[5],r[6]) for\
+    \ r in cases}:\n                try:\n                    size,path,variant=declared_forwarded_string(s,f,off,tag,owner)\n\
+    \                    links=[]\n                    for base in caller.saved:\n\
+    \                        try:\n                            witness=caller.prove(starts[0],place,frame,size,off,tag,base)\n\
+    \                            links.append((witness,base,caller.last_transport))\n\
+    \                        except (LiteralPathRefusal,KeyError,ValueError,IndexError,TypeError):\n\
+    \                            pass\n                    if len(links)==1:typed[off,tag,owner]=(*links[0][:2],path,variant,links[0][2])\n\
+    \                except (LiteralPathRefusal,KeyError,ValueError,IndexError,TypeError):\n\
+    \                    continue\n            observed={(store,base,path) for store,base,path,_,_\
+    \ in typed.values()}\n            if len(observed)!=1:continue\n           \
+    \ store,base,path=observed.pop()\n            exact={};residual={}\n       \
+    \     for kind,n,key,omit,off,tag,owner in cases:\n                if (off,tag,owner)\
+    \ not in typed:continue\n                variant=typed[off,tag,owner][3]\n \
+    \               if kind=='exact':\n                    exact.setdefault(bytes.fromhex(key),set()).add(variant)\n\
+    \                elif kind in ('rest','tail'):\n                    residual.setdefault((n,(1<<63)-1\
+    \ if kind=='tail' else n),set()).add((variant,frozenset(bytes.fromhex(k) for\
+    \ k in omit.split(',') if k)))\n            known_keys={k for k,values in exact.items()\
+    \ if len(values)==1}\n            def eq(keys):return ' || '.join('bytes ==\
+    \ '+byte_pattern(k) for k in sorted(keys))\n            conditions=[]\n    \
+    \        for variant in sorted({next(iter(exact[k])) for k in known_keys}):\n\
+    \                keys={k for k in known_keys if exact[k]=={variant}}\n     \
+    \           conditions.append((variant,eq(keys)))\n            by_variant={}\n\
+    \            for interval,choices in residual.items():\n                if len(choices)!=1:continue\n\
+    \                variant,excluded=next(iter(choices))\n                unknown=frozenset(k\
+    \ for k in excluded-known_keys if byte_pattern(k)+' => {' not in template)\n\
+    \                by_variant.setdefault((variant,tuple(sorted(unknown))),[]).append(interval)\n\
+    \            for (variant,unknown),ns in sorted(by_variant.items()):\n     \
+    \           ranges=[]\n                for lo,hi in sorted(set(ns)):\n     \
+    \               if ranges and ranges[-1][1]+1==lo:ranges[-1][1]=hi\n       \
+    \             else:ranges.append([lo,hi])\n                tests=[]\n      \
+    \          for lo,hi in ranges:\n                    if lo==0 and hi==(1<<63)-1:\n\
+    \                        tests=[];break\n                    if lo==hi:tests.append('bytes.len()\
+    \ == '+str(lo))\n                    elif not lo:tests.append('bytes.len() <=\
+    \ '+str(hi))\n                    elif hi==(1<<63)-1:tests.append('bytes.len()\
+    \ >= '+str(lo))\n                    else:tests.append('('+str(lo)+' <= bytes.len()\
+    \ && bytes.len() <= '+str(hi)+')')\n                guard=' || '.join(tests)\n\
+    \                if unknown:\n                    guard=('('+guard+') && ' if\
+    \ guard else '')+'!('+eq(unknown)+')'\n                conditions.append((variant,guard\
+    \ or '*'))\n            tail='_ => ::core::panic!(\"unresolved token\")'\n \
+    \           require_literal(conditions and template.count(tail)==1 and type(i)\
+    \ is int and i>=0)\n            marker='pending_token_owner_'+str(i)\n     \
+    \       docs=['\\t'.join((marker,str(j),path,variant,guard,str(sep))) for j,(variant,guard)\
+    \ in enumerate(conditions)]\n            selected=template.replace(tail,marker+'\
+    \ => ::core::panic!(\"unresolved token\")')\n            out['token_error_forward'].append((f,i,store,base,selected,'\\\
+    n'.join(docs)))\n            results=[root for ff,root,_ in s['declared_result']\
+    \ if ff==f]\n            ok_types={child for root,j,child in s['declared_type_arg']\
+    \ if root in results and j==0}\n            unit={t for t,k,name,w,_ in s['declared_type']\
+    \ if (k,name,w)==('primitive','()',0)}\n            if len(results)==len(ok_types)==1\
+    \ and ok_types<=unit and 0<=sep<128:\n                moves=set.intersection(*(record[4][0]\
+    \ for record in typed.values()))\n                edges=set.intersection(*(record[4][1]\
+    \ for record in typed.values()))\n                if moves and edges:\n    \
+    \                # A Rust return represents the common, verified normal\n  \
+    \                  # return sequence for every admitted owned error variant.\n\
+    \                    edges |= set.intersection(*(record[4][2] for record in\
+    \ typed.values()))\n                    raw='\\t'.join((marker,','.join(map(str,sorted(moves))),','.join(map(str,sorted(edges)))))\n\
+    \                    out['token_packet_transport'].append((f,i,store,base,raw))\n\
+    \        except (LiteralPathRefusal,KeyError,ValueError,IndexError,TypeError):\n\
+    \            continue\n\n\ndef inline_string_layouts(snapshot, out):\n    #\
+    \ The inline constructor proves both zero length and a successful fresh\n  \
+    \  # allocation, the allocation failure edge, and the common ABI return.\n \
+    \   result = []\n    for f, call, _, returned, _, _, _, _, tag_off, owner, word\
+    \ in snapshot['inline_owned_candidate']:\n        literal = re.fullmatch(r'([0-9]+)u64',\
+    \ word)\n        if not literal or owner != tag_off + 8:\n            continue\n\
+    \        try:\n            _, path, variant = declared_forwarded_string(snapshot,\
+    \ f, tag_off, int(literal[1]), owner)\n        except (LiteralPathRefusal, KeyError,\
+    \ TypeError, ValueError, IndexError):\n            continue\n        result.append((f,\
+    \ call, returned, tag_off, word, path + '::' + variant))\n    out['inline_string_return_layout']\
+    \ = result\n    separate = []\n    for f, call, store, ret, at, owner, word\
+    \ in snapshot['whole_byte_tagged_exit']:\n        tag = re.fullmatch(r'([0-9]+)u64',\
+    \ word)\n        if not tag:\n            continue\n        try:\n         \
+    \   _, path, variant = declared_forwarded_string(snapshot, f, at, int(tag[1]),\
+    \ owner)\n        except (LiteralPathRefusal, KeyError, TypeError, ValueError,\
+    \ IndexError):\n            continue\n        separate.append((f,call,store,ret,at,owner,word,path+'::'+variant))\n\
+    \    out['separate_string_return_layout'] = separate\n\ndef typed_text_guards(s,out):\n\
+    \    args={}\n    for parent,j,ty in s['declared_type_arg']:args.setdefault(parent,{})[j]=ty\n\
+    \    types={t:(k,n,w) for t,k,n,w,a in s['declared_type']}\n    roots={f:root\
+    \ for f,root,_ in s['declared_result']}\n    out['owned_text_guard']=[]\n  \
+    \  out['owned_suffix_enum']=[]\n    for f,j,preg,lreg,sep,off,tag,owner,pointer,scans,copies,stores,exits,keys\
+    \ in s['owned_text_guard_machine']:\n        try:\n            size,path,variant=declared_forwarded_string(s,f,off,int(tag),owner)\n\
+    \            require_literal(pointer==8 and types[args[roots[f]][0]]==('primitive','()',0))\n\
+    \            layout = ','.join(map(str, (size, off, tag, owner, pointer)))\n\
+    \            text='\\t'.join(map(str,(j,sep,path,variant,keys,scans,copies,stores,exits,layout)))\n\
+    \            out['owned_text_guard'].append((f,preg,lreg,text))\n        except\
+    \ (LiteralPathRefusal,KeyError,IndexError,TypeError,ValueError):\n         \
+    \   continue\n\n    guards={f for f,_,_,_ in out['owned_text_guard']}\n    out['typed_literal_branches']=[]\n\
+    \    for f,reg,recipe in s['literal_boolean_machine']:\n        if f not in\
+    \ guards:continue\n        rows=[]\n        for row in json.loads(recipe):\n\
+    \            try:\n                if 'layout' in row:\n                   \
+    \ row=dict(row)\n                    t,tag,off=row.pop('layout')\n         \
+    \           _,path,variant=declared_forwarded_string(s,f,t,int(tag),off)\n \
+    \                   row['error']=path+'::'+variant\n                    if 'error_loop'\
+    \ in row:\n                        cert=dict(row['error_loop']);mapped={}\n\
+    \                        for h,layout in cert.pop('alternate_layouts',[]):\n\
+    \                            try:\n                                offset,tag,base=layout\n\
+    \                                _,enum,member=declared_forwarded_string(s,f,offset,int(tag),base)\n\
+    \                                if h in cert['excludes'] and enum==path:mapped[h]=enum+'::'+member\n\
+    \                            except (KeyError,ValueError,IndexError,TypeError,LiteralPathRefusal):\n\
+    \                                continue\n                        cert['alternates']=sorted(mapped.items())\n\
+    \                        cert['excludes']=[h for h in cert['excludes'] if h\
+    \ not in mapped]\n                        row['error_loop']=cert\n         \
+    \       rows.append(row)\n            except (KeyError,ValueError,IndexError,TypeError,LiteralPathRefusal):continue\n\
+    \        if rows:out['typed_literal_branches'].append((f,reg,json.dumps(rows,sort_keys=True,separators=(',',':'))))\n\
+    \    choices={}\n    for f,reg,recipe in s['owned_suffix_enum_machine']:\n \
+    \       if f not in guards:continue\n        try:\n            row=json.loads(recipe)\n\
+    \            t,tag,offset=row.pop('error')\n            size,path,variant=declared_forwarded_string(s,f,t,int(tag),offset)\n\
+    \            require_literal(types[args[roots[f]][0]]==('primitive','()',0))\n\
+    \            resolved=[]\n            for key,byte,qualified in row['variants']:\n\
+    \                parts=qualified.split('::')\n                require_literal(len(parts)>=3\
+    \ and all(re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',v)\n                    and\
+    \ v not in ('crate','Self','self','super') for v in parts))\n              \
+    \  resolved.append([key,byte,'crate::'+'::'.join(('r#' if v in RUST_KEYWORDS\
+    \ else '')+v for v in parts[1:])])\n            row['variants']=resolved;row['error']=path+'::'+variant\n\
+    \            choices.setdefault((f,reg),[]).append(row)\n        except (KeyError,ValueError,IndexError,TypeError,LiteralPathRefusal):continue\n\
+    \    for (f,reg),rows in choices.items():\n        if len({v['key'] for v in\
+    \ rows})==len(rows):\n            out['owned_suffix_enum'].append((f,reg,json.dumps(rows,sort_keys=True,separators=(',',':'))))\n\
+    \ndef typed_numeric_error_returns(snapshot, output):\n    \"\"\"Resolve forwarded\
+    \ String owners through the declared Result and enum layouts.\"\"\"\n    rows=output['typed_numeric_error_return']=[]\n\
+    \    layouts={}\n    for function,site,doc in snapshot['private_numeric_field_writes']:\n\
+    \        group=[]\n        for arm in json.loads(doc):\n            cases=[('zero',arm['zero_transport'])]\
+    \ if arm.get('zero_transport') else []\n            cases.extend(('leading',entry)\
+    \ for entry in arm.get('leading_transports',()))\n            for mode,proof\
+    \ in cases:\n                shape=proof['layout']\n                identity=(function,shape['tag'],int(shape['code']),shape['base'])\n\
+    \                if identity not in layouts:\n                    try:\n   \
+    \                     layouts[identity]=declared_forwarded_string(snapshot,*identity)\n\
+    \                    except (LiteralPathRefusal,KeyError,IndexError,TypeError,ValueError):\n\
+    \                        layouts[identity]=None\n                if layouts[identity]:\n\
+    \                    extent,path,variant=layouts[identity]\n               \
+    \     if 0<shape['extent']<=extent:\n                        group.append(dict(key=arm['key'],marker=arm['marker'],mode=mode,\n\
+    \                                          variant=path+'::'+variant,size=extent,proof=proof))\n\
+    \        if group:\n            rows.append((function,site,json.dumps(group,sort_keys=True,separators=(',',':'))))\n\
+    \n\ndef token_result_constructors(snapshot, out):\n    layouts = {(f, off, tag,\
+    \ owner) for f, _, _, _, off, tag, owner, _ in snapshot['whole_token_arm']\n\
+    \               if owner >= 0}\n    out['token_error_constructor'] = []\n  \
+    \  for f, off, tag, owner in sorted(layouts):\n        try:\n            _,\
+    \ path, name = declared_forwarded_string(snapshot, f, off, int(tag), owner)\n\
+    \            out['token_error_constructor'].append((f, off, tag, owner, path\
+    \ + '::' + name))\n        except (LiteralPathRefusal, KeyError, ValueError,\
+    \ TypeError, IndexError):\n            continue\n"
+inputs:
+- asm_inst
+- asm_stack_access
+- asm_target
+- bounded_suffix_stack_call
+- declared_discriminant
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- elf_program_header
+- inline_owned_candidate
+- literal_boolean_machine
+- owned_suffix_enum_machine
+- owned_text_guard_machine
+- private_numeric_field_writes
+- private_owned_length_case
+- private_token_error
+- token_receiver_effect
+- token_receiver_window
+- whole_byte_tagged_exit
+- whole_token_arm
+outputs:
+- byte_dispatch_domain
+- byte_dispatch_return
+- byte_dispatch_slot
+- byte_owned_forward
+- byte_owned_forward_refusal
+- byte_packet_transport
+- inline_string_return_layout
+- owned_suffix_enum
+- owned_text_guard
+- separate_string_return_layout
+- token_error_constructor
+- token_error_forward
+- token_packet_transport
+- typed_literal_branches
+- typed_numeric_error_return
+phase: compute
+role: analysis
+vocabulary: []

@@ -1,0 +1,366 @@
+control: imperative
+group: memory, ABI and types
+guideline: Recover constant scalar initialization stores into a private fresh allocation
+  after an exact, unambiguous pinned global allocator call and a full-width null-test
+  success edge. Prove a closed forward prefix with one predecessor per traversed
+  instruction; track full-width pointer copies and checked signed displacements,
+  zero-extending scalar constants and complete 8/16/32/64-bit immediate or constant-register
+  MOV stores. Any call, other memory operation, escape, join, loop, missing or conflicting
+  operand/prefix/address evidence, partial pointer use or unsupported effect ends
+  the proof. No nominal layout, field, source identity, source atomicity or ownership
+  inference. Offsets, widths, values and register choices are decoded data. Consumer
+  must preserve the effect of each store in original order and guard its complete
+  byte range and nonnull destination against the exact allocation size captured
+  at allocation time. Retain combined allocation, pointer-copy/adjustment, constant
+  and store origins; surrounding CFG remains in scalar recovery. A contiguous run
+  behind the same first bound check may emit its final initialized byte range after
+  proving all intervening instructions are unobserving register operations on one
+  straight-line path.
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: library
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_call_symbol_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_flow_outside:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: address
+      type: int
+    asm_has_memory_index:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_target:
+    - name: function
+      type: scalar
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    fh_init_range:
+    - name: function
+      type: scalar
+    - name: first_store
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: offset
+      type: int
+    - name: end
+      type: int
+    - name: byte_literal
+      type: str
+    fh_init_step:
+    - name: function
+      type: scalar
+    - name: first_store
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: role
+      type: str
+    fh_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: origin
+      type: scalar
+    fh_store:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: allocation
+      type: scalar
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    - name: value
+      type: int
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Constant initialization of a private, freshly allocated byte region.\n\
+    \nThis is a closed prefix proof, not a nominal Rust layout or ownership prediction.\n\
+    Track exact pointer aliases after a known global allocator and a nonnull branch.\n\
+    Every traversed node has one predecessor, preventing a join/loop from inheriting\n\
+    an allocation token that is not valid on all incoming paths. Any other memory\n\
+    access, call, escape, unsupported effect, prefix, or operand form ends the proof.\n\
+    \"\"\"\nGPRS = {'rax', 'rbx', 'rcx', 'rdx', 'rsi', 'rdi', 'rbp', 'r8', 'r9',\n\
+    \        'r10', 'r11', 'r12', 'r13', 'r14', 'r15'}\nALLOCATORS = {'__rustc::__rust_alloc',\
+    \ '__rustc::__rust_alloc_zeroed'}\nOUTPUTS = ('fh_store', 'fh_origin', 'fh_init_range',\
+    \ 'fh_init_step')\n\nclass Stop(Exception):\n    pass\n\ndef need(ok):\n   \
+    \ if not ok:\n        raise Stop()\n\ndef unique(rows, n):\n    result = {}\n\
+    \    for row in rows:\n        k, v = tuple(row[:n]), tuple(row[n:])\n     \
+    \   need(k not in result or result[k] == v)\n        result[k] = v\n    return\
+    \ result\n\nclass Prefix:\n    def __init__(self, f, s):\n        self.f = f\n\
+    \        self.ins = unique((r[1:] for r in s['asm_inst'] if r[0] == f), 1)\n\
+    \        ids = {k[0] for k in self.ins}\n        self.reg = unique((r for r\
+    \ in s['asm_op_reg'] if r[0] in ids), 2)\n        self.imm = unique((r for r\
+    \ in s['asm_op_imm'] if r[0] in ids), 2)\n        self.mem = unique((r for r\
+    \ in s['asm_op_mem'] if r[0] in ids), 2)\n        self.mreg = unique((r for\
+    \ r in s['asm_mem_reg'] if r[0] in ids), 3)\n        self.x86 = unique((r for\
+    \ r in s['capstone_x86'] if r[0] in ids), 2)\n        self.prefix = unique((r\
+    \ for r in s['capstone_prefix'] if r[0] in ids), 2)\n        self.seg = {tuple(r)\
+    \ for r in s['asm_has_memory_segment']}\n        self.idx = {tuple(r) for r\
+    \ in s['asm_has_memory_index']}\n        self.outside = {r[1] for r in s['asm_flow_outside']\
+    \ if r[0] == f}\n        self.entry = {r[1] for r in s['asm_entry'] if r[0]\
+    \ == f}\n        self.edges, self.preds = {}, {}\n        for ff, i, k, j in\
+    \ s['asm_edge']:\n            if ff == f:\n                self.edges.setdefault(i,\
+    \ set()).add((k, j))\n                self.preds.setdefault(j, set()).add(i)\n\
+    \        self.stores, self.origins = [], []\n\n    def inst(self, i):\n    \
+    \    need((i,) in self.ins)\n        return self.ins[i,]\n\n    def operand(self,\
+    \ i, p):\n        found = [(k, t[i,p]) for k, t in (('reg', self.reg), ('imm',\
+    \ self.imm), ('mem', self.mem)) if (i,p) in t]\n        need(len(found) == 1)\n\
+    \        return found[0]\n\n    def shape(self, i, count):\n        need(self.x86.get((i,\
+    \ 'op_count')) == (count,))\n        positions = {p for table in (self.reg,\
+    \ self.imm, self.mem) for ii,p in table if ii == i}\n        need(positions\
+    \ == set(range(count)))\n        for p in range(count):\n            self.operand(i,\
+    \ p)\n        need(self.x86.get((i, 'addr_size')) == (8,))\n        for p in\
+    \ range(4):\n            need((i,p) in self.prefix)\n            v, = self.prefix[i,p]\n\
+    \            need(v == 0 or (p == 2 and v == 102))\n        if self.prefix.get((i,2))\
+    \ == (102,):\n            widths = [v[1] for (ii,_),v in self.reg.items() if\
+    \ ii == i]\n            widths += [v[2] for (ii,_),v in self.mem.items() if\
+    \ ii == i]\n            need(widths and all(w == 16 for w in widths))\n\n  \
+    \  def dest(self, i, p, widths=(32,64)):\n        k, v = self.operand(i,p)\n\
+    \        need(k == 'reg')\n        r,w,h = v\n        need(r in GPRS and w in\
+    \ widths and h == 0)\n        return r,w\n\n    def follow(self, i, kind='fallthrough',\
+    \ branch=False):\n        edges = self.edges.get(i, set())\n        need(i not\
+    \ in self.outside)\n        need(len(edges) == (2 if branch else 1))\n     \
+    \   found = [j for k,j in edges if k == kind]\n        need(len(found) == 1)\n\
+    \        j = found[0]\n        need(j not in self.entry and self.preds.get(j)\
+    \ == {i})\n        a,n,_ = self.inst(i)\n        b,_,_ = self.inst(j)\n    \
+    \    need(b > a)\n        if kind == 'fallthrough':\n            need(b == a+n)\n\
+    \        else:\n            need(self.imm.get((i,0)) == (b,))\n        return\
+    \ j\n\n    def run(self, allocation):\n        # A token names one executed\
+    \ allocation, never a caller pointer or integer.\n        values = {'rax': ('pointer',\
+    \ 0, {allocation})}\n        nonnull = False\n        tested = False\n     \
+    \   i = self.follow(allocation)\n        visited = set()\n        while True:\n\
+    \            need(i not in visited)\n            visited.add(i)\n          \
+    \  _,_,m = self.inst(i)\n            if m in ('je','jne'):\n               \
+    \ self.shape(i, 1)\n                need(tested and self.operand(i,0)[0] ==\
+    \ 'imm')\n                # Only the allocation-success edge can reach initialization.\n\
+    \                i = self.follow(i, 'fallthrough' if m == 'je' else 'jump',\
+    \ True)\n                nonnull, tested = True, False\n                continue\n\
+    \            tested = False\n            if m in ('mov','movabs'):\n       \
+    \         self.shape(i,2)\n                dk,dv = self.operand(i,0)\n     \
+    \           sk,sv = self.operand(i,1)\n                if dk == 'mem':\n   \
+    \                 need(m == 'mov' and nonnull)\n                    scale,disp,width\
+    \ = dv\n                    need(width in (8,16,32,64) and scale == 1)\n   \
+    \                 need((i,0) not in self.seg and (i,0) not in self.idx)\n  \
+    \                  need(self.mreg.get((i,0,'base')) is not None)\n         \
+    \           base,bw,bh = self.mreg[i,0,'base']\n                    need(base\
+    \ in GPRS and bw == 64 and bh == 0)\n                    need(set(role for ii,p,role\
+    \ in self.mreg if ii == i and p == 0) == {'base'})\n                    v =\
+    \ values.get(base)\n                    need(v is not None and v[0] == 'pointer')\n\
+    \                    offset = v[1] + disp\n                    need(0 <= offset\
+    \ <= (1 << 63)-1-width//8)\n                    if sk == 'imm':\n          \
+    \              value, = sv\n                        origins = {i} | v[2]\n \
+    \                   else:\n                        need(sk == 'reg')\n     \
+    \                   r,w,h = sv\n                        need(r in GPRS and w\
+    \ == width and h == 0)\n                        src = values.get(r)\n      \
+    \                  need(src is not None and src[0] == 'constant')\n        \
+    \                value, origins = src[1], {i} | v[2] | src[2]\n            \
+    \        value &= (1 << width)-1\n                    self.stores.append((self.f,i,allocation,offset,width,value))\n\
+    \                    self.origins.extend((self.f,i,o) for o in sorted(origins))\n\
+    \                else:\n                    d,w = self.dest(i,0)\n         \
+    \           if sk == 'imm':\n                        values[d] = ('constant',\
+    \ sv[0] & ((1 << w)-1), {i})\n                    elif sk == 'reg':\n      \
+    \                  src,sw = self.dest(i,1)\n                        need(sw\
+    \ == w)\n                        v = values.get(src)\n                     \
+    \   if v is None or (v[0] == 'pointer' and w != 64):\n                     \
+    \       values.pop(d,None)\n                        elif v[0] == 'constant':\n\
+    \                            values[d] = ('constant', v[1] & ((1 << w)-1), v[2]\
+    \ | {i})\n                        else:\n                            values[d]\
+    \ = (v[0],v[1],v[2] | {i})\n                    else:\n                    \
+    \    raise Stop()\n            elif m in ('add','sub'):\n                self.shape(i,2)\n\
+    \                d,w = self.dest(i,0,(64,))\n                need(self.operand(i,1)[0]\
+    \ == 'imm')\n                v = values.get(d)\n                need(v is not\
+    \ None and v[0] == 'pointer')\n                delta = self.imm[i,1][0] * (1\
+    \ if m == 'add' else -1)\n                offset = v[1] + delta\n          \
+    \      need(-(1 << 63) < offset < (1 << 63))\n                values[d] = ('pointer',offset,v[2]\
+    \ | {i})\n            elif m in ('test','cmp'):\n                self.shape(i,2)\n\
+    \                d,w = self.dest(i,0,(64,))\n                v = values.get(d)\n\
+    \                need(v is not None and v[:2] == ('pointer',0))\n          \
+    \      if m == 'test':\n                    need(self.dest(i,1,(64,))[0] ==\
+    \ d)\n                else:\n                    need(self.operand(i,1) == ('imm',(0,)))\n\
+    \                tested = True\n            else:\n                raise Stop()\n\
+    \            i = self.follow(i)\n\n\n\ndef byte_string(memory, start, end):\n\
+    \    # All semantic bytes come from stores in target order, including overlaps.\n\
+    \    def escape(value):\n        if 32 <= value < 127 and value not in b'\"\\\
+    \\$}{':\n            return chr(value)\n        return '\\\\x%02x' % value\n\
+    \    return 'b\"' + ''.join(escape(memory[pos]) for pos in range(start, end))\
+    \ + '\"'\n\n\ndef intervening_registers(prefix, left, right):\n    \"\"\"No\
+    \ branch, join, second entry, external edge or observable operation.\"\"\"\n\
+    \    current = left\n    path = []\n    try:\n        while len(path) < 32:\n\
+    \            current = prefix.follow(current)\n            if current == right:\n\
+    \                return path\n            if (prefix.inst(current)[2] not in\
+    \ ('mov', 'movabs', 'add', 'sub')\n                    or (current, 0) in prefix.mem\
+    \ or (current, 1) in prefix.mem):\n                return None\n           \
+    \ path.append(current)\n    except Stop:\n        pass\n    return None\n\n\n\
+    def initialized_ranges(prefix, out):\n    by_allocation = {}\n    for _, store,\
+    \ owner, offset, width, value in prefix.stores:\n        by_allocation.setdefault(owner,\
+    \ {}).setdefault(store, set()).add((offset, width, value))\n    for owner, by_store\
+    \ in by_allocation.items():\n        if any(len(values) != 1 for values in by_store.values()):\n\
+    \            continue\n        sites = sorted(by_store, key=lambda i: prefix.inst(i)[0])\n\
+    \        at = 0\n        while at < len(sites):\n            lead = sites[at]\n\
+    \            offset, width, _ = next(iter(by_store[lead]))\n            first_end\
+    \ = offset + width // 8\n            memory, path, best = {}, [], None\n   \
+    \         for j in range(at, min(at + 16, len(sites))):\n                store\
+    \ = sites[j]\n                position, bits, value = next(iter(by_store[store]))\n\
+    \                end = position + bits // 8\n                # The existing\
+    \ full check at the first store must already\n                # establish bounds\
+    \ for every byte we will materialize.\n                if end > first_end or\
+    \ first_end - position > 128:\n                    break\n                if\
+    \ j > at:\n                    registers = intervening_registers(prefix, sites[j-1],\
+    \ store)\n                    if registers is None:\n                      \
+    \  break\n                    path.extend((i, 'register') for i in registers)\n\
+    \                path.append((store, 'store'))\n                for index, byte\
+    \ in enumerate(value.to_bytes(bits // 8, 'little')):\n                    memory[position\
+    \ + index] = byte\n                start = min(memory)\n                if j\
+    \ > at and len(memory) == first_end - start:\n                    best = (j\
+    \ + 1, start, byte_string(memory, start, first_end), list(path))\n         \
+    \   if best is None:\n                at += 1\n                continue\n  \
+    \          at, start, literal, steps = best\n            out['fh_init_range'].append((prefix.f,\
+    \ lead, owner, start, first_end, literal))\n            out['fh_init_step'].extend((prefix.f,\
+    \ lead, owner, i, role) for i, role in steps)\n\ndef transform(snapshot):\n\
+    \    out = {k: [] for k in OUTPUTS}\n    conflict = {r[:2] for r in snapshot['asm_call_library_conflict']}\n\
+    \    conflict |= {r[:2] for r in snapshot['asm_call_symbol_conflict']}\n   \
+    \ for f, in snapshot['asm_target']:\n        try:\n            p = Prefix(f,snapshot)\n\
+    \        except Stop:\n            continue\n        for ff,a,library in snapshot['asm_call_library']:\n\
+    \            if ff != f or library not in ALLOCATORS or (f,a) in conflict:\n\
+    \                continue\n            try:\n                need(p.inst(a)[2]\
+    \ == 'call')\n                p.run(a)\n            except Stop:\n         \
+    \       pass\n        initialized_ranges(p, out)\n        out['fh_store'].extend(p.stores)\n\
+    \        out['fh_origin'].extend(p.origins)\n    return {k: sorted(set(v)) for\
+    \ k,v in out.items()}\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol_conflict
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_target
+- capstone_prefix
+- capstone_x86
+outputs:
+- fh_init_range
+- fh_init_step
+- fh_origin
+- fh_store
+phase: compute
+role: analysis
+vocabulary: []

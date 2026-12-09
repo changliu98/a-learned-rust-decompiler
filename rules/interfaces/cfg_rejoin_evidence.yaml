@@ -1,0 +1,204 @@
+control: imperative
+group: machine and control flow
+guideline: 'Prove a unique deepest branch dominating a multiple-predecessor join
+  that postdominates it within a complete acyclic normal-flow region. Remove raw
+  cyclic vertices only for analysis: every retained predecessor becomes an escaping
+  source and every retained successor an independent root. No region crosses or
+  contains a decoded cycle. Include normal/table/external transfers and preserve
+  incomplete-control, independent-entry and represented-edge vetoes. Opaque identities;
+  no Rust or coverage assertions. For joins with two predecessors, also identify
+  the nearest dominating two-way branch whose arms each reach exactly one predecessor
+  within the decoded acyclic region. This partitions the value only if execution
+  reaches the join. It makes no postdominance claim. Reject incomplete interior
+  control.'
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_flow_outside:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: address
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_jump_case:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: index
+      type: int
+    - name: successor
+      type: scalar
+    cfg_cycle_member:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+  language: python
+  outputs:
+    cfg_partition_edge:
+    - name: function
+      type: scalar
+    - name: join
+      type: scalar
+    - name: branch
+      type: scalar
+    - name: predecessor
+      type: scalar
+    - name: direction
+      type: str
+    cfg_partition_member:
+    - name: function
+      type: scalar
+    - name: join
+      type: scalar
+    - name: branch
+      type: scalar
+    - name: instruction
+      type: scalar
+    cfg_rejoin:
+    - name: function
+      type: scalar
+    - name: join
+      type: scalar
+    - name: branch
+      type: scalar
+    cfg_rejoin_member:
+    - name: function
+      type: scalar
+    - name: join
+      type: scalar
+    - name: branch
+      type: scalar
+    - name: instruction
+      type: scalar
+  protocol: rlcrafter.relations.v1
+  source: "def transform(snapshot):\n    # Remove cyclic vertices only for this\
+    \ region analysis. Their retained\n    # predecessors become escaping sources\
+    \ and successors independent roots.\n    # Normal-CFG evidence only. The scalar\
+    \ consumer checks that every region\n    # edge is actually represented and\
+    \ that no independent recovery entry lies\n    # inside it. Identities are opaque;\
+    \ topological positions index bitsets.\n    nodes, entries, escapes, tables\
+    \ = {}, {}, {}, {}\n    cyclic = set(tuple(row) for row in snapshot['cfg_cycle_member'])\n\
+    \    for f, i, address, size, mnemonic in snapshot['asm_inst']:\n        if\
+    \ (f, i) not in cyclic:\n            nodes.setdefault(f, set()).add(i)\n   \
+    \ for f, i in snapshot['asm_entry']:\n        entries.setdefault(f, set()).add(i)\n\
+    \    for f, i, kind, address in snapshot['asm_flow_outside']:\n        escapes.setdefault(f,\
+    \ set()).add(i)\n    outgoing = {f: {i: set() for i in ns} for f, ns in nodes.items()}\n\
+    \    for relation in ('asm_edge', 'asm_jump_case'):\n        for f, i, kind,\
+    \ j in snapshot[relation]:\n            ns = nodes.get(f, ())\n            if\
+    \ i not in ns:\n                if j in ns:\n                    entries.setdefault(f,\
+    \ set()).add(j)\n                continue\n            if relation == 'asm_jump_case':\n\
+    \                # A selected table arm alone does not prove table completeness.\n\
+    \                tables.setdefault(f, set()).add(i)\n            if j not in\
+    \ ns:\n                escapes.setdefault(f, set()).add(i)\n            else:\n\
+    \                outgoing[f][i].add((kind if relation == 'asm_edge' else 'table',\
+    \ j))\n\n    choices, regions, partitions, partition_members = [], [], [], []\n\
+    \    for f in sorted(nodes, key=repr):\n        ns, edges = nodes[f], outgoing[f]\n\
+    \        succ = {i: {j for _, j in edges[i]} for i in ns}\n        pred = {i:\
+    \ set() for i in ns}\n        for i in ns:\n            for j in succ[i]:\n\
+    \                pred[j].add(i)\n        degree = {i: len(pred[i]) for i in\
+    \ ns}\n        order = sorted((i for i in ns if not degree[i]), key=repr)\n\
+    \        cursor = 0\n        while cursor < len(order):\n            i = order[cursor]\n\
+    \            cursor += 1\n            for j in sorted(succ[i], key=repr):\n\
+    \                degree[j] -= 1\n                if not degree[j]:\n       \
+    \             order.append(j)\n        # Every removed cyclic edge is an exit\
+    \ or independent entry, so no\n        # region proof crosses a decoded cycle.\
+    \ The retained graph must be acyclic.\n        if len(order) != len(ns):\n \
+    \           continue\n        roots = entries.get(f, set()) | {i for i in ns\
+    \ if not pred[i]}\n        joins = [i for i in order if i not in roots and len(pred[i])\
+    \ >= 2]\n        if not joins:\n            continue\n        incomplete = escapes.get(f,\
+    \ set()) | tables.get(f, set())\n        branches = []\n        for i in order:\n\
+    \            kinds = dict(edges[i])\n            if (i not in incomplete and\
+    \ len(edges[i]) == 2\n                    and set(kinds) == {'jump', 'fallthrough'}\n\
+    \                    and kinds['jump'] != kinds['fallthrough']):\n         \
+    \       branches.append(i)\n        if not branches:\n            continue\n\
+    \        bit = {i: 1 << p for p, i in enumerate(order)}\n        dom, ancestors\
+    \ = {}, {}\n        for i in order:\n            parents = list(pred[i])\n \
+    \           inherited = 0 if i in roots else dom[parents[0]]\n            for\
+    \ p in parents[1:]:\n                inherited &= dom[p]\n            dom[i]\
+    \ = bit[i] | inherited\n            ancestors[i] = bit[i]\n            for p\
+    \ in parents:\n                ancestors[i] |= ancestors[p]\n        postdom,\
+    \ reachable = {}, {}\n        for i in reversed(order):\n            children\
+    \ = list(succ[i])\n            inherited = 0 if not children or i in incomplete\
+    \ else postdom[children[0]]\n            for j in children[1:]:\n          \
+    \      inherited &= postdom[j]\n            postdom[i] = bit[i] | inherited\n\
+    \            reachable[i] = bit[i]\n            for j in children:\n       \
+    \         reachable[i] |= reachable[j]\n        incomplete_bits = sum(bit[i]\
+    \ for i in incomplete if i in bit)\n        branch_order = list(reversed(branches))\n\
+    \        for join in joins:\n            if len(pred[join]) != 2:\n        \
+    \        continue\n            for branch in branch_order:\n               \
+    \ if branch == join or not dom[join] & bit[branch]:\n                    continue\n\
+    \                # Restrict the proof to paths that actually reach this merge.\n\
+    \                # Another outcome may exit, so this proves a value choice only.\n\
+    \                region = reachable[branch] & ancestors[join]\n            \
+    \    if incomplete_bits & (region & ~bit[join]):\n                    continue\n\
+    \                arms = dict(edges[branch])\n                owners = {}\n \
+    \               for predecessor in pred[join]:\n                    admitted\
+    \ = []\n                    for kind, first in arms.items():\n             \
+    \           if ((predecessor == branch and first == join) or\n             \
+    \                   (predecessor != branch and reachable[first] & bit[predecessor])):\n\
+    \                            admitted.append(kind)\n                    if len(admitted)\
+    \ == 1:\n                        owners[predecessor] = admitted[0]\n       \
+    \         if set(owners.values()) != {\"jump\", \"fallthrough\"}:\n        \
+    \            continue\n                # Strict dominators of a reachable vertex\
+    \ form one chain.\n                # Reverse topological order chooses its nearest\
+    \ separating test.\n                partitions.extend((f, join, branch, p, k)\
+    \ for p, k in owners.items())\n                while region:\n             \
+    \       low = region & -region\n                    partition_members.append((f,\
+    \ join, branch, order[low.bit_length() - 1]))\n                    region ^=\
+    \ low\n                break\n        for join in joins:\n            candidates\
+    \ = [b for b in branches if b != join\n                          and dom[join]\
+    \ & bit[b] and postdom[b] & bit[join]]\n            # A unique deepest branch\
+    \ is selected by dominance, never by an\n            # address, an instruction\
+    \ ID, or incidental traversal ordering.\n            deepest = [b for b in candidates\
+    \ if all(dom[b] & bit[q] for q in candidates)]\n            if len(deepest)\
+    \ != 1:\n                continue\n            branch = deepest[0]\n       \
+    \     region = reachable[branch] & ancestors[join]\n            choices.append((f,\
+    \ join, branch))\n            while region:\n                low = region &\
+    \ -region\n                regions.append((f, join, branch, order[low.bit_length()\
+    \ - 1]))\n                region ^= low\n    return {'cfg_rejoin': choices,\
+    \ 'cfg_rejoin_member': regions,\n            'cfg_partition_edge': partitions,\
+    \ 'cfg_partition_member': partition_members}\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_inst
+- asm_jump_case
+- cfg_cycle_member
+outputs:
+- cfg_partition_edge
+- cfg_partition_member
+- cfg_rejoin
+- cfg_rejoin_member
+phase: compute
+role: analysis
+vocabulary: []

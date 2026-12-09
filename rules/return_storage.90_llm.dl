@@ -1,0 +1,958 @@
+# Pinned alloc/src/fmt.rs and a rustc 1.99 LLVM/assembly probe establish
+# format_inner's String result in first-argument return storage on x86-64.
+# This is a boundary candidate, not proof of unique source spelling.
+rs_library("alloc::fmt::format::format_inner", "rdi", "String").
+
+rs_preserving_op("nop").
+
+rs_preserving_op("ret").
+
+rs_preserving_op("jmp").
+
+rs_preserving_op("je").
+
+rs_preserving_op("jne").
+
+rs_preserving_op("ja").
+
+rs_preserving_op("jae").
+
+rs_preserving_op("jb").
+
+rs_preserving_op("jbe").
+
+rs_preserving_op("jg").
+
+rs_preserving_op("jge").
+
+rs_preserving_op("jl").
+
+rs_preserving_op("jle").
+
+rs_preserving_op("jo").
+
+rs_preserving_op("jno").
+
+rs_preserving_op("js").
+
+rs_preserving_op("jns").
+
+rs_preserving_op("jp").
+
+rs_preserving_op("jnp").
+
+# Return-region witnesses describe a physical output alias, not a source type.
+# Reuse the exact entry-rdi analysis; its unsupported origins and path conflicts
+# stay present. New seeds never relax the library-specific String proof above.
+rr_store_width(8).
+
+rr_store_width(16).
+
+rr_store_width(32).
+
+rr_store_width(64).
+
+# Legacy SSE whole-register stores witness exactly sixteen output bytes.
+# The source is raw Capstone register evidence: scalar register aliases deliberately
+# omit SIMD registers. No scalar value, vector element type, initialization or
+# aggregate source spelling follows from this storage fact.
+rr_vector_store_op("movaps").
+
+rr_vector_store_op("movups").
+
+rr_vector_store_op("movapd").
+
+rr_vector_store_op("movupd").
+
+rr_vector_store_op("movdqa").
+
+rr_vector_store_op("movdqu").
+
+# Immediate predecessor guards prevent intervening flag or value writes.
+rpb_branch("jb","jump",-1).
+
+rpb_branch("jbe","jump",0).
+
+rpb_branch("jae","fallthrough",-1).
+
+rpb_branch("ja","fallthrough",0).
+
+rps_scale(1).
+
+rps_scale(2).
+
+rps_scale(4).
+
+rps_scale(8).
+
+rps_literal_op("mov").
+
+rps_literal_op("movabs").
+
+rps_opcode("mov").
+
+rps_opcode("movabs").
+
+rps_opcode("movzx").
+
+rps_opcode("movsx").
+
+rps_opcode("movsxd").
+
+rps_opcode("lea").
+
+rps_opcode("nop").
+
+rps_opcode("add").
+
+rps_opcode("sub").
+
+rps_opcode("adc").
+
+rps_opcode("sbb").
+
+rps_opcode("and").
+
+rps_opcode("or").
+
+rps_opcode("xor").
+
+rps_opcode("shl").
+
+rps_opcode("shr").
+
+rps_opcode("sar").
+
+rps_opcode("cmp").
+
+rps_opcode("test").
+
+rps_opcode("jmp").
+
+rps_opcode("je").
+
+rps_opcode("jne").
+
+rps_opcode("ja").
+
+rps_opcode("jae").
+
+rps_opcode("jb").
+
+rps_opcode("jbe").
+
+rps_opcode("jg").
+
+rps_opcode("jge").
+
+rps_opcode("jl").
+
+rps_opcode("jle").
+
+rps_opcode("jo").
+
+rps_opcode("jno").
+
+rps_opcode("js").
+
+rps_opcode("jns").
+
+rps_opcode("jp").
+
+rps_opcode("jnp").
+
+rps_opcode("ret").
+
+rps_opcode("call").
+
+# Only these exact pinned allocator ABIs can establish a fresh allocation.
+# This is isolation from a live output object, never global purity or ownership.
+rrf_allocator_name("__rustc::__rust_alloc").
+
+rrf_allocator_name("__rustc::__rust_alloc_zeroed").
+
+rrf_branch("je").
+
+rrf_branch("jne").
+
+rrf_branch("ja").
+
+rrf_branch("jae").
+
+rrf_branch("jb").
+
+rrf_branch("jbe").
+
+rrf_branch("jg").
+
+rrf_branch("jge").
+
+rrf_branch("jl").
+
+rrf_branch("jle").
+
+rrf_branch("jo").
+
+rrf_branch("jno").
+
+rrf_branch("js").
+
+rrf_branch("jns").
+
+rrf_branch("jp").
+
+rrf_branch("jnp").
+
+rrf_move("mov").
+
+rrf_move("movabs").
+
+rrf_test("cmp").
+
+rrf_test("test").
+
+rrf_equal_branch("je","jump").
+
+rrf_equal_branch("jne","fallthrough").
+
+rs_enabled(F) :- asm_call_library(F,I,Name), rs_library(Name,R,K), asm_reachable(F,I).
+
+rs_register(F,"rdi") :- rs_enabled(F).
+
+rs_register(F,R) :- rs_enabled(F), be_caller_saved(R).
+
+rs_register(F,R) :- rs_enabled(F), asm_inst(F,I,A,S,M), asm_op_reg(I,P,R,W,L).
+
+rs_register(F,R) :- rs_enabled(F), asm_inst(F,I,A,S,M), asm_write(I,R,W,L).
+
+rs_register(F,R) :- rs_enabled(F), asm_inst(F,I,A,S,M), asm_mem_reg(I,P,Role,R,W,L).
+
+# Every ordinary reachable path supplies an origin, including unsupported and
+# partial writes. Exact origins and initialization use the shared ordinary graph;
+# a known divergent transfer and its decoded continuation cannot inject values.
+# Exact full-width copies and independently certified stack reloads preserve
+# entry-rdi. Arithmetic and unproved reloads do not; offset-tolerant grouping
+# origins cannot replace these exact-value witnesses.
+rs_origin_in(F,I,"rdi","entry-rdi") :- rs_enabled(F), asm_entry(F,I).
+
+rs_copy(F,I,D,S) :- rs_enabled(F), asm_inst(F,I,A,Z,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0).
+
+rs_copy_dest(F,I,D) :- rs_copy(F,I,D,S).
+
+type_return_storage_call(F,I,K) :- asm_call_library(F,I,Name), rs_library(Name,R,K), type_return_storage_origin(F,I,R).
+
+rs_has_init(F,I) :- type_return_storage_call(F,I,K).
+
+rs_state_conflict(F,I,K) :- rs_state_in(F,I,K), rs_state_in(F,I,Other), K != Other.
+
+rr_store_source(I,W) :- asm_op_reg(I,1,R,W,L).
+
+rr_store_source(I,W) :- asm_op_imm(I,1,V), asm_op_mem(I,0,S,D,W).
+
+# A direct MOV store with an unsegmented 64-bit original base and no index.
+# Offsets describe witnessed bytes only: neither allocation size nor full layout.
+rr_store_shape(F,I,B,D,W) :- asm_inst(F,I,A,Z,"mov"), asm_op_mem(I,0,1,D,W), D >= 0, rr_store_width(W), rr_store_source(I,W), asm_mem_reg(I,0,"base",B,64,0), capstone_operand_memory_register(I,0,"index",0,""), capstone_operand_memory_register(I,0,"segment",0,""), capstone_x86(I,"addr_size",8).
+
+rs_enabled(F) :- rr_store_shape(F,I,B,D,W).
+
+rr_has_store(F,I) :- return_region_store(F,I,P,D,W).
+
+# This is a history of at least one witnessed store, never an initialization,
+# validity, nonaliasing, ownership, lifetime or complete-byte-coverage proof.
+# Both alternatives survive a join and the original CFG's cycles.
+rr_written_in(F,I,"none") :- rs_enabled(F), asm_entry(F,I).
+
+rr_unwritten_path(F,I) :- rr_written_in(F,I,"none").
+
+# Explicit output-pointer APIs can have identical machine evidence. Consumers
+# must not hide the slot, guess an enum, or execute stores from this prior alone.
+return_region_candidate(F,0,"rdi") :- return_region_return(F,I), not rr_bad_return(F), not rr_bad_exit(F).
+
+# Capstone 5 marks some MOVUPS destinations read-only. Store direction follows
+# the exact legacy mnemonic plus memory-destination/register-source shape.
+# Only unmasked legacy two-operand memory writes, with a full 128-bit register
+# source, no index/segment and an ordinary 64-bit address, share the existing
+# exact entry-rdi origin and ordinary-reachability proof. VEX/EVEX, partial,
+# scalar, indexed, segmented and negative-offset stores are intentionally absent.
+rr_store_shape(F,I,B,D,128) :- asm_inst(F,I,_,_,M), rr_vector_store_op(M), asm_op_mem(I,0,1,D,128), D >= 0, asm_mem_reg(I,0,"base",B,64,0), capstone_operand_memory_register(I,0,"index",0,""), capstone_operand_memory_register(I,0,"segment",0,""), capstone_x86(I,"addr_size",8), capstone_x86(I,"op_count",2), capstone_operand(I,0,_,"memory",16,_,0,false), capstone_operand(I,1,_,"register",16,1,0,false).
+
+rs_copy_dest(F,I,R) :- rs_entry_reload(F,I,R).
+
+# Reject the same explicit alternative directly; the private projection
+# rs_origin_bad duplicated every other-origin row for this sole consumer.
+# All incoming origins remain intact, including mixed control-flow joins.
+type_return_storage_origin(F,I,R) :- rs_origin_in(F,I,R,"entry-rdi"), not rs_origin_in(F,I,R,"other").
+
+return_region_store(F,I,0,D,W) :- rs_enabled(F), rr_store_shape(F,I,B,D,W), asm_ordinary_reachable(F,I), type_return_storage_origin(F,I,B).
+
+return_region_return(F,I) :- rs_enabled(F), asm_ordinary_reachable(F,I), asm_return(F,I), type_return_storage_origin(F,I,"rax"), rr_written_in(F,I,"seen"), not rr_unwritten_path(F,I).
+
+rr_bad_return(F) :- rs_enabled(F), asm_ordinary_reachable(F,I), asm_return(F,I), not return_region_return(F,I).
+
+rr_successor(F,I) :- rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+rr_bad_exit(F) :- rs_enabled(F), asm_ordinary_reachable(F,I), not rr_successor(F,I), not asm_return(F,I), not asm_ordinary_diverges(F,I).
+
+rr_bad_exit(F) :- rs_enabled(F), asm_ordinary_reachable(F,I), asm_flow_outside(F,I,K,A), not asm_ordinary_diverges(F,I).
+
+type_return_storage_return(F,I,K) :- rs_enabled(F), asm_ordinary_reachable(F,I), asm_return(F,I), rs_state_in(F,I,K), K != "unknown", not rs_state_conflict(F,I,K), type_return_storage_origin(F,I,"rax").
+
+# Stack-origin proves a unique full64 incoming word across every ordinary path.
+# Only entry-rdi reloads replace the unsupported-write alternative; all absent,
+# ambiguous or other-input reloads retain it. This adds no post-initialization
+# preservation rule and cannot turn a physical store into owning construction.
+rs_entry_reload(F,I,R) :- rs_enabled(F), asm_ordinary_reachable(F,I), asm_stack_reload_origin(F,I,R,"rdi").
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_state_in(F,J,K) :- type_return_storage_call(F,I,K), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_state_in(F,J,K) :- rs_state_in(F,I,K), rs_preserves(F,I), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rr_written_in(F,J,"seen") :- rr_has_store(F,I), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rr_written_in(F,J,K) :- rr_written_in(F,I,K), not rr_has_store(F,I), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_origin_in(F,J,R,"entry-rdi") :- rs_entry_reload(F,I,R), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+rs_origin_in(F,I,R,"other") :- rs_register(F,R), asm_entry(F,I), R != "rdi", rs_origin_other_need(F,I,R).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_origin_in(F,J,D,"entry-rdi") :- rs_copy(F,I,D,S), rs_origin_in(F,I,S,"entry-rdi"), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Compute every possible exact entry-rdi coordinate before conflict rejection.
+# Only other-origin alternatives need demand: each possible coordinate seeds
+# the entire backward copy/preservation closure on the same ordinary graph.
+# This retains every conflicting incoming path, including cyclic and unknown
+# paths, while preserving ALL exported exact-origin rows at arbitrary points.
+rs_origin_other_need(F,I,R) :- rs_origin_in(F,I,R,"entry-rdi").
+
+# A deliberately small post-initialization grammar preserves the constructed
+# object. Memory stores, unknown calls, loads and all other instructions reset
+# the proof. Unknown state remains an alternative at control-flow joins.
+rs_preserves(F,I) :- rs_owning_enabled(F), rs_enabled(F), asm_inst(F,I,A,S,M), rs_preserving_op(M).
+
+rs_preserves(F,I) :- rs_owning_enabled(F), rs_copy(F,I,D,S), D != "rsp".
+
+rs_preserves(F,I) :- rs_owning_enabled(F), rs_enabled(F), asm_inst(F,I,A,S,"pop"), asm_op_reg(I,0,R,64,0), R != "rsp".
+
+rs_preserves(F,I) :- rs_owning_enabled(F), rs_enabled(F), asm_inst(F,I,A,S,"add"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,V), V > 0.
+
+rs_state_in(F,I,"unknown") :- rs_owning_enabled(F), rs_enabled(F), asm_entry(F,I).
+
+rs_bad_return(F,K) :- rs_owning_enabled(F), rs_enabled(F), asm_ordinary_reachable(F,I), rs_library(Name,R,K), asm_return(F,I), not type_return_storage_return(F,I,K).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_state_in(F,J,"unknown") :- rs_owning_enabled(F), rs_enabled(F), asm_ordinary_reachable(F,I), not rs_has_init(F,I), not rs_preserves(F,I), asm_ordinary_edge(F,I,_,J).
+
+# Only independently witnessed initializing calls can seed a non-unknown
+# owning state. With no such call, the initialization tables cannot affect
+# any exported return evidence; physical output-region analysis stays active.
+rs_owning_enabled(F) :- type_return_storage_call(F,I,K).
+
+# A dense isolated output region is stronger than an output-alias candidate.
+# Every pointer use is an exact full-width copy or a certified direct store.
+# Pointer arithmetic, spills, reads, payload escapes and call arguments reject.
+# The prior's extent is the observed dense prefix, never a proved allocation.
+rc_prior(F) :- borrow_output_array(F,_,_,_,_).
+
+rc_prior(F) :- type_return_storage(F,_,_,_).
+
+rc_seed(F) :- return_region_candidate(F,0,"rdi"), not rc_prior(F).
+
+rc_has_store(F,I) :- rc_store(F,I,_,_).
+
+rc_bad(F,I,"unsupported output store") :- rc_seed(F), return_region_store(F,I,_,_,_), not rc_has_store(F,I).
+
+rc_allowed(F,I,S) :- rc_copy(F,I,_,S).
+
+rc_allowed(F,I,R) :- rc_store(F,I,_,_), asm_mem_reg(I,0,"base",R,64,0), type_return_storage_origin(F,I,R).
+
+rc_allowed(F,I,"rax") :- rc_seed(F), return_region_return(F,I).
+
+rc_bad(F,I,"output address has an unsupported use") :- rc_seed(F), asm_ordinary_reachable(F,I), rs_origin_in(F,I,R,"entry-rdi"), asm_read(I,R,_,_), not rc_allowed(F,I,R).
+
+rc_bad(F,I,"output address stored as payload") :- rc_store(F,I,_,_), asm_op_reg(I,1,R,_,_), rs_origin_in(F,I,R,"entry-rdi").
+
+rc_bad(F,I,"output address is an index") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_mem_reg(I,_, "index",R,_,_), rs_origin_in(F,I,R,"entry-rdi").
+
+# Limit nonlocal effects to independently certified private-stack memcpy and
+# pinned divergent calls. Unknown calls cannot serve as nonescape evidence.
+rc_safe_call(F,I) :- rc_seed(F), asm_call_symbol(F,I,"memcpy"), asm_stack_copy_range(F,I,_,_,_).
+
+rc_safe_call(F,I) :- rc_seed(F), asm_ordinary_diverges(F,I).
+
+rc_bad(F,I,"call lacks isolated effect evidence") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), not rc_safe_call(F,I).
+
+rc_bad(F,I,"non-ABI control transfer") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"syscall").
+
+rc_bad(F,I,"non-ABI control transfer") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"sysenter").
+
+rc_bad(F,I,"non-ABI control transfer") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"int").
+
+rc_bad(F,I,"non-ABI control transfer") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"int3").
+
+# Dense bytes are enumerated only within each observed store (at most 16).
+rc_lane(W,0) :- rc_store(F,_,_,W).
+
+rc_lane(W,B) :- rc_lane(W,A), B = A + 1, B < udiv(W,8).
+
+rc_store_byte(F,I,B) :- rc_store(F,I,D,W), rc_lane(W,L), B = D + L.
+
+rc_byte(F,B) :- rc_store_byte(F,_,B).
+
+rc_last(F,max(B)) :- rc_byte(F,B).
+
+rc_count(F,count(B)) :- rc_byte(F,B).
+
+rc_bad(F,F,"output writes leave a byte gap") :- rc_last(F,L), rc_count(F,N), N != L + 1.
+
+rc_uninit(F,J,B) :- rc_uninit(F,I,B), asm_ordinary_edge(F,I,_,J), not rc_store_byte(F,I,B).
+
+rc_bad(F,I,"output byte is uninitialized on a return path") :- rc_seed(F), return_region_return(F,I), rc_uninit(F,I,_).
+
+rc_rejected(F) :- rc_bad(F,_,_).
+
+return_region_constructor(F,0,"rdi",N) :- rc_seed(F), rc_count(F,N), N > 16, not rc_rejected(F).
+
+return_region_constructor_rejection(F,I,R) :- rc_bad(F,I,R).
+
+rc_bad(F,I,"nonstandard return operands") :- rc_seed(F), return_region_return(F,I), capstone_x86(I,"op_count",N), N != 0.
+
+rps_enabled(F) :- rps_spill(F,_,_,_,_,_).
+
+rps_slot(F,S,E,D) :- rps_spill(F,_,_,S,E,D).
+
+rps_reach(F,S,J) :- rps_spill(F,I,_,S,_,_), asm_ordinary_edge(F,I,_,J).
+
+rps_reach(F,S,J) :- rps_reach(F,S,I), asm_ordinary_edge(F,I,_,J).
+
+# Unknown/implicit effects and operand-prefix variants fail closed.
+rps_reject(F,I,"unmodeled instruction in spill isolation") :- rps_enabled(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,M), not rps_opcode(M).
+
+# Bounded unsigned values: -1 is an explicit unknown, never a missing row.
+# Each predecessor, including bypasses/backedges, contributes independently.
+# Only full copies, small literals, small shifts and exact unsigned guards
+# refine a value. The cap is an abstraction boundary; exceeding it yields -1.
+rpb_slot(F,S,E,D) :- rps_enabled(F), asm_stack_access(F,_,_,S,E,D,64).
+
+rpb_location(F,"stack",S) :- rpb_slot(F,S,_,_).
+
+rpb_location(F,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_op_reg(I,_,R,_,_), R != "rsp".
+
+rpb_location(F,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_mem_reg(I,_,_,R,_,_), R != "rsp".
+
+rpb_location(F,"reg",R) :- rps_enabled(F), be_caller_saved(R).
+
+rpb_memwrite(F,I,P) :- rps_enabled(F), asm_inst(F,I,_,_,_), capstone_operand(I,P,_,"memory",_,A,_,_), band(A,2) != 0.
+
+rpb_memwrite(F,I,0) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_mem(I,0,_,_,_).
+
+rpb_located(F,I,P) :- rps_enabled(F), asm_stack_access(F,I,P,_,_,_,_).
+
+rpb_hazard(F,I) :- rpb_memwrite(F,I,P), not rpb_located(F,I,P).
+
+rpb_hazard(F,I) :- rps_enabled(F), asm_inst(F,I,_,_,M), M != "lea", M != "nop", M != "call", capstone_operand(I,_,_,"memory",_,A,_,_), band(A,3) = 0.
+
+rpb_copy_dest(F,I,K,L) :- rpb_copy(F,I,K,L,_,_).
+
+rpb_immediate_dest(F,I,K,L) :- rpb_immediate(F,I,K,L,_).
+
+rpb_shift_dest(F,I,"reg",R) :- rpb_shift(F,I,R,_).
+
+rpb_call_keeps(F,I,S) :- rpb_slot(F,S,E,D), asm_stack_copy_range(F,I,E,A,N), asm_stack_pointer(F,I,_,O), D >= O, D + 8 <= A.
+
+rpb_call_keeps(F,I,S) :- rpb_slot(F,S,E,D), asm_stack_copy_range(F,I,E,A,N), asm_stack_pointer(F,I,_,O), D >= O, A + N <= D.
+
+rpb_write(F,I,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,R,_,_).
+
+rpb_write(F,I,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,"call"), be_caller_saved(R).
+
+rpb_write(F,I,"stack",S) :- rpb_slot(F,S,E,D), rpb_memwrite(F,I,P), asm_stack_access(F,I,P,_,E,A,W), D * 8 < A * 8 + W, A < D + 8.
+
+rpb_write(F,I,"stack",S) :- rpb_slot(F,S,_,_), rpb_hazard(F,I).
+
+rpb_write(F,I,"stack",S) :- rpb_slot(F,S,_,_), asm_inst(F,I,_,_,"call"), not rpb_call_keeps(F,I,S).
+
+rpb_write(F,I,K,L) :- rpb_location(F,K,L), asm_inst(F,I,_,_,M), not rps_opcode(M).
+
+rpb_write(F,I,K,L) :- rpb_copy_dest(F,I,K,L).
+
+rpb_write(F,I,K,L) :- rpb_immediate_dest(F,I,K,L).
+
+rpb_write(F,I,K,L) :- rpb_shift_dest(F,I,K,L).
+
+rpb_guard_bad(F,C,B) :- rpb_guard_form(F,C,B,_,_), asm_entry(F,B).
+
+rpb_guard_bad(F,C,B) :- rpb_guard_form(F,C,B,_,_), asm_ordinary_edge(F,P,_,B), P != C.
+
+rpb_guard(F,C,B,K,N) :- rpb_guard_form(F,C,B,K,N), not rpb_guard_bad(F,C,B).
+
+rpb_reflect(F,C,P,"stack",S) :- rpb_compare(F,C,"reg",R,_), asm_ordinary_edge(F,P,"fallthrough",C), rpb_copy(F,P,"reg",R,"stack",S).
+
+rpb_reflect(F,C,P,"stack",S) :- rpb_compare(F,C,"reg",R,_), asm_ordinary_edge(F,P,"fallthrough",C), rpb_copy(F,P,"stack",S,"reg",R).
+
+rpb_reflect_bad(F,C,P) :- rpb_reflect(F,C,P,_,_), asm_entry(F,C).
+
+rpb_reflect_bad(F,C,P) :- rpb_reflect(F,C,P,_,_), asm_ordinary_edge(F,Q,_,C), P != Q.
+
+rpb_refine(F,B,Edge,K,L,N) :- rpb_guard(F,C,B,Edge,N), rpb_compare(F,C,K,L,_).
+
+rpb_refine(F,B,Edge,K,L,N) :- rpb_guard(F,C,B,Edge,N), rpb_reflect(F,C,P,K,L), not rpb_reflect_bad(F,C,P).
+
+rpb_refined(F,I,Edge,K,L) :- rpb_refine(F,I,Edge,K,L,_).
+
+rpb_bound(F,I,R,max(N)) :- rpb_in(F,I,"reg",R,N), N >= 0.
+
+rpb_unknown(F,I,R) :- rpb_in(F,I,"reg",R,-1).
+
+# Every indexed address must be nonwrapping inside the allocated frame.
+rps_index_extent(F,I,P,A,Z) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_op_mem(I,P,Scale,D,W), rps_scale(Scale), W > 0, W <= 128, band(W,7) = 0, asm_mem_reg(I,P,"base","rsp",64,0), asm_mem_reg(I,P,"index",R,64,0), R != "rsp", capstone_operand_memory_register(I,P,"segment",0,""), capstone_x86(I,"addr_size",8), asm_stack_pointer(F,I,_,O), rpb_bound(F,I,R,N), not rpb_unknown(F,I,R), A = O + D, Z = A + Scale * N + udiv(W,8), A >= O, Z <= 0.
+
+rps_literal_bad(F,L,Z,I) :- rps_literal_form(F,L,Z,I,_,_), asm_entry(F,I).
+
+rps_literal_bad(F,L,Z,I) :- rps_literal_form(F,L,Z,I,_,_), asm_entry(F,Z).
+
+rps_literal_bad(F,L,Z,I) :- rps_literal_form(F,L,Z,I,_,_), asm_ordinary_edge(F,P,_,I), P != Z.
+
+rps_literal_bad(F,L,Z,I) :- rps_literal_form(F,L,Z,I,_,_), asm_ordinary_edge(F,P,_,Z), P != L.
+
+rps_literal_source(F,I) :- rps_literal_form(F,L,Z,I,A,N), not rps_literal_bad(F,L,Z,I), capstone_entry(B,F), data_span(B,_,Start,Size,false,true), Start <= A, A < Start + Size, N <= Size, N <= Start + Size - A.
+
+# A known exact reload is the only admitted read overlapping a pointer spill.
+rps_memory_safe(F,S,I,P) :- rps_slot(F,S,E,D), asm_stack_access(F,I,P,_,E,A,W), A * 8 + W <= D * 8.
+
+rps_memory_safe(F,S,I,P) :- rps_slot(F,S,E,D), asm_stack_access(F,I,P,_,E,A,_), D + 8 <= A.
+
+rps_memory_safe(F,S,I,P) :- rps_slot(F,S,_,D), rps_index_extent(F,I,P,_,Z), Z <= D.
+
+rps_memory_safe(F,S,I,P) :- rps_slot(F,S,_,D), rps_index_extent(F,I,P,A,_), D + 8 <= A.
+
+rps_read(F,I,P) :- rps_enabled(F), asm_inst(F,I,_,_,M), M != "lea", M != "nop", capstone_operand(I,P,_,"memory",_,A,_,_), band(A,1) != 0.
+
+rps_read(F,I,P) :- rps_enabled(F), asm_inst(F,I,_,_,M), M != "lea", M != "nop", capstone_operand(I,P,_,"memory",_,A,_,_), band(A,3) = 0.
+
+rps_reject(F,I,"spill bytes may be read without exact reload evidence") :- rps_reach(F,S,I), rps_read(F,I,P), not rps_memory_safe(F,S,I,P).
+
+rps_source_safe(F,S,I) :- rps_slot(F,S,_,_), rps_literal_source(F,I).
+
+rps_source_safe(F,S,I) :- rps_slot(F,S,E,D), asm_stack_copy_source(F,I,E,A,N), A + N <= D.
+
+rps_source_safe(F,S,I) :- rps_slot(F,S,E,D), asm_stack_copy_source(F,I,E,A,_), D + 8 <= A.
+
+rps_call_safe(F,S,I) :- rps_slot(F,S,_,D), asm_stack_copy_range(F,I,_,_,_), rps_source_safe(F,S,I), asm_stack_pointer(F,I,_,O), D >= O.
+
+rps_call_safe(F,S,I) :- rps_slot(F,S,_,_), asm_ordinary_diverges(F,I).
+
+rps_reject(F,I,"call may read or expose spilled pointer bytes") :- rps_reach(F,S,I), asm_inst(F,I,_,_,"call"), not rps_call_safe(F,S,I).
+
+# Possible frame addresses stay tainted through full copies and partial writes.
+# Escaping through stores, returns, indices or unproved ABI args is forbidden.
+# No valid accepted body stores a frame address, so reload taint is unnecessary.
+rps_fullwrite(F,I,R) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_write(I,R,W,0), W >= 32.
+
+rps_fullwrite(F,I,R) :- rps_enabled(F), asm_inst(F,I,_,_,"call"), be_caller_saved(R).
+
+rps_address(F,I,"rsp") :- rps_enabled(F), asm_ordinary_reachable(F,I).
+
+rps_address(F,J,R) :- rps_address(F,I,R), not rps_fullwrite(F,I,R), asm_ordinary_edge(F,I,_,J).
+
+rps_address(F,J,D) :- rps_address(F,I,S), rpb_copy(F,I,"reg",D,"reg",S), asm_ordinary_edge(F,I,_,J).
+
+rps_address(F,J,D) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,"rsp",64,0), asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,_,J).
+
+rps_address(F,J,D) :- rps_address(F,I,R), asm_inst(F,I,_,_,"lea"), asm_op_reg(I,0,D,64,0), asm_mem_reg(I,1,_,R,_,_), asm_ordinary_edge(F,I,_,J).
+
+rps_address(F,J,R) :- rps_address(F,I,R), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,R,64,0), asm_op_imm(I,1,_), asm_ordinary_edge(F,I,_,J).
+
+rps_address(F,J,"rax") :- rps_enabled(F), asm_stack_copy_range(F,I,_,_,_), asm_ordinary_edge(F,I,_,J).
+
+rps_address_allowed(F,I,R) :- rps_address(F,I,R), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,_,64,0), asm_op_reg(I,1,R,64,0), capstone_x86(I,"op_count",2).
+
+rps_address_allowed(F,I,R) :- rps_address(F,I,R), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,R,64,0), asm_op_imm(I,1,_), capstone_x86(I,"op_count",2).
+
+rps_address_allowed(F,I,"rsp") :- rps_enabled(F), asm_inst(F,I,_,_,"sub"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,_), capstone_x86(I,"op_count",2).
+
+rps_address_allowed(F,I,"rsp") :- rps_enabled(F), asm_inst(F,I,_,_,"call").
+
+rps_address_allowed(F,I,"rsp") :- rps_enabled(F), asm_return(F,I).
+
+rps_address_allowed(F,I,"rsp") :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_mem_reg(I,_,"base","rsp",64,0).
+
+rps_address_allowed(F,I,R) :- rps_address(F,I,R), asm_inst(F,I,_,_,"lea"), asm_mem_reg(I,1,"base",R,64,0).
+
+rps_reject(F,I,"frame address has an unsupported use") :- rps_address(F,I,R), asm_read(I,R,_,_), not rps_address_allowed(F,I,R).
+
+rps_reject(F,I,"frame address stored as payload") :- rps_address(F,I,R), asm_inst(F,I,_,_,"mov"), asm_op_mem(I,0,_,_,_), asm_op_reg(I,1,R,_,_).
+
+rps_reject(F,I,"frame address used as an index") :- rps_address(F,I,R), asm_mem_reg(I,_,"index",R,_,_).
+
+rps_address_arg(F,I,"rdi") :- rps_enabled(F), asm_stack_copy_range(F,I,_,_,_).
+
+rps_address_arg(F,I,"rsi") :- rps_enabled(F), asm_stack_copy_source(F,I,_,_,_).
+
+rps_reject(F,I,"frame address passed to an unproved call argument") :- rps_address(F,I,R), asm_inst(F,I,_,_,"call"), be_abi(_,R), not rps_address_arg(F,I,R).
+
+rps_reject(F,I,"frame address returned") :- rps_address(F,I,"rax"), asm_return(F,I).
+
+rps_reject(F,I,"frame address returned") :- rps_address(F,I,"rdx"), asm_return(F,I).
+
+rps_failed(F) :- rps_reject(F,_,_).
+
+return_region_private_spill(F,I,R,S) :- rps_spill(F,I,R,S,_,_), not rps_failed(F).
+
+return_region_spill_rejection(F,I,Why) :- rps_reject(F,I,Why).
+
+rc_allowed(F,I,R) :- return_region_private_spill(F,I,R,_).
+
+# A memory-base permission cannot also bless an explicit register payload.
+# This catches e.g. ADD [rsp],rsp even though RSP is its valid address base.
+rps_explicit_allowed(F,I,1,R) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,_,64,0), asm_op_reg(I,1,R,64,0), capstone_x86(I,"op_count",2).
+
+rps_explicit_allowed(F,I,0,R) :- rps_enabled(F), asm_inst(F,I,_,_,"add"), asm_op_reg(I,0,R,64,0), asm_op_imm(I,1,_), capstone_x86(I,"op_count",2).
+
+rps_explicit_allowed(F,I,0,"rsp") :- rps_enabled(F), asm_inst(F,I,_,_,"sub"), asm_op_reg(I,0,"rsp",64,0), asm_op_imm(I,1,_), capstone_x86(I,"op_count",2).
+
+rps_reject(F,I,"frame address has an explicit payload use") :- rps_address(F,I,R), asm_op_reg(I,P,R,_,_), capstone_operand(I,P,_,"register",_,A,_,_), band(A,1) != 0, not rps_explicit_allowed(F,I,P,R).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_origin_in(F,J,R,"entry-rdi") :- rs_origin_in(F,I,R,"entry-rdi"), not be_clobber(I,R), not rs_copy_dest(F,I,R), rs_enabled(F), asm_ordinary_edge(F,I,_,J), asm_inst(F,I,_,_,_).
+
+# May-uninitialized retains every incoming ordinary path, including cycles.
+# A full direct store kills exactly the bytes it writes; no write is a seed
+# for another byte, and a decoded post-divergence path cannot resurrect state.
+# A byte's membership in every direct store is constant between consecutive
+# store start/end boundaries. One in-domain boundary represents that interval.
+# Keeping all starts AND ends preserves overlaps, partial stores and holes.
+# The sole rc_uninit consumer asks whether any byte is uninitialized at a return;
+# it therefore has the same witness iff one representative is uninitialized.
+# Every incoming ordinary path and cycle is still propagated with the same kill.
+rc_partition(F,D) :- rc_store(F,I,D,W), rc_byte(F,D).
+
+rc_partition(F,B) :- rc_store(F,I,D,W), B = D + udiv(W,8), rc_byte(F,B).
+
+rc_uninit(F,I,B) :- rc_partition(F,B), asm_entry(F,I).
+
+rs_origin_in(F,J,D,"other") :- rs_origin_other_edge(F,I,J,D), rs_copy(F,I,D,S), rs_origin_in(F,I,S,"other").
+
+rs_origin_other_need(F,I,S) :- rs_origin_other_edge(F,I,J,D), rs_copy(F,I,D,S).
+
+rs_origin_in(F,J,R,"other") :- rs_origin_other_edge(F,I,J,R), rs_origin_in(F,I,R,"other"), not be_clobber(I,R), not rs_copy_dest(F,I,R), asm_inst(F,I,_,_,_).
+
+# Fuse the private exit projection with its sole ordinary-successor consumer.
+rs_origin_in(F,J,R,"other") :- rs_origin_other_edge(F,I,J,R), be_clobber(I,R), asm_ordinary_reachable(F,I), not rs_copy_dest(F,I,R), asm_inst(F,I,_,_,_).
+
+rs_origin_other_need(F,I,R) :- rs_origin_other_edge(F,I,J,R), not be_clobber(I,R), not rs_copy_dest(F,I,R), asm_inst(F,I,_,_,_).
+
+# Bind demanded successors to every original ordinary predecessor before joining
+# register origins or clobbers. The key preserves both instruction endpoints and
+# the destination register; no reachability, copy or kill condition is moved.
+# This avoids pairing unrelated instruction states merely by function/register.
+rs_origin_other_edge(F,I,J,R) :- rs_origin_other_need(F,J,R), rs_enabled(F), asm_ordinary_edge(F,I,_,J).
+
+# Keep every output-alias/noescape/effect restriction of the dense constructor.
+# Only byte gaps and path-dependent initialization are representable with
+# MaybeUninit bytes. All other present or future rejection reasons still veto.
+# This representation preserves written bytes and never reads unwritten ones;
+# it does not identify a source enum, its validity, ownership or nominal layout.
+rspc_bad(F) :- rc_seed(F), rc_bad(F,_,Reason), Reason != "output writes leave a byte gap", Reason != "output byte is uninitialized on a return path".
+
+rspc_partial(F) :- rc_bad(F,_,"output writes leave a byte gap").
+
+rspc_partial(F) :- rc_bad(F,_,"output byte is uninitialized on a return path").
+
+# Extent is the highest witnessed byte plus one, not the number of initialized
+# bytes. Dense fully initialized outputs retain the existing stronger prior.
+return_region_sparse_constructor(F,0,"rdi",L) :- rc_seed(F), rspc_partial(F), rc_last(F,B), L = B + 1, L > 16, not rspc_bad(F).
+
+# Private output-pointer spills need more than a surviving reload. All reads of
+# their bytes, memcpy sources and uses of frame-derived addresses are checked.
+# This optional proof is independent of the constructor's final acceptance.
+rps_spill(F,I,R,S,E,D) :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,1,R,64,0), type_return_storage_origin(F,I,R), asm_stack_access(F,I,0,S,E,D,64), asm_stack_pointer(F,I,_,O), D >= O, D + 8 <= 0, capstone_x86(I,"op_count",2), capstone_operand(I,0,_,"memory",8,2,0,false), not asm_nonzero_prefix(I).
+
+rps_reject(F,I,"prefixed instruction in spill isolation") :- rps_enabled(F), asm_ordinary_reachable(F,I), asm_nonzero_prefix(I).
+
+rpb_copy(F,I,"reg",D,"reg",S) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), D != "rsp", S != "rsp", capstone_x86(I,"op_count",2), not asm_nonzero_prefix(I).
+
+rpb_copy(F,I,"reg",R,"stack",S) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0), R != "rsp", asm_stack_access(F,I,1,S,_,_,64), capstone_operand(I,1,_,"memory",8,1,0,false), capstone_x86(I,"op_count",2), not rpb_hazard(F,I), not asm_nonzero_prefix(I).
+
+rpb_copy(F,I,"stack",S,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,1,R,64,0), R != "rsp", asm_stack_access(F,I,0,S,_,_,64), capstone_operand(I,0,_,"memory",8,2,0,false), capstone_x86(I,"op_count",2), not rpb_hazard(F,I), not asm_nonzero_prefix(I).
+
+rpb_immediate(F,I,"reg",R,N) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,W,0), W >= 32, R != "rsp", asm_op_imm(I,1,N), N >= 0, N <= 4096, capstone_x86(I,"op_count",2), not asm_nonzero_prefix(I).
+
+rpb_immediate(F,I,"stack",S,N) :- rps_enabled(F), asm_inst(F,I,_,_,"mov"), asm_stack_access(F,I,0,S,_,_,64), asm_op_imm(I,1,N), N >= 0, N <= 4096, capstone_operand(I,0,_,"memory",8,2,0,false), capstone_x86(I,"op_count",2), not asm_nonzero_prefix(I).
+
+rpb_shift(F,I,R,N) :- rps_enabled(F), asm_inst(F,I,_,_,"shl"), asm_op_reg(I,0,R,64,0), R != "rsp", asm_op_imm(I,1,N), N >= 0, N <= 12, capstone_x86(I,"op_count",2), not asm_nonzero_prefix(I).
+
+rpb_write(F,I,K,L) :- rpb_location(F,K,L), asm_inst(F,I,_,_,_), asm_nonzero_prefix(I).
+
+rpb_compare(F,C,"reg",R,N) :- rps_enabled(F), asm_inst(F,C,_,_,"cmp"), asm_op_reg(C,0,R,64,0), R != "rsp", asm_op_imm(C,1,N), N > 0, N <= 4096, capstone_x86(C,"op_count",2), not asm_nonzero_prefix(C).
+
+rpb_compare(F,C,"stack",S,N) :- rps_enabled(F), asm_inst(F,C,_,_,"cmp"), asm_stack_access(F,C,0,S,_,_,64), capstone_operand(C,0,_,"memory",8,1,0,false), asm_op_imm(C,1,N), N > 0, N <= 4096, capstone_x86(C,"op_count",2), not asm_nonzero_prefix(C).
+
+rpb_guard_form(F,C,B,K,N) :- rpb_compare(F,C,_,_,V), asm_ordinary_edge(F,C,"fallthrough",B), asm_inst(F,B,_,_,M), rpb_branch(M,K,D), N = V + D, capstone_x86(B,"op_count",1), not asm_nonzero_prefix(B).
+
+# Exact literal memcpy sources are an independent alternative to stack sources.
+# Both instructions and the call are adjacent on every incoming path; source
+# bytes must lie in an immutable ELF data span, disjoint from a live stack.
+rps_literal_form(F,L,Z,I,A,N) :- rps_enabled(F), asm_stack_copy_range(F,I,_,_,N), asm_ordinary_edge(F,Z,"fallthrough",I), asm_inst(F,Z,_,_,"mov"), asm_op_reg(Z,0,"rdx",W,0), W >= 32, asm_op_imm(Z,1,N), capstone_x86(Z,"op_count",2), asm_ordinary_edge(F,L,"fallthrough",Z), asm_inst(F,L,_,_,M), rps_literal_op(M), asm_op_reg(L,0,"rsi",64,0), asm_op_imm(L,1,A), capstone_x86(L,"op_count",2), A > 0, N >= 0, not asm_nonzero_prefix(L), not asm_nonzero_prefix(Z).
+
+rps_memory_safe(F,S,I,1) :- rps_slot(F,S,_,_), asm_stack_access(F,I,1,S,_,_,64), asm_inst(F,I,_,_,"mov"), asm_op_reg(I,0,R,64,0), asm_stack_reload_origin(F,I,R,"rdi"), capstone_x86(I,"op_count",2), capstone_operand(I,1,_,"memory",8,1,0,false), not asm_nonzero_prefix(I).
+
+rc_store(F,I,D,W) :- rc_seed(F), return_region_store(F,I,0,D,W), capstone_x86(I,"op_count",2), D >= 0, W > 0, D + udiv(W,8) <= 4096, not asm_scalar_vector_prefix_conflict(I).
+
+rc_copy(F,I,D,S) :- rc_seed(F), rs_copy(F,I,D,S), capstone_x86(I,"op_count",2), D != "rsp", not asm_scalar_vector_prefix_conflict(I), type_return_storage_origin(F,I,S).
+
+# 0 is the physical SysV slot, never an inferred source parameter index.
+# Consumers still owe owning-result construction and coherent ABI adaptation.
+type_return_storage(F,0,"rdi",K) :- type_return_storage_return(F,I,K), not rs_bad_return(F,K), not rr_bad_exit(F).
+
+rpb_live(F,I,S) :- rpb_need(F,I,"stack",S), rpb_slot(F,S,_,D), asm_stack_pointer(F,I,_,O), D >= O, D + 8 <= 0.
+
+rpb_in(F,I,K,L,-1) :- rpb_need(F,I,K,L), rpb_location(F,K,L), asm_entry(F,I).
+
+rpb_in(F,I,"stack",S,-1) :- rpb_need(F,I,"stack",S), rpb_slot(F,S,_,_), asm_ordinary_reachable(F,I), not rpb_live(F,I,S).
+
+rpb_in(F,J,K,L,N) :- rpb_need(F,J,K,L), rpb_refine(F,I,Edge,K,L,N), asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,Edge,J).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,K,L,N) :- rpb_need(F,J,K,L), rpb_in(F,I,K,L,N), not rpb_write(F,I,K,L), asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,K,L).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,K,L,N) :- rpb_need(F,J,K,L), rpb_copy(F,I,K,L,A,B), rpb_in(F,I,A,B,N), asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,K,L).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,K,L,N) :- rpb_need(F,J,K,L), rpb_immediate(F,I,K,L,N), asm_ordinary_reachable(F,I), asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,K,L).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,"reg",R,M) :- rpb_need(F,J,"reg",R), rpb_shift(F,I,R,S), rpb_in(F,I,"reg",R,N), N >= 0, M = shl(N,S), M <= 4096, asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,"reg",R).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,"reg",R,-1) :- rpb_need(F,J,"reg",R), rpb_shift(F,I,R,_), rpb_in(F,I,"reg",R,-1), asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,"reg",R).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,"reg",R,-1) :- rpb_need(F,J,"reg",R), rpb_shift(F,I,R,S), rpb_in(F,I,"reg",R,N), N >= 0, shl(N,S) > 4096, asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,"reg",R).
+
+# Compose private exit-state transfer with its only successor-entry consumer.
+# Preserve every predecessor and the same location-specific edge-refinement veto.
+rpb_in(F,J,K,L,-1) :- rpb_need(F,J,K,L), rpb_location(F,K,L), asm_ordinary_reachable(F,I), rpb_write(F,I,K,L), not rpb_copy_dest(F,I,K,L), not rpb_immediate_dest(F,I,K,L), not rpb_shift_dest(F,I,K,L), asm_ordinary_edge(F,I,Edge,J), not rpb_refined(F,I,Edge,K,L).
+
+# The only queried bounds are full64 indexed memory uses with an RSP base.
+# Keep an assembly-only superset of the consumer's admission grammar as demand.
+# Never use a successful bound or a constructor result to seed its own analysis.
+rpb_need(F,I,"reg",R) :- rps_enabled(F), asm_inst(F,I,_,_,_), asm_mem_reg(I,P,"base","rsp",64,0), asm_mem_reg(I,P,"index",R,64,0), R != "rsp".
+
+# Backward dependencies mirror all three input-reading transfer families.
+# Every CFG predecessor and edge-specific refinement remains represented.
+rpb_need(F,I,K,L) :- rpb_need(F,J,K,L), asm_ordinary_edge(F,I,Edge,J), not rpb_write(F,I,K,L), not rpb_refined(F,I,Edge,K,L).
+
+rpb_need(F,I,A,B) :- rpb_need(F,J,K,L), asm_ordinary_edge(F,I,Edge,J), rpb_copy(F,I,K,L,A,B), not rpb_refined(F,I,Edge,K,L).
+
+rpb_need(F,I,"reg",R) :- rpb_need(F,J,"reg",R), asm_ordinary_edge(F,I,Edge,J), rpb_shift(F,I,R,_), not rpb_refined(F,I,Edge,"reg",R).
+
+# A call's ABI reads are not in Capstone's register-read set.
+rc_bad(F,I,"output address passed to a call") :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), be_abi(_,R), rs_origin_in(F,I,R,"entry-rdi"), not rrf_unused(F,I,R).
+
+rrf_allocator(F,I) :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), capstone_x86(I,"op_count",1), asm_call_library(F,I,K), rrf_allocator_name(K), not asm_call_library_conflict(F,I), not asm_call_symbol_conflict(F,I), not asm_nonzero_prefix(I).
+
+rrf_marker(F,I) :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), capstone_x86(I,"op_count",1), asm_call_library(F,I,"__rustc::__rust_no_alloc_shim_is_unstable_v2"), not asm_call_library_conflict(F,I), not asm_call_symbol_conflict(F,I), not asm_nonzero_prefix(I).
+
+rrf_memcpy(F,I) :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), capstone_x86(I,"op_count",1), asm_call_symbol(F,I,"memcpy"), not asm_call_symbol_conflict(F,I), not asm_call_library_conflict(F,I), not rrf_memcpy_library_conflict(F,I), not asm_nonzero_prefix(I).
+
+rrf_memcpy_library_conflict(F,I) :- rc_seed(F), asm_call_symbol(F,I,"memcpy"), asm_call_library(F,I,K), K != "memcpy".
+
+rrf_source(F,I,P,L) :- rrf_memcpy(F,I), borrow_memcpy_source(F,I,N,P), borrow_slice(F,N,P,L,8,"shared"), borrow_exact_origin(F,I,"rsi",P), borrow_exact_origin(F,I,"rdx",L).
+
+rrf_source(F,I,P,L) :- rrf_memcpy(F,I), borrow_memcpy_source(F,I,N,P), borrow_string(F,N,P,L,_), borrow_exact_origin(F,I,"rsi",P), borrow_exact_origin(F,I,"rdx",L).
+
+rrf_source_conflict(F,I) :- rrf_source(F,I,P,L), rrf_source(F,I,Q,M), P != Q.
+
+rrf_source_conflict(F,I) :- rrf_source(F,I,P,L), rrf_source(F,I,Q,M), L != M.
+
+# Exact full-register pointer identity survives only this memory-free grammar.
+# Any intervening call, memory operand, pointer arithmetic, partial write or
+# unmodeled instruction kills every old allocation token, including saved regs.
+rrf_copy(F,I,D,S) :- rc_seed(F), asm_inst(F,I,_,_,"mov"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0), D != "rsp", S != "rsp", not asm_nonzero_prefix(I).
+
+rrf_constant(F,I,D) :- rc_seed(F), asm_inst(F,I,_,_,M), rrf_move(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), W >= 32, W <= 64, D != "rsp", asm_op_imm(I,1,_), not asm_nonzero_prefix(I).
+
+rrf_zero(F,I,D) :- rc_seed(F), asm_inst(F,I,_,_,"xor"), capstone_x86(I,"op_count",2), asm_op_reg(I,0,D,W,0), asm_op_reg(I,1,D,W,0), W >= 32, W <= 64, D != "rsp", not asm_nonzero_prefix(I).
+
+rrf_step(F,I) :- rrf_copy(F,I,_,_).
+
+rrf_step(F,I) :- rrf_constant(F,I,_).
+
+rrf_step(F,I) :- rrf_zero(F,I,_).
+
+rrf_step(F,I) :- rc_seed(F), asm_inst(F,I,_,_,M), rrf_test(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,_,W,0), asm_op_reg(I,1,_,W,0), W >= 32, W <= 64, not asm_nonzero_prefix(I).
+
+rrf_step(F,I) :- rc_seed(F), asm_inst(F,I,_,_,M), rrf_test(M), capstone_x86(I,"op_count",2), asm_op_reg(I,0,_,W,0), asm_op_imm(I,1,_), W >= 32, W <= 64, not asm_nonzero_prefix(I).
+
+rrf_step(F,I) :- rc_seed(F), asm_inst(F,I,_,_,M), rrf_branch(M), capstone_x86(I,"op_count",1), asm_op_imm(I,0,_), not asm_nonzero_prefix(I).
+
+rrf_step(F,I) :- rc_seed(F), asm_inst(F,I,_,_,"jmp"), capstone_x86(I,"op_count",1), asm_op_imm(I,0,_), not asm_nonzero_prefix(I).
+
+rrf_step(F,I) :- rc_seed(F), asm_inst(F,I,_,_,"nop"), capstone_x86(I,"op_count",0), not asm_nonzero_prefix(I).
+
+rrf_write(F,I,D) :- rrf_copy(F,I,D,_).
+
+rrf_write(F,I,D) :- rrf_constant(F,I,D).
+
+rrf_write(F,I,D) :- rrf_zero(F,I,D).
+
+rrf_need(F,I,"rdi") :- rrf_source(F,I,_,_).
+
+rrf_need(F,I,S) :- rrf_need(F,J,D), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_copy(F,I,D,S).
+
+rrf_need(F,I,R) :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_step(F,I), not rrf_write(F,I,R).
+
+rrf_in(F,I,R,"unknown") :- rrf_need(F,I,R), asm_entry(F,I).
+
+rrf_in(F,J,"rax",I) :- rrf_need(F,J,"rax"), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_allocator(F,I).
+
+rrf_in(F,J,R,"unknown") :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_allocator(F,I), R != "rax".
+
+rrf_in(F,J,R,"unknown") :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), not rrf_step(F,I), not rrf_allocator(F,I).
+
+rrf_in(F,J,D,A) :- rrf_need(F,J,D), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_copy(F,I,D,S), rrf_in(F,I,S,A).
+
+rrf_in(F,J,R,A) :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_step(F,I), not rrf_write(F,I,R), rrf_in(F,I,R,A).
+
+rrf_in(F,J,R,"unknown") :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_constant(F,I,R).
+
+rrf_in(F,J,R,"unknown") :- rrf_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_zero(F,I,R).
+
+return_region_isolated_call(F,I,"allocator marker") :- rrf_marker(F,I).
+
+return_region_isolated_call(F,I,"fresh allocation") :- rrf_allocator(F,I).
+
+return_region_isolated_call(F,I,"bounded fresh allocation copy") :- return_region_fresh_copy(F,I,_,_,_).
+
+rc_safe_call(F,I) :- return_region_isolated_call(F,I,_).
+
+# Registers beyond a proven fixed ABI's arity are not source arguments. Keep
+# the conservative escape rejection for every actually consumed register, and
+# keep the old all-register check for every other known or unknown call.
+rrf_unused(F,I,R) :- rrf_marker(F,I), be_abi(_,R).
+
+rrf_unused(F,I,R) :- rrf_allocator(F,I), be_abi(N,R), N > 1.
+
+rrf_unused(F,I,R) :- return_region_fresh_copy(F,I,_,_,_), be_abi(N,R), N > 2.
+
+# Source length, allocation size and copy count must be equal on every path.
+# Every reaching allocation alternative must independently prove that equality.
+# Nullable allocation results are not certified successful; existing recovery
+# still preserves the actual null branch and guards the emitted copy.
+return_region_fresh_copy(F,I,A,P,L) :- rrf_source(F,I,P,L), not rrf_source_conflict(F,I), rrf_in(F,I,"rdi",A), rrf_allocator(F,A), rrf_size_matches(F,A,L), not rrf_bad_copy(F,I).
+
+# Backward demand for exact literal allocator sizes. Unknown is -1; only
+# positive signed-representable sizes are accepted. Copies preserve all reaching
+# alternatives; barriers, partial writes, calls and entries remain unknown.
+rrf_size_need(F,I,"rdi") :- rrf_allocator(F,I).
+
+rrf_size_need(F,I,S) :- rrf_size_need(F,J,D), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_copy(F,I,D,S).
+
+rrf_size_need(F,I,R) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_step(F,I), not rrf_write(F,I,R).
+
+rrf_size_in(F,I,R,-1) :- rrf_size_need(F,I,R), asm_entry(F,I).
+
+rrf_size_in(F,J,R,-1) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), not rrf_step(F,I).
+
+rrf_size_in(F,J,D,N) :- rrf_size_need(F,J,D), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_copy(F,I,D,S), rrf_size_in(F,I,S,N).
+
+rrf_size_in(F,J,R,N) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_step(F,I), not rrf_write(F,I,R), rrf_size_in(F,I,R,N).
+
+rrf_size_in(F,J,R,N) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_constant(F,I,R), asm_op_reg(I,0,R,W,0), asm_op_imm(I,1,V), N = trunc(V,W), N >= 0.
+
+rrf_size_in(F,J,R,-1) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_constant(F,I,R), asm_op_reg(I,0,R,W,0), asm_op_imm(I,1,V), trunc(V,W) < 0.
+
+rrf_size_in(F,J,R,0) :- rrf_size_need(F,J,R), asm_ordinary_edge(F,I,_,J), asm_ordinary_reachable(F,I), rrf_zero(F,I,R).
+
+rrf_size_conflict(F,A) :- rrf_allocator(F,A), rrf_size_in(F,A,"rdi",N), rrf_size_in(F,A,"rdi",M), N != M.
+
+rrf_size_literal(F,A,N) :- rrf_allocator(F,A), rrf_size_in(F,A,"rdi",N), N > 0, not rrf_size_conflict(F,A).
+
+# The relevant domain is actual fresh-token alternatives at source-qualified
+# copies. There is no global cross product over all constants or input words.
+rrf_literal_target(F,A,L,N) :- rrf_source(F,I,_,L), rrf_in(F,I,"rdi",A), rrf_size_literal(F,A,N).
+
+rrf_literal_key(F,L,N) :- rrf_literal_target(F,_,L,N).
+
+# Only an adjacent, prefix-free full64 CMP/JE or CMP/JNE can establish equality.
+# A branch entered without this comparison does not carry the comparison flags.
+rrf_guard_form(F,C,B,L,N) :- rrf_literal_key(F,L,N), asm_ordinary_reachable(F,C), asm_inst(F,C,CA,CS,"cmp"), capstone_x86(C,"op_count",2), asm_op_reg(C,0,R,64,0), asm_op_imm(C,1,N), borrow_exact_origin(F,C,R,L), asm_ordinary_edge(F,C,"fallthrough",B), asm_inst(F,B,BA,_,M), BA = CA + CS, rrf_equal_branch(M,_), capstone_x86(B,"op_count",1), asm_op_imm(B,0,_), not asm_nonzero_prefix(C), not asm_nonzero_prefix(B).
+
+rrf_guard_bypass(F,C,B) :- rrf_guard_form(F,C,B,_,_), asm_ordinary_edge(F,Q,_,B), Q != C.
+
+rrf_guard_bypass(F,C,B) :- rrf_guard_form(F,C,B,_,_), asm_entry(F,B).
+
+rrf_equal_edge(F,B,Edge,L,N) :- rrf_guard_form(F,C,B,L,N), not rrf_guard_bypass(F,C,B), asm_inst(F,B,_,_,M), rrf_equal_branch(M,Edge).
+
+# L names the immutable *entry* word, not a register's current contents. Once an
+# exact-origin comparison proves L=N, register writes cannot undo that fact.
+# Entry-to-allocation reachability with every equality edge removed finds all
+# possible bypasses, including backedges. A bypass prevents the size proof.
+rrf_unequal_path(F,L,N,I) :- rrf_literal_key(F,L,N), asm_entry(F,I).
+
+rrf_unequal_path(F,L,N,J) :- rrf_unequal_path(F,L,N,I), asm_ordinary_edge(F,I,Edge,J), not rrf_equal_edge(F,I,Edge,L,N).
+
+rrf_size_matches(F,A,L) :- rrf_source(F,I,_,L), rrf_in(F,I,"rdi",A), rrf_allocator(F,A), borrow_exact_origin(F,A,"rdi",L).
+
+rrf_size_matches(F,A,L) :- rrf_literal_target(F,A,L,N), not rrf_unequal_path(F,L,N,A).
+
+# Universal validity over all may-reaching destinations. Different fresh
+# allocations can join only if EACH proves the same complete source length.
+# One unknown, nonallocator or mismatched size rejects the entire copy.
+rrf_bad_copy(F,I) :- rrf_source(F,I,_,_), rrf_in(F,I,"rdi",A), not rrf_allocator(F,A).
+
+rrf_bad_copy(F,I) :- rrf_source(F,I,_,L), rrf_in(F,I,"rdi",A), not rrf_size_matches(F,A,L).
+
+# Partial output reconstruction may stop BEFORE an unproved call. This is not
+# isolated-call evidence, and never weakens the complete/sparse constructors.
+# All pointer-use, escape, bounds, prefix and future rejection reasons remain
+# global vetoes. Only initialization/gap facts and the explicitly cut calls are
+# tolerable. At least one original return must be reachable without crossing
+# such a call; otherwise this would add no recovered output path.
+rpc_cut(F,I) :- rc_seed(F), asm_ordinary_reachable(F,I), asm_inst(F,I,_,_,"call"), not rc_safe_call(F,I).
+
+rpc_prefix(F,I) :- rc_seed(F), asm_entry(F,I).
+
+rpc_prefix(F,J) :- rpc_prefix(F,I), asm_ordinary_edge(F,I,_,J), not rpc_cut(F,I).
+
+rpc_has_cut(F) :- rpc_prefix(F,I), rpc_cut(F,I).
+
+rpc_tolerated(F,I,"call lacks isolated effect evidence") :- rpc_cut(F,I).
+
+rpc_bad(F) :- rc_seed(F), rc_bad(F,I,R), R != "output writes leave a byte gap", R != "output byte is uninitialized on a return path", not rpc_tolerated(F,I,R).
+
+return_region_partial_constructor(F,0,"rdi",L) :- rc_seed(F), rpc_has_cut(F), rpc_prefix(F,I), return_region_return(F,I), rc_last(F,B), L = B + 1, L > 16, not rpc_bad(F).
+
+# Consumers must honor every cut even if they independently recognize a call.
+return_region_recovery_stop(F,I,"call effects are unresolved in partial output recovery; continuation is not executed") :- return_region_partial_constructor(F,0,"rdi",_), rpc_cut(F,I).
+
+# This ordinary call reads a separately recovered shared byte input. It cannot
+# initialize, mutate or retain the hidden output buffer. The original pointer
+# escape checks still examine all live ABI arguments. Scalar recovery retains
+# its own checked range, caller clobbers, Option tag and guarded payload.
+return_region_isolated_call(F,I,"pinned shared byte search") :- rc_seed(F), borrow_isolated_byte_search(F,I,P), P != "rdi".
+
+# The checked suffix and fresh output do not alias the physical result place.
+return_region_isolated_call(F,I,"bounded suffix copy into a fresh allocation") :- rc_seed(F), rrf_memcpy(F,I), bounded_suffix_copy(F,I,_,P,_), P != "rdi".
+
+rrf_unused(F,I,R) :- bounded_suffix_copy(F,I,_,_,_), be_abi(N,R), N > 2.
+
+# This drops only the live global allocation held by a separate, initialized
+# exclusive argument. Scalar recovery still models the real pointer, capacity,
+# alignment, clobbers, control flow, and observable deallocation at the call.
+return_region_isolated_call(F,I,"guarded global deallocation of owned input field") :- rc_seed(F), return_region_return(F,_), owned_byte_field_deallocation(F,I,"rsi",_).
+
+rrf_unused(F,I,R) :- owned_byte_field_deallocation(F,I,"rsi",_), be_abi(N,R), N > 2.

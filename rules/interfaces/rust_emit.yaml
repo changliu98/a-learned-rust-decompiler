@@ -1,0 +1,174 @@
+control: imperative
+group: representation
+guideline: 'Emit the committed Rust AST source verbatim and its exact statement,
+  item and instruction bindings. Holes remain unknown and earn no coverage. This
+  step performs no recovery or template selection. Re-emit selected recovery properties
+  from the committed representation ledger: root properties remain on the emitted
+  plan root, and other evidence owners stay distinct. Property-only nodes carry
+  no origins or statement links. Existing AST bindings, unresolved holes, source
+  and placements remain unchanged; optimization still applies its own body and lineage
+  guards.'
+implementation:
+  inputs:
+    resolved_ast:
+    - name: function
+      type: scalar
+    - name: source
+      type: str
+    - name: ledger
+      type: str
+  language: python
+  outputs:
+    emitted_ast:
+    - name: function
+      type: scalar
+    - name: source
+      type: str
+    - name: ledger
+      type: str
+    function_plan:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    function_plan_edge:
+    - name: function
+      type: scalar
+    - name: parent
+      type: scalar
+    - name: role
+      type: str
+    - name: ordinal
+      type: int
+    - name: child
+      type: scalar
+    function_plan_emit:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: emit_node
+      type: scalar
+    function_plan_node:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    function_plan_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    function_plan_unknown:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: reason
+      type: str
+    function_plan_value:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    rust_emit_item:
+    - name: function
+      type: scalar
+    - name: item
+      type: scalar
+    - name: scope
+      type: str
+    - name: start
+      type: int
+    - name: end
+      type: int
+    rust_emit_span:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: start
+      type: int
+    - name: end
+      type: int
+    rust_emit_text:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: value
+      type: scalar
+    - name: format
+      type: str
+    rust_emit_unit:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    - name: symbol
+      type: scalar
+  protocol: rlcrafter.relations.v3
+  source: "import json\ndef transform(snapshot, context):\n    out={name:[] for\
+    \ name in ('emitted_ast','rust_emit_unit','rust_emit_text','rust_emit_span','rust_emit_item',\n\
+    \                             'function_plan','function_plan_node','function_plan_edge','function_plan_origin',\n\
+    \                             'function_plan_unknown','function_plan_emit','function_plan_value')}\n\
+    \    for function,source,encoded in snapshot['resolved_ast']:\n        ledger=json.loads(encoded)\n\
+    \        ast=context.rust_syntax(dict(operation='ast',source=source))\n    \
+    \    parsed=context.rust_syntax(dict(operation='parse',source=source))\n   \
+    \     if ast.get('parse_error') or parsed.get('parse_error'):raise ValueError('invalid\
+    \ committed Rust AST')\n        if ast['source_id']!=ledger['source_id']:raise\
+    \ ValueError('stale committed Rust AST ledger')\n        nodes={n['handle']:n\
+    \ for n in ast['nodes']}\n        root='ast-unit';symbol='ast-symbol';plan_root='ast-plan'\n\
+    \        out['emitted_ast'].append([function,source,encoded])\n        out['rust_emit_unit'].append([function,root,symbol])\n\
+    \        out['rust_emit_text'].extend([[function,root,source,'text'],[function,symbol,ledger['symbol'],'text']])\n\
+    \        out['function_plan'].append([function,plan_root])\n        out['function_plan_node'].append([function,plan_root,'syn::File'])\n\
+    \        out['function_plan_emit'].append([function,plan_root,root])\n     \
+    \   # Preserve selected recovery properties once per evidence owner. These\n\
+    \        # metadata-only nodes have no origins or statement links; the existing\n\
+    \        # AST bindings remain the sole source of instruction coverage.\n  \
+    \      for ordinal,properties in enumerate(ledger.get('recovery_properties',[])):\n\
+    \            owner=plan_root if properties['root'] else properties['id']\n \
+    \           if owner!=plan_root:\n                out['function_plan_node'].append([function,owner,'recovery_property'])\n\
+    \                out['function_plan_edge'].append([function,plan_root,'property_owner',ordinal,owner])\n\
+    \            out['function_plan_value'].extend(\n                [function,owner,name,value]\
+    \ for name,value in properties['values'])\n        spans={(n['start'],n['end']):n['handle']\
+    \ for n in parsed['statements']}\n        out['rust_emit_span'].extend([function,n['handle'],n['start'],n['end']]\
+    \ for n in parsed['statements'])\n        for n in parsed['items']:\n      \
+    \      scope='target' if n['kind']=='function' and n.get('name')==ledger['symbol']\
+    \ else 'crate_attribute' if n['kind']=='crate_attribute' else 'module'\n   \
+    \         out['rust_emit_item'].append([function,n['handle'],scope,n['start'],n['end']])\n\
+    \        for ordinal,binding in enumerate(ledger['bindings']):\n           \
+    \ node=nodes[binding['node']];ident=binding['id']\n            out['function_plan_node'].append([function,ident,'hole'\
+    \ if binding['status']=='hole' else 'syn::'+node['category']+'::'+node['kind']])\n\
+    \            out['function_plan_edge'].append([function,plan_root,'binding',ordinal,ident])\n\
+    \            out['function_plan_origin'].extend([function,ident,i] for i in\
+    \ binding['instructions'])\n            if binding['status']=='hole':out['function_plan_unknown'].append([function,ident,binding['reason']])\n\
+    \            if node['category']=='Stmt':out['function_plan_emit'].append([function,ident,spans[(node['start'],node['end'])]])\n\
+    \    return out\n"
+inputs:
+- resolved_ast
+outputs:
+- emitted_ast
+- function_plan
+- function_plan_edge
+- function_plan_emit
+- function_plan_node
+- function_plan_origin
+- function_plan_unknown
+- function_plan_value
+- rust_emit_item
+- rust_emit_span
+- rust_emit_text
+- rust_emit_unit
+phase: emit
+representation: emitted_ast
+role: step
+vocabulary: []

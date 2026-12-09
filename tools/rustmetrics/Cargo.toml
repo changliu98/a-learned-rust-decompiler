@@ -1,0 +1,24 @@
+[package]
+name = "rustmetrics"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Readability measurements of one Rust source file, per function item, for rlcrafter (DESIGN.md 3.10)"
+
+# Exact pins (with Cargo.lock committed) so every build measures the same way;
+# rlcrafter/oracle/readability.py builds this offline from vendor/ (see
+# .cargo/config.toml) with `cargo build --release --locked --offline`.
+#
+# Cargo.lock holds the serde family (serde, serde_core, serde_derive) at
+# 1.0.228: from 1.0.229 serde_derive needs syn 3, which serde_core's
+# version-lockstep dependency (`cfg(any())`, never built) still puts in the
+# lock and so in vendor/ (2.4 MB).  Keep it there when updating the lock.
+[dependencies]
+proc-macro2 = { version = "=1.0.106", default-features = false, features = ["span-locations"] }
+quote = { version = "=1.0.47", default-features = false }
+serde_json = "=1.0.149"
+syn = { version = "=2.0.117", default-features = false, features = ["full", "visit", "parsing", "printing"] }
+
+[profile.release]
+opt-level = 2
+debug = false

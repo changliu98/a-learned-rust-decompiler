@@ -1,0 +1,223 @@
+asm_reg_alias("rax", "rax", 64, 0).
+
+asm_reg_alias("eax", "rax", 32, 0).
+
+asm_reg_alias("ax", "rax", 16, 0).
+
+asm_reg_alias("al", "rax", 8, 0).
+
+asm_reg_alias("rbx", "rbx", 64, 0).
+
+asm_reg_alias("ebx", "rbx", 32, 0).
+
+asm_reg_alias("bx", "rbx", 16, 0).
+
+asm_reg_alias("bl", "rbx", 8, 0).
+
+asm_reg_alias("rcx", "rcx", 64, 0).
+
+asm_reg_alias("ecx", "rcx", 32, 0).
+
+asm_reg_alias("cx", "rcx", 16, 0).
+
+asm_reg_alias("cl", "rcx", 8, 0).
+
+asm_reg_alias("rdx", "rdx", 64, 0).
+
+asm_reg_alias("edx", "rdx", 32, 0).
+
+asm_reg_alias("dx", "rdx", 16, 0).
+
+asm_reg_alias("dl", "rdx", 8, 0).
+
+asm_reg_alias("rsi", "rsi", 64, 0).
+
+asm_reg_alias("esi", "rsi", 32, 0).
+
+asm_reg_alias("si", "rsi", 16, 0).
+
+asm_reg_alias("sil", "rsi", 8, 0).
+
+asm_reg_alias("rdi", "rdi", 64, 0).
+
+asm_reg_alias("edi", "rdi", 32, 0).
+
+asm_reg_alias("di", "rdi", 16, 0).
+
+asm_reg_alias("dil", "rdi", 8, 0).
+
+asm_reg_alias("rbp", "rbp", 64, 0).
+
+asm_reg_alias("ebp", "rbp", 32, 0).
+
+asm_reg_alias("bp", "rbp", 16, 0).
+
+asm_reg_alias("bpl", "rbp", 8, 0).
+
+asm_reg_alias("rsp", "rsp", 64, 0).
+
+asm_reg_alias("esp", "rsp", 32, 0).
+
+asm_reg_alias("sp", "rsp", 16, 0).
+
+asm_reg_alias("spl", "rsp", 8, 0).
+
+asm_reg_alias("r8", "r8", 64, 0).
+
+asm_reg_alias("r8d", "r8", 32, 0).
+
+asm_reg_alias("r8w", "r8", 16, 0).
+
+asm_reg_alias("r8b", "r8", 8, 0).
+
+asm_reg_alias("r9", "r9", 64, 0).
+
+asm_reg_alias("r9d", "r9", 32, 0).
+
+asm_reg_alias("r9w", "r9", 16, 0).
+
+asm_reg_alias("r9b", "r9", 8, 0).
+
+asm_reg_alias("r10", "r10", 64, 0).
+
+asm_reg_alias("r10d", "r10", 32, 0).
+
+asm_reg_alias("r10w", "r10", 16, 0).
+
+asm_reg_alias("r10b", "r10", 8, 0).
+
+asm_reg_alias("r11", "r11", 64, 0).
+
+asm_reg_alias("r11d", "r11", 32, 0).
+
+asm_reg_alias("r11w", "r11", 16, 0).
+
+asm_reg_alias("r11b", "r11", 8, 0).
+
+asm_reg_alias("r12", "r12", 64, 0).
+
+asm_reg_alias("r12d", "r12", 32, 0).
+
+asm_reg_alias("r12w", "r12", 16, 0).
+
+asm_reg_alias("r12b", "r12", 8, 0).
+
+asm_reg_alias("r13", "r13", 64, 0).
+
+asm_reg_alias("r13d", "r13", 32, 0).
+
+asm_reg_alias("r13w", "r13", 16, 0).
+
+asm_reg_alias("r13b", "r13", 8, 0).
+
+asm_reg_alias("r14", "r14", 64, 0).
+
+asm_reg_alias("r14d", "r14", 32, 0).
+
+asm_reg_alias("r14w", "r14", 16, 0).
+
+asm_reg_alias("r14b", "r14", 8, 0).
+
+asm_reg_alias("r15", "r15", 64, 0).
+
+asm_reg_alias("r15d", "r15", 32, 0).
+
+asm_reg_alias("r15w", "r15", 16, 0).
+
+asm_reg_alias("r15b", "r15", 8, 0).
+
+asm_reg_alias("ah", "rax", 8, 8).
+
+asm_reg_alias("bh", "rbx", 8, 8).
+
+asm_reg_alias("ch", "rcx", 8, 8).
+
+asm_reg_alias("dh", "rdx", 8, 8).
+
+asm_control_kind("fallthrough").
+
+asm_control_kind("jump").
+
+asm_control_kind("table").
+
+# The sole stripped entry address is the identity of every recovered target.
+asm_target(F) :- capstone_entry(_, F).
+
+asm_inst(F, I, A, S, M) :- capstone_entry(B, F), capstone_instruction(B, I, A, S, _, M).
+
+asm_entry(F, I) :- asm_inst(F, I, F, _, _).
+
+# Resolve successor addresses only inside this function; calls do not become CFG edges.
+asm_edge(F, I, K, J) :- asm_inst(F, I, _, _, _), capstone_flow(I, K, A), asm_control_kind(K), asm_inst(F, J, A, _, _).
+
+asm_reachable(F, I) :- asm_entry(F, I).
+
+# Propagate ordinary control flow, excluding call targets and unwind-only landing pads.
+asm_reachable(F, J) :- asm_reachable(F, I), asm_edge(F, I, _, J).
+
+asm_address(F, A) :- asm_inst(F, _, A, _, _).
+
+asm_flow_outside(F, I, K, A) :- asm_inst(F, I, _, _, _), capstone_flow(I, K, A), asm_control_kind(K), not asm_address(F, A).
+
+asm_op_reg(I, P, B, W, S) :- capstone_operand_register(I, P, _, R), asm_reg_alias(R, B, W, S).
+
+asm_op_imm(I, P, V) :- capstone_operand_immediate(I, P, V).
+
+asm_op_mem(I, P, Scale, Disp, W) :- capstone_operand_memory(I, P, _, _, _, Scale, Disp), capstone_operand(I, P, _, "memory", Size, _, _, _), W = Size * 8.
+
+asm_mem_reg(I, P, Role, B, W, S) :- capstone_operand_memory_register(I, P, Role, _, R), asm_reg_alias(R, B, W, S).
+
+# Preserve widths and high-byte offsets instead of treating partial writes as full-register definitions.
+asm_read(I, B, W, S) :- capstone_register_access(I, _, "read", _, _, R), asm_reg_alias(R, B, W, S).
+
+asm_return(F, I) :- asm_inst(F, I, _, _, "ret"), asm_reachable(F, I).
+
+# Distinct predecessor instructions, independent of edge kind or reachability.
+# Parallel edge kinds from one source do not make a merge; a self-edge and a
+# different incoming instruction do. Entry membership is a separate consumer guard.
+asm_multi_predecessor(F,J) :- asm_edge(F,I,_,J), asm_edge(F,K,_,J), I != K.
+
+# Shared syntactic/conflict evidence; consumers retain their independent guards.
+asm_has_memory_segment(I,P) :- capstone_operand_memory_register(I,P,"segment",Id,_), Id != 0.
+
+asm_has_memory_index(I,P) :- asm_mem_reg(I,P,"index",_,_,_).
+
+asm_nonzero_prefix(I) :- capstone_prefix(I,_,V), V != 0.
+
+# Existence of any raw intrafunction asm_edge, including every edge kind. No reachability or divergence filter is applied.
+asm_has_successor(F,I) :- asm_edge(F,I,K,J).
+
+# Existence of a normalized asm_write at any width and low bit. This is clobber evidence, never a full-width value definition.
+asm_register_written(I,R) :- asm_write(I,R,_,_).
+
+# The existing scalar/vector storage prefix policy shared by its exact consumers. Nonzero slots other than 0/2 conflict; slot 0 permits F3 only for decoded MOVDQU; slot 2 permits 66. Zero, missing and contradictory rows preserve existential semantics. This guard alone never admits an instruction or describes all valid x86 prefixes.
+asm_scalar_vector_prefix_conflict(I) :- capstone_prefix(I,P,V), V != 0, P != 2, P != 0.
+
+asm_scalar_vector_prefix_conflict(I) :- capstone_prefix(I,0,V), V != 0, V != 243.
+
+asm_scalar_vector_prefix_conflict(I) :- capstone_prefix(I,0,243), not asm_movdqu(I).
+
+asm_scalar_vector_prefix_conflict(I) :- capstone_prefix(I,2,V), V != 0, V != 102.
+
+# Private opcode evidence for the shared prefix policy; no vector width, operand count, reachability or semantic claim.
+asm_movdqu(I) :- asm_inst(_,I,_,_,"movdqu").
+
+# The existing NOP grammar: decoded nop with op_count <= 1. Preserve the exact evidence test; callers keep their own flow and prefix guards.
+asm_simple_nop(F,I) :- asm_inst(F,I,_,_,"nop"), capstone_x86(I,"op_count",N), N <= 1.
+
+# The existing zero-operand RET grammar, distinct from asm_return and from supported recovered exits.
+asm_plain_ret(F,I) :- asm_inst(F,I,_,_,"ret"), capstone_x86(I,"op_count",0).
+
+# Decoded MOV between two normalized 64-bit low-bit-zero GPR operands. No op-count, prefix, destination restriction, reachability, ownership or source-type inference is added.
+asm_full_register_move(F,I,D,S) :- asm_inst(F,I,A,Z,"mov"), asm_op_reg(I,0,D,64,0), asm_op_reg(I,1,S,64,0).
+
+asm_write(I, B, W, S) :- capstone_register_access(I, _, "write", _, _, R), asm_reg_alias(R, B, W, S), not asm_accumulator_quirk(I,B).
+
+# Capstone lists the unchanged low accumulator as an implicit write for these
+# sign-extension instructions. x86 writes only the high accumulator; retain
+# raw Capstone facts, but do not use that spurious write for dataflow or types.
+asm_accumulator_quirk(I,"rax") :- asm_inst(_,I,_,_,"cwd").
+
+asm_accumulator_quirk(I,"rax") :- asm_inst(_,I,_,_,"cdq").
+
+asm_accumulator_quirk(I,"rax") :- asm_inst(_,I,_,_,"cqo").

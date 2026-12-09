@@ -1,0 +1,256 @@
+control: fixpoint
+guideline: Restore ordinary destruction for inactive-error Result paths and concrete
+  Linux file errors with non-owning storage. Follow verified closed Result propagation
+  and retain live owners in mixed tuples.
+implementation:
+  inputs:
+    base_fc_template: relation
+    base_fc_value: relation
+    closure_items: rust_emit_item
+    closure_rust: rust_source
+    closure_spans: rust_emit_span
+    elf_dynamic_interpreter: relation
+    elf_image_abi: relation
+    library_function: relation
+  language: python
+  outputs:
+    ordinary_items: rust_emit_item
+    ordinary_notes: optimization_note
+    ordinary_origins: rust_emit_origin
+    ordinary_rust: rust_source
+    ordinary_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Restore ordinary Error destruction on paths with a proved non-owning\
+    \ representation.\"\"\"\nimport bisect\nimport re\nfrom collections import defaultdict\n\
+    \n\nIDENT = rb'[A-Za-z_][A-Za-z0-9_]*'\nQUAL_RESULT = rb'::(?:core|std)::result::Result::'\n\
+    OPEN = '<std::fs::OpenOptions>::_open'\nSEEK = '<std::fs::File as core::io::seek::Seek>::seek'\n\
+    SET_LEN = '<std::fs::File>::set_len'\nPRIMITIVE = rb'(?:bool|char|[ui](?:8|16|32|64|128|size)|f(?:32|64))'\n\
+    \n\ndef area(n):\n    return n['start'],n['end']\n\n\ndef copy_io_success(ty):\n\
+    \    # Deliberately admit concrete standard shapes with no destructor or borrow.\n\
+    \    m = re.fullmatch(rb'::std::io::Result<(.+)>',ty)\n    if not m:\n     \
+    \   return False\n    inner = m[1]\n    for _ in range(16):\n        if re.fullmatch(PRIMITIVE,inner)\
+    \ or inner == b'()':\n            return True\n        opt = re.fullmatch(rb'::(?:std|core)::option::Option<(.+)>',inner)\n\
+    \        if not opt:\n            return False\n        inner = opt[1]\n   \
+    \ return False\n\n\ndef linux_glibc(snapshot):\n    headers = snapshot.get('elf_image_abi',())\n\
+    \    return (len(headers) == 1 and headers[0][0] in (2,3) and headers[0][1]\
+    \ == 62\n            and {path for _,path in snapshot.get('elf_dynamic_interpreter',())}\n\
+    \            == {'/lib64/ld-linux-x86-64.so.2'})\n\n\nclass Ownership:\n   \
+    \ def __init__(self,raw,nodes,libraries,seek_proofs):\n        self.raw,self.libraries,self.seek_proofs\
+    \ = raw,libraries,seek_proofs\n        self.by = {n['handle']:n for n in nodes}\n\
+    \        self.kids = defaultdict(list)\n        self.bindings = defaultdict(set)\n\
+    \        self.locals = {}\n        self.disposals = []\n        self.opaque\
+    \ = []\n        self.conflicts=set(re.findall(rb'\\b(?:const|static(?:\\s+mut)?|fn|struct|enum|union|mod|as)\\\
+    s+('+IDENT+rb')\\b',raw))\n        self.matches = []\n        for n in nodes:\n\
+    \            self.kids[n['parent']].append(n)\n            if n['category']\
+    \ == 'Pat':\n                for m in re.finditer(IDENT,self.part(n)):\n   \
+    \                 self.bindings[m[0]].add(n['start']+m.start())\n          \
+    \  if n['category']=='Item' and n['kind']=='Use':\n                self.opaque.append(n['start'])\n\
+    \            if n['kind']=='Macro' and not re.fullmatch(rb'::(?:core|std)::panic!\\\
+    s*\\(\\s*\"[^\"\\\\]*\"\\s*\\)\\s*;?',self.part(n),re.S):\n                self.opaque.append(n['start'])\n\
+    \            if n['category'] == 'Expr':\n                if n['kind'] == 'Call'\
+    \ and any(key in raw[n['start']:n['start']+32] for key in (b'::mem::forget',b'::mem::drop')):\n\
+    \                    self.disposals.append(n)\n                elif n['kind']\
+    \ == 'Match':\n                    self.matches.append(n)\n        for n in\
+    \ nodes:\n            if (n['category'],n['kind']) != ('Stmt','Local'):\n  \
+    \              continue\n            pats,values = self.children(n,'Pat'),self.children(n,'Expr')\n\
+    \            if len(pats) != 1 or len(values) != 1 or self.part(n)[-1:] != b';':\n\
+    \                continue\n            m = re.fullmatch(rb'('+IDENT+rb')(?:\\\
+    s*:\\s*(.+))?', self.part(pats[0]),re.S)\n            if m and len(self.bindings[m[1]])\
+    \ == 1 and self.by[n['parent']]['category']=='Block':\n                self.locals[m[1]]\
+    \ = n, values[0], re.sub(rb'\\s+',b'',m[2] or b'')\n\n    def part(self,node):\n\
+    \        return self.raw[node['start']:node['end']]\n\n    def children(self,node,cat):\n\
+    \        return [n for n in self.kids[node['handle']] if n['category']==cat]\n\
+    \n    def bare(self,n):\n        while n['kind'] in ('Group','Paren'):\n   \
+    \         children = self.children(n,'Expr')\n            if len(children)!=1:\n\
+    \                break\n            n=children[0]\n        return n\n\n    def\
+    \ local(self,path):\n        if path['kind'] != 'Path':\n            return\
+    \ None\n        info = self.locals.get(self.part(path))\n        if info:\n\
+    \            stmt,_,_ = info\n            owner=self.by[stmt['parent']]\n  \
+    \          if self.part(path) in self.conflicts or not (stmt['end']<=path['start']\
+    \ and path['end']<=owner['end']):\n                return None\n           \
+    \ if any(stmt['end']<=p<path['start'] for p in self.opaque):\n             \
+    \   return None\n            cursor=path\n            while cursor['handle']!=owner['handle']:\n\
+    \                if cursor['category']=='Item' or cursor['kind'] in ('Const','Closure','Async'):\n\
+    \                    return None\n                cursor=self.by.get(cursor['parent'])\n\
+    \                if not cursor:\n                    return None\n         \
+    \   return info\n        return None\n\n    def method(self,n):\n        if\
+    \ n['kind'] != 'MethodCall':\n            return None\n        parts=self.children(n,'Expr')\n\
+    \        if len(parts)!=2:\n            return None\n        receiver,arg=parts\n\
+    \        name=re.fullmatch(rb'\\s*\\.\\s*('+IDENT+rb')\\s*\\(\\s*',self.raw[receiver['end']:arg['start']])\n\
+    \        if not name or self.raw[arg['end']:n['end']].strip()!=b')':\n     \
+    \       return None\n        return self.bare(receiver),name[1],self.bare(arg)\n\
+    \n    def open_source(self,node):\n        op=self.method(node)\n        if\
+    \ OPEN not in self.libraries or not op or op[1]!=b'open':\n            return\
+    \ False\n        receiver=op[0]\n        flags={}\n        while receiver['kind']=='MethodCall':\n\
+    \            op=self.method(receiver)\n            if not op:\n            \
+    \    return False\n            receiver,name,value=op\n            if (name\
+    \ not in (b'create',b'create_new',b'truncate',b'read',b'write',b'append')\n\
+    \                    or value['kind']!='Lit' or self.part(value) not in (b'true',b'false')):\n\
+    \                return False\n            # Walk from the final setter back\
+    \ to the initial standard builder.\n            flags.setdefault(name,self.part(value)==b'true')\n\
+    \        if re.sub(rb'\\s+',b'',self.part(receiver)) != b'::std::fs::OpenOptions::new()':\n\
+    \            return False\n        read,write,append,create,new,trunc = (flags.get(k,False)\
+    \ for k in\n            (b'read',b'write',b'append',b'create',b'create_new',b'truncate'))\n\
+    \        # Invalid flag combinations create a custom heap-owning InvalidInput.\n\
+    \        return (read or write or append) and (write or append or not (create\
+    \ or new or trunc)) and not (append and trunc and not new)\n\n    def set_len_source(self,node):\n\
+    \        if SET_LEN not in self.libraries or node['kind']!='Call':\n       \
+    \     return False\n        args=self.children(node,'Expr')\n        if len(args)!=3\
+    \ or self.part(args[0])!=b'::std::fs::File::set_len':\n            return False\n\
+    \        length=self.bare(args[2])\n        if length['kind']!='Lit':\n    \
+    \        return False\n        value=re.fullmatch(rb'([0-9][0-9_]{0,25})(?:u64)?',self.part(length))\n\
+    \        # The Unix off64_t conversion is fallible and owns a custom error on\
+    \ overflow.\n        return bool(value and int(value[1].replace(b'_',b'')) <\
+    \ 1<<63)\n\n    def seek_source(self,node,result,error):\n        if SEEK not\
+    \ in self.libraries or node['kind']!='Call':\n            return False\n   \
+    \     args=self.children(node,'Expr')\n        if len(args)!=3 or self.part(args[0])\
+    \ != b'::std::io::Seek::seek':\n            return False\n        # The trait\
+    \ name alone could dispatch to any Seek implementation.\n        # Use only\
+    \ a binding that the machine recovery tied to File's impl.\n        owners,results=self.seek_proofs\n\
+    \        return error in owners or result in results\n\n    def close_result(self,node):\n\
+    \        # A closure may forward an error from a private helper as its own Result.\n\
+    \        # Account for every possible Err return, including each ? within arguments.\n\
+    \        if node['kind']!='Call':\n            return False\n        call=self.children(node,'Expr')\n\
+    \        if not call:\n            return False\n        closure=self.bare(call[0])\n\
+    \        if closure['kind']!='Closure' or b'#' in self.part(closure):\n    \
+    \        return False\n        ty=self.children(closure,'Type')\n        body=self.children(closure,'Expr')\n\
+    \        if (len(ty)!=1 or not re.fullmatch(rb'::std::io::Result<.+>',re.sub(rb'\\\
+    s+',b'',self.part(ty[0])))\n                or len(body)!=1 or body[0]['kind']!='Block'\
+    \ or not self.part(body[0]).startswith(b'{')):\n            return False\n \
+    \       files=set()\n        for pat in self.children(closure,'Pat'):\n    \
+    \        typed=re.fullmatch(rb'('+IDENT+rb')\\s*:\\s*&\\s*mut\\s*::std::fs::File',self.part(pat))\n\
+    \            if typed and len(self.bindings[typed[1]])==1:\n               \
+    \ files.add(typed[1])\n        blocks=self.children(body[0],'Block')\n     \
+    \   if len(blocks)!=1:\n            return False\n        stmts=self.children(blocks[0],'Stmt')\n\
+    \        if not stmts or stmts[-1]['kind']!='Expr':\n            return False\n\
+    \        tail=self.children(stmts[-1],'Expr')\n        if len(tail)!=1 or tail[0]['kind']!='Call'\
+    \ or not self.children(tail[0],'Expr'):\n            return False\n        ctor=self.children(tail[0],'Expr')[0]\n\
+    \        if self.part(ctor) not in (b'::core::result::Result::Ok',b'::std::result::Result::Ok'):\n\
+    \            return False\n        work=[body[0]]\n        errors=0\n      \
+    \  while work:\n            n=work.pop()\n            if n['category']=='Item'\
+    \ or n['kind'] in ('Macro','Break','Continue','Return','Yield','Closure','Async','TryBlock','Verbatim','Unsafe','Const'):\n\
+    \                return False\n            if n['category']=='Expr' and n['kind']=='Try':\n\
+    \                sub=self.children(n,'Expr')\n                if len(sub)!=1:\n\
+    \                    return False\n                source=self.bare(sub[0])\n\
+    \                if not (self.open_source(source) or self.set_len_source(source)):\n\
+    \                    args=self.children(source,'Expr')\n                   \
+    \ if not (SEEK in self.libraries and source['kind']=='Call' and len(args)==3\n\
+    \                            and self.part(args[0])==b'::std::io::Seek::seek'):\n\
+    \                        return False\n                    receiver=re.fullmatch(rb'(?:&\\\
+    s*mut\\s*\\*\\s*)?('+IDENT+rb')',self.part(self.bare(args[1])))\n          \
+    \          if not receiver or receiver[1] not in files:\n                  \
+    \      return False\n                errors+=1\n            work.extend(self.kids[n['handle']])\n\
+    \        return errors>0\n\n    def within(self,call,scope):\n        # Releasing\
+    \ a captured value outside a closure could change its captures.\n        a,b=area(scope)\n\
+    \        if not (a<=call['start']<call['end']<=b):\n            return False\n\
+    \        if any(a<=p<call['start'] for p in self.opaque) or b'#' in self.raw[a:call['start']].replace(b'#[link_name',b''):\n\
+    \            return False\n        n=call\n        while n['handle']!=scope['handle']:\n\
+    \            if n['category']=='Item' or n['kind'] in ('Closure','Async','Const'):\n\
+    \                return False\n            n=self.by.get(n['parent'])\n    \
+    \        if not n:\n                return False\n        return scope['kind']\
+    \ not in ('Closure','Async','Const')\n\n    def plans(self):\n        scopes=defaultdict(list)\n\
+    \        for match in self.matches:\n            parts=[n for n in self.kids[match['handle']]\
+    \ if n['category'] in ('Pat','Expr')]\n            if not parts or parts[0]['category']!='Expr':\n\
+    \                continue\n            subject=self.bare(parts[0])\n       \
+    \     result_name=None\n            if subject['kind']=='Reference':\n     \
+    \           sub=self.children(subject,'Expr')\n                if len(sub)!=1\
+    \ or self.raw[subject['start']:sub[0]['start']].strip()!=b'&':\n           \
+    \         continue\n                subject=self.bare(sub[0])\n            info=self.local(subject)\n\
+    \            ty=b''\n            source=subject\n            if info:\n    \
+    \            _,source,ty=info\n                result_name=self.part(subject)\n\
+    \                source=self.bare(source)\n            safe_error=self.open_source(source)\
+    \ or self.set_len_source(source) or self.close_result(source)\n            for\
+    \ j,pat in enumerate(parts[1:],1):\n                if pat['category']!='Pat'\
+    \ or j+1>=len(parts):\n                    continue\n                body=parts[j+1]\n\
+    \                if body['category']!='Expr' or self.raw[pat['end']:body['start']].strip()!=b'=>':\n\
+    \                    continue\n                spelling=re.sub(rb'\\s+',b'',self.part(pat))\n\
+    \                e=re.fullmatch(QUAL_RESULT+rb'Err\\(('+IDENT+rb')\\)',spelling)\n\
+    \                if e and len(self.bindings[e[1]])==1 and self.bare(parts[0])['kind']!='Reference':\n\
+    \                    if safe_error or self.seek_source(source,result_name,e[1]):\n\
+    \                        scopes[e[1]].append(body)\n                if (info\
+    \ and copy_io_success(ty) and re.match(QUAL_RESULT+rb'Ok\\(',spelling)\n   \
+    \                     and self.bare(parts[0])['kind']=='Reference'):\n     \
+    \               scopes[result_name].append(body)\n        edits=[]\n       \
+    \ unused=set()\n        removed_owners=0\n        for call in self.disposals:\n\
+    \            parts=self.children(call,'Expr')\n            if len(parts)!=2\
+    \ or self.part(parts[0]) not in (b'::core::mem::forget',b'::std::mem::forget',b'::core::mem::drop',b'::std::mem::drop'):\n\
+    \                continue\n            stmt=self.by[call['parent']]\n      \
+    \      if ((stmt['category'],stmt['kind'])!=('Stmt','Expr') or call['start']!=stmt['start']\n\
+    \                    or self.raw[call['end']:stmt['end']].strip()!=b';'):\n\
+    \                continue\n            arg=self.bare(parts[1])\n           \
+    \ elements=self.children(arg,'Expr') if arg['kind']=='Tuple' else [arg]\n  \
+    \          if not elements or any(n['kind']!='Path' or not re.fullmatch(IDENT,self.part(n))\
+    \ for n in elements):\n                continue\n            kept=[]\n     \
+    \       for n in elements:\n                name=self.part(n)\n            \
+    \    if not any(self.within(call,s) for s in scopes.get(name,())):\n       \
+    \             kept.append(name)\n            if len(kept)==len(elements):\n\
+    \                continue\n            removed_owners+=len(elements)-len(kept)\n\
+    \            if kept:\n                replacement=kept[0] if len(kept)==1 else\
+    \ b'('+b', '.join(kept)+b')'\n                edits.append((parts[1]['start'],parts[1]['end'],replacement))\n\
+    \            else:\n                a,b=area(stmt)\n                unused.add((a,b))\n\
+    \                line=self.raw.rfind(b'\\n',0,a)+1\n                end=self.raw.find(b'\\\
+    n',b)\n                if end>=0 and not self.raw[line:a].strip() and not self.raw[b:end].strip():\n\
+    \                    a,b=line,end+1\n                edits.append((a,b,b''))\n\
+    \        return edits,unused,removed_owners\n\n\ndef rewrite(raw,rows,items,edits,removed,syntax):\n\
+    \    edits.sort()\n    ends,offset,pieces=[],[0],[]\n    last=0\n    for a,b,replacement\
+    \ in edits:\n        if last>a:\n            return None\n        pieces.extend((raw[last:a],replacement))\n\
+    \        ends.append(b)\n        offset.append(offset[-1]+len(replacement)-(b-a))\n\
+    \        last=b\n    pieces.append(raw[last:])\n    source=b''.join(pieces).decode()\n\
+    \n    def project(p):\n        index=bisect.bisect_right(ends,p)\n        if\
+    \ index<len(edits) and edits[index][0]<p<edits[index][1]:\n            raise\
+    \ ValueError('boundary inside ownership operation')\n        return p+offset[index]\n\
+    \    try:\n        spans=[(f,key,project(a),project(b)) for f,key,a,b in rows\
+    \ if (a,b) not in removed]\n        placements=[(f,key,scope,project(a),project(b))\
+    \ for f,key,scope,a,b in items]\n    except ValueError:\n        return None\n\
+    \    parsed=syntax({'operation':'parse','source':source})\n    if (parsed.get('parse_error')\
+    \ or len(spans)+len(removed)!=len(rows)\n            or {area(n) for n in parsed.get('statements',())}!={(a,b)\
+    \ for _,_,a,b in spans}\n            or {area(n) for n in parsed.get('items',())}!={(a,b)\
+    \ for _,_,_,a,b in placements}):\n        return None\n    # The enclosing live\
+    \ scope implements ordinary destruction. Give the statement\n    # representing\
+    \ that scope the removed statement's existing lineage, if any.\n    origins=[(f,key,key)\
+    \ for f,key,_,_ in spans]\n    for f,old_key,a,b in rows:\n        if (a,b)\
+    \ in removed:\n            enclosing=[(end-start,str(key),key) for _,key,start,end\
+    \ in rows\n                       if (start,end) not in removed and start<=a\
+    \ and b<=end]\n            if not enclosing:\n                return None\n\
+    \            origins.append((f,min(enclosing)[2],old_key))\n    return source,spans,placements,origins\n\
+    \n\ndef optimize(snapshot,rust_syntax):\n    out={k:[] for k in ('ordinary_rust','ordinary_spans','ordinary_items','ordinary_origins','ordinary_notes')}\n\
+    \    linux=linux_glibc(snapshot)\n    libraries={name for _,_,name,_ in snapshot['library_function']}\
+    \ if linux else set()\n    props=defaultdict(lambda:defaultdict(set))\n    for\
+    \ f,n,k,v in snapshot['base_fc_value']:\n        if k in ('library','result_binding'):\n\
+    \            props[f,n][k].add(v)\n    seeks=defaultdict(set)\n    seek_results=defaultdict(set)\n\
+    \    for f,n,t in snapshot['base_fc_template']:\n        dossier=props.get((f,n),{})\n\
+    \        if dossier.get('library')!={SEEK}:\n            continue\n        seek_results[f].update(name.encode()\
+    \ for name in dossier.get('result_binding',()) if isinstance(name,str))\n  \
+    \      for name in re.findall(QUAL_RESULT+rb'Err\\s*\\(\\s*('+IDENT+rb')\\s*\\\
+    )\\s*=>',t.encode()):\n            seeks[f].add(name)\n    for f,symbol,source\
+    \ in snapshot['closure_rust']:\n        rows=[r for r in snapshot['closure_spans']\
+    \ if r[0]==f]\n        items=[r for r in snapshot['closure_items'] if r[0]==f]\n\
+    \        origins=[(f,key,key) for _,key,_,_ in rows]\n        if rows and ('::mem::forget'\
+    \ in source or '::mem::drop' in source):\n            parsed=rust_syntax({'operation':'ast','source':source})\n\
+    \            nodes=parsed.get('nodes',())\n            raw=source.encode()\n\
+    \            plans=Ownership(raw,nodes,libraries,(seeks[f],seek_results[f])).plans()\
+    \ if not parsed.get('parse_error') else ([],set(),0)\n            if plans[0]:\n\
+    \                change=rewrite(raw,rows,items,*plans[:2],rust_syntax)\n   \
+    \             if change:\n                    source,rows,items,origins=change\n\
+    \                    out['ordinary_notes'].append((f,'ownership','Restored ordinary\
+    \ destruction for '+str(plans[2])+' non-owning Result or Error occurrences.'))\n\
+    \        out['ordinary_rust'].append((f,symbol,source))\n        out['ordinary_spans'].extend(rows)\n\
+    \        out['ordinary_items'].extend(items)\n        out['ordinary_origins'].extend(origins)\n\
+    \    return out\n"
+inputs:
+- base_fc_template
+- base_fc_value
+- closure_items
+- closure_rust
+- closure_spans
+- elf_dynamic_interpreter
+- elf_image_abi
+- library_function
+outputs:
+- ordinary_items
+- ordinary_notes
+- ordinary_origins
+- ordinary_rust
+- ordinary_spans
+pass: reconstruction
+vocabulary: []

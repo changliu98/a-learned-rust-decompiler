@@ -1,0 +1,84 @@
+control: imperative
+group: recovery candidates
+guideline: Recover unambiguous calls to the pinned Rust panic-in-cleanup and cannot-unwind
+  runtime entries. Their safe, zero-argument Rust declarations have no implicit
+  caller location. Link to the original symbol to preserve its exact non-unwinding
+  diagnostic and abort.
+implementation:
+  inputs:
+    asm_call_library:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_library_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_call_symbol:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: name
+      type: str
+    asm_call_symbol_conflict:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+  language: python
+  outputs:
+    tca_template:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: template
+      type: str
+  protocol: rlcrafter.relations.v1
+  source: "import json\nimport re\n\n# The pinned core declarations have Rust ABI,\
+    \ are safe and non-unwinding,\n# and receive no explicit or implicit Location\
+    \ argument.\nRUNTIME_ABORTS = {\n    'core::panicking::panic_in_cleanup',\n\
+    \    'core::panicking::panic_cannot_unwind',\n}\n\ndef transform(snapshot):\n\
+    \    symbols, libraries = {}, {}\n    for f,i,s in snapshot['asm_call_symbol']:\n\
+    \        symbols.setdefault((f,i),set()).add(s)\n    for f,i,s in snapshot['asm_call_library']:\n\
+    \        libraries.setdefault((f,i),set()).add(s)\n    conflicts = {tuple(row)\
+    \ for key in ('asm_call_symbol_conflict','asm_call_library_conflict')\n    \
+    \             for row in snapshot[key]}\n    out = []\n    for f,i,a,z,m in\
+    \ snapshot['asm_inst']:\n        site = f,i\n        candidates = libraries.get(site,\
+    \ set())\n        if (m != 'call' or site in conflicts or len(candidates) !=\
+    \ 1\n                or not candidates.issubset(RUNTIME_ABORTS) or len(symbols.get(site,\
+    \ ())) != 1):\n            continue\n        symbol = next(iter(symbols[site]))\n\
+    \        if re.fullmatch(r'_R[A-Za-z0-9_]+', symbol) is None:\n            continue\n\
+    \        # The declaration attests to this symbol's ABI. The call has the same\n\
+    \        # safety contract as its exact core definition, including any hooks.\n\
+    \        name = next(iter(candidates)).rsplit('::', 1)[-1]\n        template\
+    \ = ('({ unsafe extern \"Rust\" { #[link_name = ' + json.dumps(symbol) + ']\
+    \ '\n                    'safe fn ' + name + '() -> !; } ' + name + '() })')\n\
+    \        out.append((f,i,template))\n    return {'tca_template':out}\n"
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_inst
+outputs:
+- tca_template
+phase: compute
+role: analysis
+vocabulary: []

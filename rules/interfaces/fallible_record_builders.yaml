@@ -1,0 +1,801 @@
+control: fixpoint
+guideline: Recover fallible construction of initialized records from borrowed views,
+  mutable iterator calls and owned results. Check success and both residual paths
+  by following moves, individual output bytes, native adapters and the complete
+  declared layout. Model file and process writer calls only with their platform
+  type, resource catalog, I/O and control-flow evidence. Reconstruct register-pair
+  enum operations, nested discriminant predicates and complete owned record moves
+  from typed byte origins.
+implementation:
+  inputs:
+    asm_inst: relation
+    closure_origins: rust_emit_origin
+    constructed_origins: rust_emit_origin
+    declared_discriminant: relation
+    declared_field: relation
+    declared_param: relation
+    declared_result: relation
+    declared_signature: relation
+    declared_tag: relation
+    declared_type: relation
+    declared_type_arg: relation
+    declared_variant: relation
+    descriptor_origins: rust_emit_origin
+    enum_scalar_program: relation
+    fallible_builder_body: relation
+    fallible_iterator_factory: relation
+    fallible_owned_conversion: relation
+    file_idiom_origins: rust_emit_origin
+    function_plan_emit: function_plan_emit
+    function_plan_origin: function_plan_origin
+    local_fn_origins: rust_emit_origin
+    named_origins: rust_emit_origin
+    operand_items: rust_emit_item
+    operand_origins: rust_emit_origin
+    operand_rust: rust_source
+    operand_spans: rust_emit_span
+    ordinary_origins: rust_emit_origin
+    output_view_origins: rust_emit_origin
+    pattern_origins: rust_emit_origin
+    predicate_origins: rust_emit_origin
+    private_module_origins: rust_emit_origin
+    readable_origins: rust_emit_origin
+    slice_origins: rust_emit_origin
+    typed_value_leaf_body: relation
+    view_origins: rust_emit_origin
+    word_origins: rust_emit_origin
+  language: python
+  outputs:
+    builder_items: rust_emit_item
+    builder_notes: optimization_note
+    builder_origins: rust_emit_origin
+    builder_rust: rust_source
+    builder_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Reconstruct initialized aggregates from the actual movement of\
+    \ their active fields.\n\nPrivate adapters run on a byte-origin memory model.\
+    \ Unknown bytes can survive in\ninactive payloads and padding, but cannot choose\
+    \ control or initialize a field.\n\"\"\"\nimport re\nfrom collections import\
+    \ defaultdict\n\nclass Unresolved(Exception):\n    pass\n\ndef require(condition,message):\n\
+    \    if not condition:raise Unresolved(message)\n    return condition\n\ndef\
+    \ sole(values,description):\n    choices=set(values)\n    require(len(choices)==1,description)\n\
+    \    return next(iter(choices))\n\ndef number(n,size):\n    return tuple((n>>(8*i))&255\
+    \ for i in range(size))\n\ndef integer(value):\n    require(all(type(x) is int\
+    \ for x in value),'undefined integer or predicate')\n    return sum(b<<(8*i)\
+    \ for i,b in enumerate(value))\n\ndef origin(kind,size):\n    return tuple((kind,i)\
+    \ for i in range(size))\n\ndef pointer(area,off=0):\n    return origin(('address',area,off),8)\n\
+    \ndef address(word):\n    require(len(word)==8 and isinstance(word[0],tuple),'unproved\
+    \ address')\n    base=word[0][0]\n    require(isinstance(base,tuple) and len(base)==3\
+    \ and base[0]=='address' and word==origin(base,8),'mixed pointer bytes')\n \
+    \   return base[1:]\n\ndef displaced(word,offset):\n    area,old=address(word)\n\
+    \    return pointer(area,old+offset)\n\ndef unpack_program(doc):\n    code={}\n\
+    \    for line in doc.splitlines():\n        raw_pc,m,raw_next,symbol,*args=line.split('|')\n\
+    \        ops=[]\n        for arg in args:\n            kind,*parts=arg.split(',')\n\
+    \            if kind=='i':op=(kind,int(parts[0]),int(parts[1]))\n          \
+    \  elif kind=='r':op=(kind,parts[0],int(parts[1]))\n            elif kind=='m':op=(kind,parts[0],parts[1],int(parts[2]),int(parts[3]),int(parts[4]))\n\
+    \            else:raise Unresolved('unknown operand class')\n            ops.append(op)\n\
+    \        code[int(raw_pc)]=(m,ops,int(raw_next),symbol)\n    return code\n\n\
+    IDENT=r'[A-Za-z_][A-Za-z_0-9]*'\ndef local_type(name):\n    require(re.fullmatch(IDENT+r'(?:::'+IDENT+r')+',name),'unspellable\
+    \ nominal type')\n    return 'crate::'+name.split('::',1)[1]\n\nclass Layout:\n\
+    \    def __init__(self,s,f,meta):\n        self.types={t:(k,name,size,align)\
+    \ for t,k,name,size,align in s['declared_type']}\n        self.args={(t,j):arg\
+    \ for t,j,arg in s['declared_type_arg']}\n        self.fields=defaultdict(list)\n\
+    \        for t,j,name,child,off,w,_ in s['declared_field']:\n            self.fields[t].append((j,name,child,off,w))\n\
+    \        self.vars={(t,name):(j,child) for t,j,name,child in s['declared_variant']}\n\
+    \        tags={t:(off,w) for t,off,w in s['declared_tag']}\n        values={(t,j):n\
+    \ for t,j,n in s['declared_discriminant']}\n        self.typesig=sole((sig for\
+    \ g,sig in s['declared_signature'] if g==f),'calling signature')\n        params=sorted((j,n,t)\
+    \ for g,j,n,t,_ in s['declared_param'] if g==f)\n        require([j for j,n,t\
+    \ in params]==[0,1] and all(re.fullmatch(IDENT,n) for j,n,t in params),'two\
+    \ named parameters')\n        self.scalar,self.settings=params[0][1],params[1][1]\n\
+    \        self.scalar_ty=params[0][2];ptr=params[1][2]\n        require(self.types[self.scalar_ty][0]=='primitive'\
+    \ and self.types[self.scalar_ty][1] in ('u64','usize')\n                and\
+    \ self.types[ptr][0]=='&','word and shared-record ABI')\n        self.record_arg=self.args[ptr,0]\n\
+    \        self.settings_size=self.types[self.record_arg][2]; self.settings_type=local_type(self.types[self.record_arg][1])\n\
+    \        res=sole((t for g,t,_ in s['declared_result'] if g==f),'result layout')\n\
+    \        require(self.types[res][1].startswith('core::result::Result<'),'known\
+    \ Result layout')\n        ok_index,ok=self.vars[res,'Ok']; ei,err=self.vars[res,'Err']\n\
+    \        _,_,self.out,ok_off,ok_size=sole(self.fields[ok],'single Ok payload')\n\
+    \        _,_,box,self.error_offset,self.error_size=sole(self.fields[err],'single\
+    \ Err payload')\n        self.tag_off,self.tag_width=tags[res];self.error_tag=values[res,ei]\n\
+    \        self.out_size=self.types[res][2]\n        require((res,ok_index) not\
+    \ in values and ok_off==0 and self.out_size==ok_size and self.error_size==16\n\
+    \                and self.types[box][1].startswith('alloc::boxed::Box<dyn ')\
+    \ and self.types[self.out][0]=='struct',\n                'niche Result over\
+    \ complete record and boxed error')\n        self.result_fields=sorted(self.fields[self.out])\n\
+    \        require(all(re.fullmatch(IDENT,n) and 0<=d<d+w<=self.out_size for j,n,t,d,w\
+    \ in self.result_fields),\n                'incomplete named fields')\n    \
+    \    borrow_offset,self.verbose_off,self.reset_off,exhaust,msg,key,collision,filekey,offsets=meta\n\
+    \        self.exhaust,self.msg,self.key,self.collision,self.filekey=exhaust,msg,key,collision,filekey\n\
+    \        require(all(re.fullmatch(r'[A-Za-z][\\w-]*',k) for k in (exhaust,msg,key,collision,filekey)),'resource\
+    \ key spelling')\n        self.verbose=sole((n for j,n,t,d,w in self.fields[self.record_arg]\
+    \ if d==self.verbose_off and self.types[t][1]=='bool'),\n                  \
+    \        'conditional log field')\n        accesses=set(map(int,offsets.split(',')))\n\
+    \        def read_field(match):\n            return sole((n for j,n,t,d,w in\
+    \ self.fields[self.record_arg] if match(self.types[t][1])\n                \
+    \         and any(d<=a<d+w for a in accesses)),'a unique checked factory field')\n\
+    \        self.input_name=read_field(lambda n:n=='std::ffi::os_str::OsString')\n\
+    \        self.filter_name=read_field(lambda n:n.startswith('core::option::Option<alloc::string::String'))\n\
+    \        self.iterator,self.it_name,self.it_off,self.it_size=sole(\n       \
+    \     ((t,n,d,w) for j,n,t,d,w in self.result_fields if self.types[t][0]=='struct'\n\
+    \             and any(off==self.reset_off and self.types[leaf][1]=='bool' for\
+    \ _,_,leaf,off,_ in self.fields[t])\n             and sum(self.types[leaf][1]=='&std::ffi::os_str::OsStr'\
+    \ for _,_,leaf,_,_ in self.fields[t])>=2),\n            'mutable iterator local\
+    \ carried by value')\n        self.it_type=local_type(self.types[self.iterator][1])\n\
+    \        require(any(off==borrow_offset and w==16 and self.types[leaf][1]=='&std::ffi::os_str::OsStr'\n\
+    \                    for _,_,leaf,off,w in self.fields[self.iterator]),'borrowed\
+    \ view forwarded into iterator')\n        # The path and filter APIs below are\
+    \ public operations of the split\n        # platform module. Do not predict\
+    \ them for structurally similar enums\n        # in unrelated modules. The binary\
+    \ reader checks their two behaviors.\n        self.writer,self.writer_name,self.writer_size=sole(\n\
+    \            ((t,n,w) for j,n,t,d,w in self.result_fields if self.types[t][1]=='uu_split::platform::Writer'\n\
+    \             and (t,'File') in self.vars and (t,'Filter') in self.vars),'file\
+    \ and subprocess writer API')\n        self.writer_type=local_type(self.types[self.writer][1])\n\
+    \        payload=self.vars[self.writer,'File'][1];process=self.vars[self.writer,'Filter'][1]\n\
+    \        require(any(self.types[t][1]=='std::fs::File' for _,_,t,_,_ in self.fields[payload])\
+    \ and\n                any(any(self.types[ct][1]=='std::process::Child' for\
+    \ _,_,ct,_,_ in self.fields[t])\n                    for _,_,t,_,_ in self.fields[process]),'file\
+    \ and child ownership')\n        self.writer_align=self.types[self.writer][3]\n\
+    \        require(self.writer_align in (1,2,4,8),'writer alignment')\n      \
+    \  inner,inner_off=sole(((t,off) for _,_,t,off,w in self.fields[self.iterator]\
+    \ if t in tags and\n                             self.it_off+off+tags[t][0]==self.tag_off\
+    \ and tags[t][1]==self.tag_width),\n                            'shared active\
+    \ discriminant')\n        self.inner_tag=self.tag_off-self.it_off\n        self.valid_tags={values.get((inner,j))\
+    \ for (t,name),(j,child) in self.vars.items() if t==inner}\n        require(None\
+    \ not in self.valid_tags and 0<len(self.valid_tags)<=16 and self.error_tag not\
+    \ in self.valid_tags,\n                'complete valid success tags')\n\nclass\
+    \ Machine:\n    VOLATILE=('rax','rcx','rdx','rdi','rsi','r8','r9','r10','r11')\n\
+    \    SAVED=('rbx','rbp','r12','r13','r14','r15')\n    def __init__(self,layout,bodies,root,call_a,call_b,boxes,first_tag,outcome):\n\
+    \        self.ly=layout;self.bodies=bodies;self.root=root\n        self.call_a=call_a;self.call_b=call_b;self.boxes=boxes\n\
+    \        self.first_tag=first_tag;self.outcome=outcome;self.phase=0;self.did_box=False\n\
+    \        self.regs={r:origin(('caller',r),8) for r in self.SAVED}\n        self.regs.update(rdi=pointer('out'),rsi=origin('scalar',8),rdx=pointer('record'),rsp=pointer('stack'))\n\
+    \        self.memory={};self.flags=None;self.roles=defaultdict(set);self.count=0;self.args=None\n\
+    \    def read_mem(self,p,w):\n        area,d=address(p)\n        if area=='record':\n\
+    \            require(0<=d<=d+w<=self.ly.settings_size,'read outside declared\
+    \ input')\n            return tuple(('record-byte',i) for i in range(d,d+w))\n\
+    \        require(area in ('stack','out'),'unowned load')\n        return tuple(self.memory.get((area,i))\
+    \ for i in range(d,d+w))\n    def write_mem(self,p,v):\n        area,d=address(p)\n\
+    \        require(area=='stack' and -65536<d<=d+len(v)<=0 or\n              \
+    \  area=='out' and 0<=d<=d+len(v)<=self.ly.out_size,'store outside owned storage')\n\
+    \        for i,b in enumerate(v):self.memory[area,d+i]=b\n    def addr(self,op):\n\
+    \        _,base,index,scale,disp,w=op\n        require(base and not index,'unsupported\
+    \ addressing')\n        return displaced(self.get(base),disp)\n    def get(self,name):\n\
+    \        return self.regs.get(name,(None,)*(16 if name.startswith('xmm') else\
+    \ 8))\n    def val(self,op):\n        if op[0]=='r':return self.get(op[1])[:op[-1]]\n\
+    \        if op[0]=='i':return number(op[1],op[-1])\n        return self.read_mem(self.addr(op),op[-1])\n\
+    \    def set(self,op,v):\n        w=op[-1];require(w==len(v),'machine width\
+    \ mismatch')\n        if op[0]=='r':\n            if w<=2:v=v+self.get(op[1])[w:]\n\
+    \            if w==4:v=v+(0,)*4\n            self.regs[op[1]]=v\n        else:self.write_mem(self.addr(op),v)\n\
+    \    def clobber(self):\n        for r in list(self.regs):\n            if r\
+    \ in self.VOLATILE or r.startswith('xmm'):self.regs.pop(r)\n        self.flags=None\n\
+    \    def owner(self,target):\n        L=self.ly;dest=self.get('rdi');require(address(dest)[0]=='stack','fresh\
+    \ result storage')\n        if target==self.call_a:\n            require(self.phase==0,'repeated\
+    \ initialization')\n            words=self.get('rsi')+self.get('rdx')\n    \
+    \        require(all(isinstance(b,tuple) and b[0]=='record-byte' for b in words),'two-word\
+    \ borrowed input')\n            d=words[0][1];require(words==tuple(('record-byte',i)\
+    \ for i in range(d,d+16)),'borrowed argument lanes')\n            field=sole((n\
+    \ for _,n,t,off,w in L.fields[L.record_arg] if d==off+8 and w==24 and\n    \
+    \                    L.types[t][1]=='std::ffi::os_str::OsString'),'borrowed\
+    \ operating-system string')\n            area,off=address(self.get('rcx'));require(area=='record','borrowed\
+    \ construction settings')\n            config=sole((n for _,n,t,p,w in L.fields[L.record_arg]\
+    \ if p==off and L.types[t][0]=='struct'),\n                        'borrowed\
+    \ configuration projection')\n            self.args=(field,config);self.phase=1\n\
+    \            self.first=list(origin('new-owner',L.it_size))\n            if\
+    \ self.outcome!='first-error':\n                self.first[L.inner_tag:L.inner_tag+L.tag_width]=number(self.first_tag,L.tag_width)\n\
+    \                self.write_mem(dest,self.first)\n            else:\n      \
+    \          self.write_mem(displaced(dest,L.inner_tag),number(L.error_tag,L.tag_width))\n\
+    \                self.write_mem(displaced(dest,L.error_offset),origin('initial-error',L.error_size))\n\
+    \        else:\n            require(self.phase==1 and self.outcome!='first-error'\
+    \ and self.get('rsi')==pointer('record'),\n                    'second call\
+    \ receiver or order')\n            local=self.get('rdx')\n            require(address(local)[0]=='stack'\
+    \ and self.read_mem(local,L.it_size)==tuple(self.first),'borrowed live owner')\n\
+    \            a=address(local)[1];b=address(dest)[1]\n            require(a+L.it_size<=b\
+    \ or b+max(L.writer_align+L.writer_size,16)<=a,'call result aliases its argument')\n\
+    \            self.phase=2;self.write_mem(local,origin('advanced-owner',L.it_size))\n\
+    \            err=self.outcome=='second-error'\n            self.write_mem(dest,number(int(err),L.writer_align))\n\
+    \            if err:self.write_mem(displaced(dest,8),origin('pending-io-error',8))\n\
+    \            else:self.write_mem(displaced(dest,L.writer_align),origin('resource',L.writer_size))\n\
+    \        self.clobber()\n    def call(self,target,symbol,depth):\n        if\
+    \ target in (self.call_a,self.call_b):\n            self.owner(target);return\n\
+    \        if target in self.boxes:\n            require(self.phase==2 and self.outcome=='second-error'\
+    \ and self.get('rdi')==origin('pending-io-error',8)\n                    and\
+    \ not self.did_box,'owned conversion argument')\n            self.clobber();self.did_box=True\n\
+    \            self.regs['rax']=origin('converted-error',16)[:8];self.regs['rdx']=origin('converted-error',16)[8:]\n\
+    \            return\n        if symbol=='memcpy':\n            dst,src,n=self.get('rdi'),self.get('rsi'),integer(self.get('rdx'))\n\
+    \            require(0<n<=4096,'unbounded copy')\n            da,di=address(dst);sa,si=address(src)\n\
+    \            require(da!=sa or di+n<=si or si+n<=di,'overlapping memcpy')\n\
+    \            self.write_mem(dst,self.read_mem(src,n));self.clobber();self.regs['rax']=dst;return\n\
+    \        require(not symbol and target in self.bodies and depth<6,'unmodeled\
+    \ callee')\n        sp=self.get('rsp')\n        self.regs['rsp']=displaced(sp,-8)\n\
+    \        self.write_mem(self.regs['rsp'],origin(('return',depth),8))\n     \
+    \   self.execute(target,depth+1)\n        require(self.get('rsp')==displaced(sp,-8)\
+    \ and self.read_mem(self.get('rsp'),8)==origin(('return',depth),8),\n      \
+    \          'changed call frame')\n        self.regs['rsp']=sp\n    def execute(self,entry,depth=0):\n\
+    \        code=self.bodies[entry];pc=entry\n        while True:\n           \
+    \ self.count+=1;require(self.count<4096 and pc in code,'execution left known\
+    \ control flow')\n            m,a,n,symbol=code[pc]\n            if not depth:\n\
+    \                role='construct' if self.phase==0 or self.outcome=='first-error'\
+    \ else (\n                      'advance' if self.phase==1 or self.outcome=='second-error'\
+    \ else 'aggregate')\n                self.roles[pc].add(role)\n            if\
+    \ m=='ret':break\n            if m in ('mov','movabs','movups','movaps','movdqu','movdqa'):\n\
+    \                self.set(a[0],self.val(a[1]))\n            elif m=='movzx':\n\
+    \                v=self.val(a[1]);self.set(a[0],v+(0,)*(a[0][-1]-len(v)))\n\
+    \            elif m=='lea':self.set(a[0],self.addr(a[1]))\n            elif\
+    \ m in ('add','sub') and a[1][0]=='i':\n                self.set(a[0],displaced(self.val(a[0]),a[1][1]\
+    \ if m=='add' else -a[1][1]));self.flags=None\n            elif m=='xor' and\
+    \ a[0]==a[1]:\n                self.set(a[0],number(0,a[0][-1]));self.flags=True\n\
+    \            elif m=='and' and a[1][0]=='i':\n                v=integer(self.val(a[0]))&a[1][1];self.set(a[0],number(v,a[0][-1]));self.flags=v==0\n\
+    \            elif m in ('cmp','test'):\n                x,y=integer(self.val(a[0])),integer(self.val(a[1]))\n\
+    \                self.flags=(x==y) if m=='cmp' else (x&y)==0\n            elif\
+    \ m in ('cmove','cmovne','cmovz','cmovnz'):\n                require(self.flags\
+    \ is not None,'undefined conditional move')\n                if self.flags==(m\
+    \ in ('cmove','cmovz')):self.set(a[0],self.val(a[1]))\n            elif m in\
+    \ ('je','jne','jz','jnz'):\n                require(self.flags is not None and\
+    \ a[0][0]=='i','unproved branch')\n                if self.flags==(m in ('je','jz')):n=a[0][1]\n\
+    \            elif m=='jmp' and a[0][0]=='i':\n                require(a[0][1]\
+    \ in code,'external tail')\n                n=a[0][1]\n            elif m=='push':\n\
+    \                v=self.val(a[0]);self.regs['rsp']=displaced(self.get('rsp'),-8);self.write_mem(self.get('rsp'),v)\n\
+    \            elif m=='pop':\n                self.set(a[0],self.read_mem(self.get('rsp'),8));self.regs['rsp']=displaced(self.get('rsp'),8)\n\
+    \            elif m=='call' and a[0][0]=='i':self.call(a[0][1],symbol,depth)\n\
+    \            elif m!='nop':raise Unresolved('unmodeled operation '+m)\n    \
+    \        pc=n\n    def result(self):\n        self.execute(self.root)\n    \
+    \    L=self.ly\n        require(self.get('rsp')==pointer('stack') and all(self.get(r)==origin(('caller',r),8)\
+    \ for r in self.SAVED)\n                and self.get('rax')==pointer('out'),'return\
+    \ ABI or saved register')\n        if self.outcome!='ok':\n            first=self.outcome=='first-error'\n\
+    \            require(self.phase==(1 if first else 2) and self.did_box!=first,'error\
+    \ propagation or conversion order')\n            require(self.read_mem(pointer('out',L.tag_off),L.tag_width)==number(L.error_tag,L.tag_width)\
+    \ and\n                    self.read_mem(pointer('out',L.error_offset),L.error_size)==origin('initial-error'\
+    \ if first else\n                    'converted-error',L.error_size),'incomplete\
+    \ active error')\n            return None\n        require(self.phase==2 and\
+    \ not self.did_box,'unsatisfied resource initialization')\n        bindings=[]\n\
+    \        for _,name,t,off,w in L.result_fields:\n            v=self.read_mem(pointer('out',off),w)\n\
+    \            if t==L.iterator and v==origin('advanced-owner',w):value=L.it_name\n\
+    \            elif t==L.writer and v==origin('resource',w):value=L.writer_name\n\
+    \            elif t==L.scalar_ty and v==origin('scalar',8):value=L.scalar\n\
+    \            elif L.types[t][0]=='&' and L.args.get((t,0))==L.record_arg and\
+    \ v==pointer('record'):value=L.settings\n            elif L.types[t][1] in ('u8','u16','u32','u64','usize')\
+    \ and all(type(x) is int for x in v):value=str(integer(v))\n            else:raise\
+    \ Unresolved('unproved initialization of '+name)\n            bindings.append((name,value))\n\
+    \        return tuple(bindings)\n\ndef construct(s,f,symbol):\n    first_site,make,second_site,advance,*meta=sole((tuple(row[1:])\
+    \ for row in s['fallible_iterator_factory'] if row[0]==f),\n               \
+    \                                     'one fallible iterator pipeline')\n  \
+    \  bodies={entry:unpack_program(doc) for g,entry,doc in s['fallible_builder_body']\
+    \ if g==f}\n    boxed={entry for g,entry in s['fallible_owned_conversion'] if\
+    \ g==f}\n    layout=Layout(s,f,meta);roles=defaultdict(set);shapes=set();call_args=set()\n\
+    \    for tag in sorted(layout.valid_tags):\n        for outcome in ('ok','first-error','second-error'):\n\
+    \            path=Machine(layout,bodies,f,make,advance,boxed,tag,outcome)\n\
+    \            result=path.result()\n            if result:shapes.add(result)\n\
+    \            call_args.add(path.args)\n            for pc,seen in path.roles.items():roles[pc].update(seen)\n\
+    \    require(set(bodies[f])==set(roles),'unvisited target path')\n    roles[first_site]={'construct'};roles[second_site]={'advance'}\n\
+    \    fields=sole(shapes,'inconsistent success cases');prefix,config=sole(call_args,'inconsistent\
+    \ factory arguments')\n    # A helper reconstructed in the surrounding module\
+    \ keeps the filename's\n    # lifetime and its destructor inside the original\
+    \ fallible resource call.\n    signature=re.sub(r'\\bfn\\s+'+IDENT+r'\\s*\\\
+    (',lambda m:'fn '+symbol+'(',layout.typesig,count=1)\n    require(signature!=layout.typesig\
+    \ or re.search(r'\\bfn\\s+'+re.escape(symbol)+r'\\s*\\(',signature),'unusable\
+    \ signature')\n    state=layout.it_name; cfg=layout.settings\n    require(len({layout.scalar,cfg,state,layout.writer_name})==4,'shadowed\
+    \ constructor input')\n    helper='func_'+format(advance,'x')\n    body=[signature+'\
+    \ {',\n          '    let mut '+state+' = '+layout.it_type+'::new(&'+cfg+'.'+prefix+',\
+    \ &'+cfg+'.'+config+')?;',\n          '    let '+layout.writer_name+' = '+helper+'('+cfg+',\
+    \ &mut '+state+')?;',\n          '    Ok(Self {']\n    for name,value in fields:body.append('\
+    \        '+(name if name==value else name+': '+value)+',')\n    body+=['   \
+    \ })','}']\n    prefix_type=layout.writer_type.rsplit('::',1)[0]\n    code='\\\
+    n'.join(body)+'\\n\\n'\n    head= ('fn '+helper+'(settings: &'+layout.settings_type+',\
+    \ entries: &mut '+layout.it_type+\"<'_>)\"\n           +' -> ::std::io::Result<'+layout.writer_type+'>\
+    \ {')\n    extra=[head,'    use ::std::io::Write as _;','    use ::uucore::display::Quotable\
+    \ as _;',\n        '    let filename = entries.next().ok_or_else(|| {',\n  \
+    \      '        ::std::io::Error::other(::uucore::translate!(\"'+layout.exhaust+'\"\
+    ))','    })?;',\n        '    if settings.'+layout.verbose+' {',\n        '\
+    \        writeln!(::std::io::stdout(), \"{}\", ::uucore::translate!(\"'+layout.msg+'\"\
+    , \"'+layout.key+'\" => filename.quote()))?;',\n        '    }','    if '+prefix_type+'::paths_refer_to_same_file(&settings.'+layout.input_name+',\
+    \ &filename) {',\n        '        return Err(::std::io::Error::other(::uucore::translate!(\"\
+    '+layout.collision+'\", \"'+layout.filekey+'\" => filename.quote())));',\n \
+    \       '    }','    '+prefix_type+'::instantiate_current_writer(settings.'+layout.filter_name+'.as_deref(),\
+    \ &settings.'+\n        layout.input_name+', &filename, true)','}']\n    return\
+    \ code+'\\n'.join(extra)+'\\n',roles,helper\n\nORIGINS=('readable_origins','constructed_origins','view_origins','slice_origins','output_view_origins',\n\
+    \         'pattern_origins','descriptor_origins','named_origins','word_origins','local_fn_origins','closure_origins',\n\
+    \         'ordinary_origins','predicate_origins','private_module_origins','file_idiom_origins','operand_origins')\n\
+    \ndef place(s,f,symbol,output,roles,helper,old_spans,old_items,syntax):\n  \
+    \  pc_by_id={i:pc for ff,i,pc,w,m in s['asm_inst'] if ff==f}\n    plan=defaultdict(set)\n\
+    \    for ff,node,i in s['function_plan_origin']:\n        if ff==f:plan[node].update(roles.get(pc_by_id.get(i),()))\n\
+    \    previous=defaultdict(set)\n    for ff,node,st in s['function_plan_emit']:\n\
+    \        if ff==f:previous[st].update(plan.get(node,()))\n    for relation in\
+    \ ORIGINS:\n        next_roles=defaultdict(set)\n        for ff,st,old in s[relation]:\n\
+    \            if ff==f and previous.get(old):next_roles[st].update(previous[old])\n\
+    \        previous=next_roles\n    ast=syntax({'operation':'parse','source':output})\n\
+    \    require(not ast.get('parse_error'),'Rust parse failure')\n    old_id=sole((i\
+    \ for _,i,scope,_,_ in old_items if scope=='target'),'target item identity')\n\
+    \    items=[];ends=[]\n    for item in ast['items']:\n        a,b=item['start'],item['end']\n\
+    \        if item['name']==symbol:items.append((f,old_id,'target',a,b));ends.append(b)\n\
+    \        elif item['name']==helper:items.append((f,'callee:'+helper,'module',a,b))\n\
+    \        else:raise Unresolved('unexpected item')\n    end=sole(ends,'callable\
+    \ placement');require(len(items)==2,'helper placement')\n    anchors={};spans=[]\n\
+    \    for st in ast['statements']:\n        a,b=st['start'],st['end'];node='builder:'+str(a)+':'+str(b)\n\
+    \        spans.append((f,node,a,b))\n        if a<end:\n            value=output.encode()[a:b].decode()\n\
+    \            if value.startswith('let mut '):anchors['construct']=node\n   \
+    \         elif value.startswith('let '):anchors['advance']=node\n          \
+    \  elif value.startswith('Ok(Self {'):anchors['aggregate']=node\n    require(set(anchors)=={'construct','advance','aggregate'},'missing\
+    \ aggregate statements')\n    lineage=set()\n    for _,old,_,_ in old_spans:\n\
+    \        # Wrapper ABI scaffolding disappears into the complete typed return.\n\
+    \        # Child-body statements have no separate target instruction origins.\n\
+    \        for role in previous.get(old) or ('aggregate',):lineage.add((f,anchors[role],old))\n\
+    \    return spans,items,sorted(lineage,key=repr)\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    result={k:[] for k in ('builder_rust','builder_spans','builder_items','builder_origins','builder_notes')}\n\
+    \    for f,symbol,old in snapshot['operand_rust']:\n        rows=[r for r in\
+    \ snapshot['operand_spans'] if r[0]==f]\n        items=[r for r in snapshot['operand_items']\
+    \ if r[0]==f]\n        text=old;lineage=[(f,n,n) for _,n,_,_ in rows]\n    \
+    \    if len(items)==1 and any(r[0]==f for r in snapshot['fallible_iterator_factory']):\n\
+    \            try:\n                candidate,roles,helper=construct(snapshot,f,symbol)\n\
+    \                new_rows,new_items,new_links=place(snapshot,f,symbol,candidate,roles,helper,rows,items,rust_syntax)\n\
+    \                text,rows,items,lineage=candidate,new_rows,new_items,new_links\n\
+    \                result['builder_notes'].append((f,'fallible construction','Recovered\
+    \ both call boundaries, error conversions and the initialized return fields.'))\n\
+    \            except (Unresolved,IndexError,KeyError,ValueError) as err:\n  \
+    \              result['builder_notes'].append((f,'fallible construction','Incomplete\
+    \ builder evidence: '+str(err)))\n        scalar=[(doc,tabs) for g,doc,tabs\
+    \ in snapshot['enum_scalar_program'] if g==f]\n        leaf_docs=[doc for g,doc\
+    \ in snapshot['typed_value_leaf_body'] if g==f]\n        if (scalar or leaf_docs)\
+    \ and len(items)==1:\n            try:\n                expr=None\n        \
+    \        if scalar:\n                    doc,tabs=scalar[0]\n              \
+    \      rom={}\n                    for tab in filter(None,tabs.split('|')):\n\
+    \                        p,h=tab.split(',');rom.update((int(p)+j,b) for j,b\
+    \ in enumerate(bytes.fromhex(h)))\n                    try:\n              \
+    \          expr=enum_scalar_expression(LeafLayout(snapshot,f),unpack_program(doc),rom,f)\n\
+    \                    except (Unresolved,KeyError,IndexError,TypeError,ValueError):\n\
+    \                        if not leaf_docs:raise\n                doc=leaf_docs[0]\
+    \ if leaf_docs else scalar[0][0]\n                text,rows,items,lineage=typed_leaf(snapshot,f,symbol,doc,items,rows,rust_syntax,expr)\n\
+    \                result['builder_notes'].append((f,'typed leaf','Followed every\
+    \ initialized return field or feasible enum case.'))\n            except (Unresolved,IndexError,KeyError,ValueError,TypeError,StopIteration)\
+    \ as exc:\n                result['builder_notes'].append((f,'typed leaf','No\
+    \ complete typed leaf account: '+str(exc)))\n        result['builder_rust'].append((f,symbol,text));result['builder_spans'].extend(rows)\n\
+    \        result['builder_items'].extend(items);result['builder_origins'].extend(lineage)\n\
+    \    return result\n\nclass LeafTransfers(Machine):\n    \"\"\"Track opaque\
+    \ argument and pointer bytes. Only a proven integer can affect flags.\"\"\"\n\
+    \    ABI=('rdi','rsi','rdx','rcx','r8','r9')\n    def __init__(self,code):\n\
+    \        self.initialize_leaf(code)\n    def initialize_leaf(self,code):\n \
+    \       self.code=code\n        self.regs={r:origin(('caller',r),8) for r in\
+    \ self.SAVED}\n        self.regs['rsp']=pointer('stack')\n        self.values={};self.memory={};self.out_size=0\n\
+    \        self.zero=None;self.carry=None\n    def read_mem(self,p,w):\n     \
+    \   area,off=address(p)\n        if area in self.values:\n            data=self.values[area]\n\
+    \            require(0<=off<=off+w<=len(data),'outside typed argument')\n  \
+    \          return data[off:off+w]\n        self.check_area(area,off,w)\n   \
+    \     return tuple(self.memory.get((area,j)) for j in range(off,off+w))\n  \
+    \  def check_area(self,area,off,w):\n        require(area=='stack' and -128<=off<=off+w<=0\
+    \ or\n                area=='out' and 0<=off<=off+w<=self.out_size,'outside\
+    \ leaf private storage')\n    def write_mem(self,p,v):\n        area,off=address(p);self.check_area(area,off,len(v))\n\
+    \        for i,b in enumerate(v):self.memory[area,off+i]=b\n    def condition(self,cc):\n\
+    \        if cc in ('ae','b'):\n            require(self.carry is not None,'unknown\
+    \ carry');return self.carry==(cc=='b')\n        require(cc in ('z','e','nz','ne')\
+    \ and self.zero is not None,'unknown condition')\n        return self.zero==(cc\
+    \ in ('z','e'))\n    def run(self,entry):\n        pc=entry;seen=set()\n   \
+    \     while pc in self.code and pc not in seen:\n            seen.add(pc);m,a,n,_=self.code[pc]\n\
+    \            if m=='ret':\n                require(not a and self.get('rsp')==pointer('stack')\
+    \ and\n                        all(self.get(r)==origin(('caller',r),8) for r\
+    \ in self.SAVED),'leaf return ABI')\n                return\n            if\
+    \ m in ('mov','movabs','movups','movaps','movdqa','movdqu','movzx'):\n     \
+    \           v=self.val(a[1])\n                if m=='movzx':v+=number(0,a[0][-1]-len(v))\n\
+    \                self.set(a[0],v)\n            elif m=='lea':self.set(a[0],self.addr(a[1]))\n\
+    \            elif m=='xor' and a[0]==a[1]:\n                self.set(a[0],number(0,a[0][-1]));self.zero=True;self.carry=False\n\
+    \            elif m in ('test','cmp','and','sub','add'):\n                left,right=(self.val(op)\
+    \ for op in a);w=len(left)\n                y=integer(right)%(1<<(8*w))\n  \
+    \              if m in ('add','sub') and a[1][0]=='i' and left and isinstance(left[0],tuple):\n\
+    \                    self.set(a[0],displaced(left,a[1][1] if m=='add' else -a[1][1]));self.zero=self.carry=None\n\
+    \                else:\n                    x=integer(left)\n              \
+    \      v=x-y if m in ('sub','cmp') else x+y if m=='add' else x&y\n         \
+    \           self.carry=(x<y) if m in ('cmp','sub') else (v>=(1<<(8*w))) if m=='add'\
+    \ else False\n                    data=number(v,w);self.zero=not any(data)\n\
+    \                    if m not in ('test','cmp'):self.set(a[0],data)\n      \
+    \      elif m.startswith('cmov'):\n                v=self.val(a[1])\n      \
+    \          if self.condition(m[4:]):self.set(a[0],v)\n            elif m.startswith('set'):self.set(a[0],number(int(self.condition(m[3:])),1))\n\
+    \            elif m=='jmp' or m.startswith('j') and self.condition(m[1:]):\n\
+    \                require(a[0][0]=='i','indirect leaf branch');n=a[0][1]\n  \
+    \          elif m!='nop' and not m.startswith('j'):raise Unresolved('unknown\
+    \ leaf instruction '+m)\n            pc=n\n        raise Unresolved('leaf control\
+    \ flow did not return')\n\nclass LeafLayout:\n    def __init__(self,s,f):\n\
+    \        self.types={t:(k,name,w) for t,k,name,w,align in s['declared_type']}\n\
+    \        self.fields=defaultdict(list);self.arms=defaultdict(dict)\n       \
+    \ for t,j,n,c,o,w,_ in sorted(s['declared_field']):\n            self.fields[t].append((j,n,c,o,w))\n\
+    \        for t,j,n,a in s['declared_variant']:self.arms[t][n]=(j,a)\n      \
+    \  self.tag={t:(o,w) for t,o,w in s['declared_tag']}\n        self.disc={(t,j):v\
+    \ for t,j,v in s['declared_discriminant']}\n        self.args={(t,j):v for t,j,v\
+    \ in s['declared_type_arg']}\n        self.ps=sorted((j,n,t) for g,j,n,t,raw\
+    \ in s['declared_param'] if g==f)\n        self.out,self.ret=sole(((t,name)\
+    \ for g,t,name in s['declared_result'] if g==f),'result')\n        require(all(re.fullmatch(IDENT,n)\
+    \ for _,n,_ in self.ps),'argument names')\n    def live(self,t,depth=0):\n \
+    \       kind,name,w=self.types[t];require(0<w<=4096 and depth<12,'field footprint')\n\
+    \        if kind!='struct' or not self.fields[t]:return set(range(w))\n    \
+    \    keep=set()\n        for _,_,c,off,n in self.fields[t]:\n            if\
+    \ n:\n                require(n==self.types[c][2] and 0<=off<off+n<=w,'field\
+    \ layout')\n                keep.update(off+i for i in self.live(c,depth+1))\n\
+    \        return keep\n    def record(self,code,f):\n        fields=self.fields[self.out];w=self.types[self.out][2]\n\
+    \        require(self.types[self.out][0]=='struct' and 0<w<=4096 and 1<=len(fields)==len(self.ps)<=5\
+    \ and\n                sorted(c for _,_,c,_,_ in fields)==sorted(t for _,_,t\
+    \ in self.ps),'argument-built record')\n        require(re.fullmatch(IDENT+r'(?:::'+IDENT+r')*',self.ret),'record\
+    \ result spelling')\n        m=LeafTransfers(code)\n        indirect=w>16\n\
+    \        if indirect:\n            m.out_size=w;m.regs['rdi']=pointer('out')\n\
+    \        else:\n            lanes=sorted((off,width,self.types[t][1]) for _,_,t,off,width\
+    \ in fields)\n            require(w==16 and len(lanes)==2 and lanes[0][:2]==(0,8)\
+    \ and lanes[1][0]==8 and\n                    all(width in (1,2,4,8) and re.fullmatch(r'[ui](?:8|16|32|64|size)|bool|char',name)\n\
+    \                        for off,width,name in lanes),'two integer return lanes')\n\
+    \        slots=iter(m.ABI[int(indirect):]);sources={}\n        for j,n,t in\
+    \ self.ps:\n            kind,_,size=self.types[t];require(size>0,'unsized argument')\n\
+    \            data=origin(('param',j),size);sources[j]=data\n            reg=next(slots)\n\
+    \            if size>16:\n                m.values[j]=data;m.regs[reg]=pointer(j)\n\
+    \            elif size<=8 and kind in ('primitive','enum','&','&mut','*const','*mut'):\n\
+    \                m.regs[reg]=data+(None,)*(8-size)\n            else:\n    \
+    \            require(kind=='struct' and 8<size<=16 and len(self.fields[t])==2,'unsupported\
+    \ aggregate ABI')\n                pieces=sorted((off,sw) for _,_,_,off,sw in\
+    \ self.fields[t])\n                require(pieces[0][0]==0 and pieces[1][0]>=pieces[0][1]\
+    \ and all(sw in (1,2,4,8) for off,sw in pieces),\n                        'two\
+    \ scalar argument lanes')\n                for r,(off,sw) in zip((reg,next(slots)),pieces):\n\
+    \                    m.regs[r]=data[off:off+sw]+(None,)*(8-sw)\n        m.run(f)\n\
+    \        if indirect:\n            require(m.get('rax')==pointer('out'),'indirect\
+    \ result')\n        else:\n            for register,(off,width,_) in zip(('rax','rdx'),lanes):\n\
+    \                for i,v in enumerate(m.get(register)[:width]):m.memory['out',off+i]=v\n\
+    \        parts=[];used=set()\n        for _,field,t,off,width in fields:\n \
+    \           require(re.fullmatch(IDENT,field) and width==self.types[t][2],'named\
+    \ field')\n            live=self.live(t)\n            value=sole((name for j,name,pt\
+    \ in self.ps if t==pt and all(\n                m.memory.get(('out',off+i))==sources[j][i]\
+    \ for i in live)),'complete initialized field')\n            require(value not\
+    \ in used,'duplicated owned input');used.add(value)\n            parts.append('\
+    \        '+(field if field==value else field+': '+value)+',')\n        return\
+    \ self.ret+' {\\n'+'\\n'.join(parts)+'\\n    }'\n    def retag(self,code,f):\n\
+    \        require(len(self.ps)==2,'enum and flag')\n        (_,subject,t),(_,flag,bt)=self.ps\n\
+    \        require(t==self.out and self.types[t][0]=='enum' and self.types[bt][1]=='bool'\
+    \ and\n                self.tag[t]==(0,8) and self.types[t][2]==16 and 1<len(self.arms[t])<=12\
+    \ and\n                subject=='self' and self.ret=='Self','two-lane enum and\
+    \ boolean')\n        arms=self.arms[t];cases={};tags={}\n        for name,(j,vt)\
+    \ in arms.items():\n            _,field,c,off,w=sole(self.fields[vt],'one preserved\
+    \ payload')\n            require(re.fullmatch(IDENT,name) and field=='__0' and\
+    \ (off,w)==(8,8),'single tuple word')\n            tags[self.disc[t,j]]=(name,c)\n\
+    \        require(len(tags)==len(arms),'distinct direct tags')\n        for tag,(arm,c)\
+    \ in tags.items():\n            for bit in (0,1):\n                m=LeafTransfers(code);payload=origin('payload',8)\n\
+    \                m.regs.update(rdi=number(tag,8),rsi=payload,rdx=number(bit,4)+(None,)*4)\n\
+    \                m.run(f);out,c2=tags[integer(m.get('rax'))]\n             \
+    \   require(c==c2 and m.get('rdx')==payload,'preserved active payload')\n  \
+    \              cases[arm,bit]=out\n        parts=[]\n        for arm in sorted(arms):\n\
+    \            a,b=cases[arm,0],cases[arm,1]\n            if a==b==arm:continue\n\
+    \            for bit,value in ((1,b),(0,a)):\n                if value==arm:continue\n\
+    \                guard='' if a==b else ' if '+('' if bit else '!')+flag\n  \
+    \              parts.append('        Self::'+arm+'(value)'+guard+' => Self::'+value+'(value),')\n\
+    \                if not guard:break\n        if not parts:return subject\n \
+    \       return 'match '+subject+' {\\n'+'\\n'.join(parts)+'\\n        value\
+    \ => value,\\n    }'\n    def predicate(self,code,f):\n        require(len(self.ps)==1\
+    \ and self.types[self.out][1]=='bool','one enum predicate')\n        _,n,ref=self.ps[0];require(self.types[ref][0]=='&'\
+    \ and n=='self','borrowed enum receiver')\n        t=self.args[ref,0];kind,root,size=self.types[t]\n\
+    \        require(kind=='enum' and t in self.tag and 1<=len(self.arms[t])<=32,'tagged\
+    \ predicate')\n        parent=root.split('::')[0]\n        def result(data):\n\
+    \            m=LeafTransfers(code);m.values['input']=tuple(data);m.regs['rdi']=pointer('input');m.run(f)\n\
+    \            val=integer(m.get('rax')[:1]);require(val in (0,1),'returned bool');return\
+    \ val\n        def write_tag(data,et,j,base):\n            value=self.disc.get((et,j))\n\
+    \            if value is None:return\n            off,w=self.tag[et];require(0<=base+off<=base+off+w<=len(data),'discriminant\
+    \ bounds')\n            data[base+off:base+off+w]=number(value,w)\n        def\
+    \ pattern(arm,payload):\n            require(re.fullmatch(IDENT,arm),'variant\
+    \ identifier')\n            return 'Self::'+arm+(' { .. }' if payload else '')\n\
+    \        selected=[]\n        for arm,(j,vt) in self.arms[t].items():\n    \
+    \        fs=self.fields[vt];base=pattern(arm,fs);data=[None]*size\n        \
+    \    write_tag(data,t,j,0)\n            try:answer=result(data)\n          \
+    \  except Unresolved:\n                _,field,sub,off,width=sole(fs,'one nested\
+    \ enum')\n                require(field=='__0' and self.types[sub][0]=='enum'\
+    \ and sub in self.tag and\n                        self.types[sub][1].split('::')[0]==parent\
+    \ and re.fullmatch(IDENT+r'(?:::'+IDENT+r')+',self.types[sub][1]),\n       \
+    \                 'accessible nested tuple enum')\n                path=local_type(self.types[sub][1]);answers=[]\n\
+    \                for v,(i,vty) in self.arms[sub].items():\n                \
+    \    require((sub,i) in self.disc and re.fullmatch(IDENT,v),'explicit inner\
+    \ tags')\n                    inside=list(data);write_tag(inside,sub,i,off)\n\
+    \                    answers.append((result(inside),'Self::'+arm+'('+path+'::'+v+('\
+    \ { .. }' if self.fields[vty] else '')+')'))\n                require(answers,'nonempty\
+    \ inner enum')\n                if all(b for b,_ in answers):selected.append(base)\n\
+    \                else:selected.extend(p for b,p in answers if b)\n         \
+    \   else:\n                if answer:selected.append(base)\n        return 'matches!('+n+',\
+    \ '+' | '.join(selected)+')' if selected else 'false'\n\ndef typed_leaf(s,f,symbol,doc,items,rows,syntax,recovered=None):\n\
+    \    layout=LeafLayout(s,f);code=unpack_program(doc)\n    kind=layout.types[layout.out][0]\n\
+    \    if recovered is not None:expr=recovered\n    elif kind=='struct':expr=layout.record(code,f)\n\
+    \    elif kind=='enum':expr=layout.retag(code,f)\n    else:\n        try:expr=zero_field_expression(layout,code,f)\n\
+    \        except (Unresolved,KeyError,TypeError,IndexError,ValueError):expr=layout.predicate(code,f)\n\
+    \    sig=sole((v for g,v in s['declared_signature'] if g==f),'signature')\n\
+    \    header,count=re.subn(r'(\\bfn\\s+)'+IDENT+r'(\\s*\\()',lambda m:m[1]+symbol+m[2],sig,count=1)\n\
+    \    require(count==1 and len(items)==1,'single target item')\n    text=header+'\
+    \ {\\n    '+expr+'\\n}\\n'\n    ast=syntax({'operation':'parse','source':text})\n\
+    \    item=sole(((i['start'],i['end']) for i in ast.get('items',[]) if i['name']==symbol),'parsed\
+    \ target item')\n    require(len(ast['items'])==1 and len(ast['statements'])==1,'one\
+    \ typed return expression')\n    st=ast['statements'][0];node='typed-leaf-value'\n\
+    \    return text,[(f,node,st['start'],st['end'])],[(f,items[0][1],'target',*item)],[(f,node,old)\
+    \ for _,old,_,_ in rows]\n\n\nclass CaseScalar(LeafTransfers):\n    \"\"\"Propagate\
+    \ scalar expressions on a path whose discriminant is fixed.\"\"\"\n    def __init__(self,code,tables):\n\
+    \        self.initialize_leaf(code)\n        self.rom=tables\n        self.compare=None\n\
+    \        self.checked=set()\n        self.product_outcome=None\n        self.products_tested=set()\n\
+    \        self.overflow=None\n\n    def check_area(self,area,off,w):\n      \
+    \  _,sp=address(self.get('rsp'))\n        require(area=='stack' and sp-128<=off<=off+w<=0\
+    \ and sp>=-8192,'outside scalar frame')\n\n    def addr(self,op):\n        _,base,index,scale,disp,_=op\n\
+    \        off=disp+(integer(self.get(index))*scale if index else 0)\n       \
+    \ if not base:return pointer('rom',off)\n        value=self.get(base)\n    \
+    \    if all(type(x) is int for x in value):return pointer('rom',off+integer(value))\n\
+    \        return displaced(value,off)\n\n    def read_mem(self,p,w):\n      \
+    \  area,off=address(p)\n        if area=='rom':\n            require(all(off+j\
+    \ in self.rom for j in range(w)),'table access outside readonly data')\n   \
+    \         return tuple(self.rom[off+j] for j in range(w))\n        return super().read_mem(p,w)\n\
+    \n    def expr(self,data):\n        if all(type(x) is int for x in data):return\
+    \ ('const',integer(data))\n        require(data and isinstance(data[0],tuple)\
+    \ and data==origin(data[0][0],len(data)),\n                'combined unrelated\
+    \ scalar lanes')\n        return data[0][0]\n\n    def predicate(self,cc):\n\
+    \        if cc=='o':\n            require(self.overflow is not None,'missing\
+    \ multiply flags')\n            if self.product_outcome is not None:\n     \
+    \           self.products_tested.add(self.overflow)\n                return\
+    \ ('const',int(self.product_outcome))\n            return ('overflow',self.overflow)\n\
+    \        require(self.compare is not None,'flags without comparison')\n    \
+    \    left,right=self.compare\n        if left[0]==right[0]=='const':\n     \
+    \       x,y=left[1],right[1]\n            return ('const',int({'z':x==y,'e':x==y,'nz':x!=y,'ne':x!=y,'b':x<y,'ae':x>=y,\n\
+    \                                'a':x>y,'be':x<=y}[cc]))\n        require(cc\
+    \ in ('b','ae','a','be','e','ne'),'unmodeled scalar comparison')\n        return\
+    \ ('cmp',cc,left,right)\n\n    def run(self,entry):\n        pc=entry;seen=set()\n\
+    \        while pc in self.code and pc not in seen:\n            seen.add(pc);m,a,n,symbol=self.code[pc]\n\
+    \            if m in ('xor','cmp','test','and','add','sub'):\n             \
+    \   self.overflow=None\n            if m=='ret':\n                require(not\
+    \ a and self.get('rsp')==pointer('stack') and\n                        all(self.get(r)==origin(('caller',r),8)\
+    \ for r in self.SAVED),'return ABI')\n                return\n            if\
+    \ m in ('mov','movabs','movzx'):\n                v=self.val(a[1])\n       \
+    \         self.set(a[0],v+number(0,a[0][-1]-len(v)))\n            elif m=='lea':self.set(a[0],self.addr(a[1]))\n\
+    \            elif m=='xor' and a[0]==a[1]:\n                self.set(a[0],number(0,a[0][-1]));self.compare=(('const',0),('const',0))\n\
+    \            elif m in ('add','sub') and a[1][0]=='i' and self.val(a[0])==self.get('rsp')\
+    \ and a[0][:2]==('r','rsp'):\n                self.set(a[0],displaced(self.get('rsp'),(1\
+    \ if m=='add' else -1)*a[1][1]));self.compare=None\n            elif m in ('mul','imul'):\n\
+    \                require(a[0][-1]==8 and (m=='mul' and len(a)==1 or m=='imul'\
+    \ and len(a)==2),\n                        'unsigned word product')\n      \
+    \          x=self.expr(self.get('rax') if m=='mul' else self.val(a[0]))\n  \
+    \              y=self.expr(self.val(a[-1]))\n                expr=('product',x,y)\n\
+    \                if m=='mul':\n                    self.regs['rdx']=origin(('high',expr),8)\n\
+    \                    self.regs['rax']=origin(expr,8)\n                else:self.set(a[0],origin(expr,8))\n\
+    \                self.overflow=expr if m=='mul' else None\n                self.compare=None\n\
+    \            elif m=='call' and symbol=='bounded_word_product':\n          \
+    \      require(a[0][0]=='i' and a[0][1] in self.code,'decoded private leaf')\n\
+    \                left=self.expr(self.get('rdi'));right=self.expr(self.get('rsi'))\n\
+    \                result=None\n                for flag in (False,True):\n  \
+    \                  child=CaseScalar(self.code,self.rom)\n                  \
+    \  child.product_outcome=flag\n                    child.regs.update(rdi=origin(left,8),rsi=origin(right,8))\n\
+    \                    child.run(a[0][1])\n                    expr=child.expr(child.get('rax'))\n\
+    \                    require(not child.checked and len(child.products_tested)==1,'single\
+    \ unsigned overflow decision')\n                    product=next(iter(child.products_tested))\n\
+    \                    require(product[0]=='product' and set(product[1:])=={left,right}\
+    \ and\n                            (result is None or result==product) and\n\
+    \                            expr==(('const',(1<<64)-1) if flag else product),'saturating\
+    \ helper return')\n                    result=product\n                for reg\
+    \ in self.VOLATILE:self.regs.pop(reg,None)\n                self.regs['rax']=origin(('saturating_mul',*result[1:]),8)\n\
+    \                self.compare=self.overflow=None\n            elif m=='call'\
+    \ and symbol in ('unsigned_word_min','unsigned_word_max'):\n               \
+    \ x=self.expr(self.get('rdi'));y=self.expr(self.get('rsi'))\n              \
+    \  for reg in self.VOLATILE:self.regs.pop(reg,None)\n                self.regs['rax']=origin((symbol.split('_')[-1],x,y),8)\n\
+    \                self.compare=self.overflow=None\n            elif m in ('cmp','test','and','add','sub'):\n\
+    \                w=a[0][-1];left=self.val(a[0]);right=self.val(a[1])\n     \
+    \           if (m in ('add','sub') and a[1][0]=='i' and left and isinstance(left[0],tuple)\n\
+    \                    and isinstance(left[0][0],tuple) and left[0][0][0]=='address'):\n\
+    \                    v=displaced(left,(1 if m=='add' else -1)*a[1][1])\n   \
+    \                 self.set(a[0],v);self.compare=None\n                else:\n\
+    \                    x,y=self.expr(left),self.expr(right)\n                \
+    \    if m=='cmp':self.compare=(x,y)\n                    elif m in ('test','and'):\n\
+    \                        if x[0]==y[0]=='const':v=number(x[1]&y[1],w)\n    \
+    \                    elif x[0]=='cmp' and y==('const',1) and w==1:v=left\n \
+    \                       else:raise Unresolved('unmodeled symbolic bit operation')\n\
+    \                        self.compare=(self.expr(v),('const',0))\n         \
+    \               if m=='and':self.set(a[0],v)\n                    else:\n  \
+    \                      require(w==8 and m in ('add','sub'),'word arithmetic')\n\
+    \                        expr=('sum' if m=='add' else 'difference',x,y)\n  \
+    \                      self.set(a[0],origin(expr,w))\n                     \
+    \   # For subtraction the unsigned carry flag means a borrow.\n            \
+    \            self.compare=(x,y) if m=='sub' else None\n            elif m.startswith('cmov'):\n\
+    \                pred=self.predicate(m[4:])\n                if pred[0]=='const':\n\
+    \                    if pred[1]:self.set(a[0],self.val(a[1]))\n            \
+    \    else:\n                    _,cc,x,y=pred\n                    yes=self.expr(self.val(a[1]));no=self.expr(self.val(a[0]))\n\
+    \                    require(a[0][-1]==8 and cc in ('ae','b','a','be'),'unsigned\
+    \ select')\n                    if (cc=='ae' and (yes,no)==(('difference',x,y),('const',0))\
+    \ or\n                            cc=='b' and (no,yes)==(('difference',x,y),('const',0))):\n\
+    \                        value=('saturating_sub',x,y)\n                    else:\n\
+    \                        require((yes,no) in ((x,y),(y,x)),'select different\
+    \ from compared operands')\n                        smaller=(yes==x)==(cc in\
+    \ ('b','be'))\n                        value=('min' if smaller else 'max',x,y)\n\
+    \                    self.set(a[0],origin(value,8))\n            elif m.startswith('set'):\n\
+    \                pred=self.predicate(m[3:])\n                self.set(a[0],number(pred[1],1)\
+    \ if pred[0]=='const' else origin(pred,1))\n            elif m=='jmp':n=integer(self.val(a[0]))\n\
+    \            elif m.startswith('j'):\n                pred=self.predicate(m[1:])\n\
+    \                if pred[0]=='const':\n                    if pred[1]:n=a[0][1]\n\
+    \                else:\n                    if pred[0]=='overflow':\n      \
+    \                  require(self.overflow_exit(a[0][1],'mul'),'nonterminal product\
+    \ overflow')\n                        self.checked.add(pred[1])\n          \
+    \          else:\n                        _,cc,x,y=pred\n                  \
+    \      require(cc=='b','unsupported symbolic control')\n                   \
+    \     if x[0]=='sum' and y in x[1:] and self.overflow_exit(a[0][1],'add'):\n\
+    \                            self.checked.add(x)\n                        else:\n\
+    \                            require(self.overflow_exit(a[0][1],'sub'),'nonterminal\
+    \ borrow')\n                            self.checked.add(('difference',x,y))\n\
+    \            elif m!='nop':raise Unresolved('unexpected scalar instruction '+m)\n\
+    \            pc=n\n        raise Unresolved('incomplete scalar path')\n\n  \
+    \  def overflow_exit(self,pc,operation):\n        for _ in range(8):\n     \
+    \       m,a,n,symbol=self.code[pc]\n            if m=='call':return 'panic_const_'+operation+'_overflow'\
+    \ in symbol\n            if m not in ('mov','movabs','lea') or a[0][0]!='r':return\
+    \ False\n            pc=n\n        return False\n\ndef enum_scalar_expression(layout,code,tables,f):\n\
+    \    l=layout\n    if len(l.ps)==1:\n        (_,arg,ref),=l.ps\n        require(l.types[ref][0]=='&'\
+    \ and arg=='self','borrowed enum receiver')\n        t=l.args[ref,0]\n     \
+    \   require(l.types[t][0]=='enum' and l.types[l.out][1] in ('u8','u16','u32','u64','usize')\n\
+    \                and 0<l.types[t][2]<=512,'integer field projection')\n    \
+    \    groups=[]\n        for arm,(j,vt) in l.arms[t].items():\n            tag=l.disc[t,j];pos,w=l.tag[t];size=l.types[t][2]\n\
+    \            data=[None]*size;data[pos:pos+w]=number(tag,w);fields=l.fields[vt]\n\
+    \            require(re.fullmatch(IDENT,arm) and all(field=='__'+str(i) for\
+    \ i,field,_,_,_ in fields),\n                    'tuple variants')\n       \
+    \     for i,field,child,off,width in fields:\n                require(width>0\
+    \ and 0<=off<=off+width<=size,'payload bounds')\n                data[off:off+width]=origin(('tuple',i),width)\n\
+    \            vm=CaseScalar(code,tables);vm.regs['rdi']=pointer('subject');vm.values['subject']=tuple(data);vm.run(f)\n\
+    \            out=vm.get('rax')[:l.types[l.out][2]]\n            pick=sole((i\
+    \ for i,_,c,off,width in fields if c==l.out and\n                       out==origin(('tuple',i),width)),'return\
+    \ must copy one full active field')\n            pat='Self::'+arm+'('+', '.join('value'\
+    \ if i==pick else '_' for i,_,_,_,_ in fields)+')'\n            groups.append(pat)\n\
+    \        require(groups,'no feasible variants')\n        return 'match self\
+    \ {\\n        '+'\\n        | '.join(groups)+' => *value,\\n    }'\n\n    if\
+    \ len(l.ps)==2 and l.types[l.ps[1][2]][1] in ('u64','usize'):\n        return\
+    \ tagged_word_product(l,code,tables,f)\n    result_ty=l.types[l.out][1]\n  \
+    \  require(2<=len(l.ps)<=5 and result_ty in ('bool','usize','u64'),'enum and\
+    \ word result')\n    (_,subject,et),(_,record,ref)=l.ps[:2]\n    extra=l.ps[2:]\n\
+    \    require(all(l.types[t][1] in ('usize','u64') for _,_,t in extra),'word\
+    \ parameters')\n    require(l.types[ref][0]=='&' and l.types[et][2]==16 and\
+    \ l.tag[et]==(0,8),\n            'by-value discriminant, payload and shared\
+    \ record')\n    rt=l.args[ref,0];size=l.types[rt][2]\n    require(l.types[rt][0]=='struct'\
+    \ and 0<size<=2048,'bounded record')\n    input_bytes=[None]*size\n    for _,field,t,off,w\
+    \ in l.fields[rt]:\n        if w==8 and l.types[t][1] in ('u64','usize') and\
+    \ re.fullmatch(IDENT,field):\n            input_bytes[off:off+w]=origin(('field',record+'.'+field,l.types[t][1]),w)\n\
+    \    var='limit'\n    while var in {n for _,n,t in l.ps}:var+='_' \n    cases=[]\n\
+    \    def arms(t,path,wrapper='',depth=0):\n        require(depth<=1 and l.tag[t]==(0,8),'nested\
+    \ discriminant layout')\n        for arm,(j,vt) in l.arms[t].items():\n    \
+    \        require(re.fullmatch(IDENT,arm),'variant name')\n            name=path+arm\n\
+    \            tag=l.disc.get((t,j));fs=l.fields[vt]\n            if not fs:\n\
+    \                require(tag is not None,'fieldless niche');cases.append((tag,wrapper+name+(')'\
+    \ if wrapper else ''),None))\n                continue\n            _,field,c,off,w=sole(fs,'single\
+    \ active payload')\n            require(field=='__0','tuple payload')\n    \
+    \        if tag is None:\n                require(off==0 and w==16 and l.types[c][0]=='enum'\
+    \ and depth==0,'default arm uses nested discriminant')\n                arms(c,local_type(l.types[c][1])+'::',name+'(',1)\n\
+    \                continue\n            require(off==8 and w==8 and l.types[c][1]\
+    \ in ('u64','usize'),'unsigned word in second ABI lane')\n            cases.append((tag,wrapper+name+'('+var+')'+(')'\
+    \ if wrapper else ''),l.types[c][1]))\n    root=l.types[et][1]\n    arms(et,'::core::option::Option::'\
+    \ if root.startswith('core::option::Option<') else local_type(root)+'::')\n\
+    \    require(0<len(cases)<=32 and len(set(x[0] for x in cases))==len(cases),'complete\
+    \ distinct cases')\n    lines=[]\n    def cast(text,source,dest):\n        if\
+    \ source==dest:return text\n        require({source,dest}=={'usize','u64'},'incompatible\
+    \ word types')\n        return '('+text+' as '+dest+')'\n    def spell(x,checked,used):\n\
+    \        if x[0] in ('field','binding'):return x[1],x[2]\n        if x[0] in\
+    \ ('sum','difference','product','min','max','saturating_sub','cmp'):\n     \
+    \       lhs,rhs=x[-2:]\n            a,ty=spell(lhs,checked,used);b,t2=spell(rhs,checked,used)\n\
+    \            b=cast(b,t2,ty)\n            if x[0]=='cmp':\n                return\
+    \ a+' '+{'b':'<','ae':'>=','a':'>','be':'<=','e':'==','ne':'!='}[x[1]]+' '+b,'bool'\n\
+    \            if x[0] in ('min','max','saturating_sub'):return a+'.'+x[0]+'('+b+')',ty\n\
+    \            method={'sum':'add','difference':'sub','product':'mul'}[x[0]]\n\
+    \            if x in checked:\n                used.add(x)\n               \
+    \ return a+'.checked_'+method+'('+b+').expect(\"attempt to '+{'add':'add','sub':'subtract','mul':'multiply'}[method]+'\
+    \ with overflow\")',ty\n            return a+'.wrapping_'+method+'('+b+')',ty\n\
+    \        require(x in (('const',0),('const',1)) and result_ty=='bool','unspecified\
+    \ scalar literal')\n        return ('true' if x[1] else 'false'),'bool'\n  \
+    \  for tag,pattern,ty in cases:\n        vm=CaseScalar(code,tables);vm.regs.update(rdi=number(tag,8),rsi=origin(('binding',var,ty),8)\
+    \ if ty else (None,)*8,\n                                               rdx=pointer('record'))\n\
+    \        for reg,(_,name,t) in zip(('rcx','r8','r9'),extra):\n            vm.regs[reg]=origin(('binding',name,l.types[t][1]),8)\n\
+    \        vm.values['record']=tuple(input_bytes);vm.run(f)\n        used=set()\n\
+    \        expr,returned=spell(vm.expr(vm.get('rax')[:l.types[l.out][2]]),vm.checked,used)\n\
+    \        require(used==vm.checked,'unused trapping arithmetic')\n        expr=cast(expr,returned,result_ty)\n\
+    \        lines.append('        '+pattern+' => '+expr+',')\n    return 'match\
+    \ '+subject+' {\\n'+'\\n'.join(lines)+'\\n    }'\n\nclass ZeroFieldMachine(LeafTransfers):\n\
+    \    \"\"\"Interpret zero tests without assuming particular bits in a nonzero\
+    \ field.\"\"\"\n    def nonzero(self,word):\n        if all(type(v) is int for\
+    \ v in word):\n            return integer(word)!=0\n        require(word and\
+    \ isinstance(word[0],tuple),'unknown operand in zero test')\n        label,_=word[0]\n\
+    \        require(isinstance(label,tuple) and label[0]=='nonzero' and label[-1]==len(word)\n\
+    \                and word==origin(label,len(word)),'partial or mixed nonzero\
+    \ value')\n        return True\n\n    def run(self,entry):\n        pc=entry;seen=set()\n\
+    \        while pc in self.code and pc not in seen:\n            seen.add(pc);op,a,n,_=self.code[pc]\n\
+    \            if op=='ret':\n                require(not a and self.get('rsp')==pointer('stack')\
+    \ and\n                        all(self.get(r)==origin(('caller',r),8) for r\
+    \ in self.SAVED),'predicate ABI')\n                value=integer(self.get('rax')[:1])\n\
+    \                require(value in (0,1),'initialized boolean')\n           \
+    \     return bool(value)\n            if op in ('mov','movabs','movzx'):\n \
+    \               value=self.val(a[1]);self.set(a[0],value+number(0,a[0][-1]-len(value)))\n\
+    \            elif op=='lea':self.set(a[0],self.addr(a[1]))\n            elif\
+    \ op=='xor' and a[0]==a[1]:\n                self.set(a[0],number(0,a[0][-1]));self.zero=True\n\
+    \            elif op=='cmp' and a[1][0]=='i' and a[1][1]==0:self.zero=not self.nonzero(self.val(a[0]))\n\
+    \            elif op=='test' and a[0]==a[1]:self.zero=not self.nonzero(self.val(a[0]))\n\
+    \            elif op=='or':\n                left=self.nonzero(self.val(a[0]));right=self.nonzero(self.val(a[1]))\n\
+    \                w=a[0][-1];self.zero=not (left or right)\n                self.set(a[0],number(0,w)\
+    \ if self.zero else origin(('nonzero','union',w),w))\n            elif op=='and'\
+    \ and a[1][0]=='i' and a[1][1]==1:\n                value=integer(self.val(a[0]))&1;self.set(a[0],number(value,a[0][-1]));self.zero=not\
+    \ value\n            elif op in ('sete','setne','setz','setnz'):\n         \
+    \       self.set(a[0],number(int(self.condition(op[3:])),1))\n            elif\
+    \ op in ('je','jne','jz','jnz'):\n                if self.condition(op[1:]):n=a[0][1]\n\
+    \            elif op=='jmp' and a[0][0]=='i':n=a[0][1]\n            elif op!='nop':raise\
+    \ Unresolved('instruction outside zero predicate')\n            pc=n\n     \
+    \   raise Unresolved('incomplete predicate path')\n\ndef zero_field_expression(layout,code,f):\n\
+    \    _,param,ref=sole(layout.ps,'one predicate receiver')\n    require(layout.types[layout.out][1]=='bool'\
+    \ and layout.types[ref][0]=='&','shared record predicate')\n    record=layout.args[ref,0]\n\
+    \    require(layout.types[record][0]=='struct','record field predicate')\n \
+    \   width=layout.types[record][2]\n    fields=[(n,d,w) for _,n,t,d,w in layout.fields[record]\
+    \ if w in (1,2,4,8) and\n            re.fullmatch(r'(?:[ui](?:8|16|32|64|size))',layout.types[t][1])\
+    \ and re.fullmatch(IDENT,n)]\n    require(1<=len(fields)<=6 and 0<width<=512\
+    \ and\n            all(0<=d<d+w<=width for _,d,w in fields),'bounded integer\
+    \ fields')\n    outcomes={}\n    for mask in range(1<<len(fields)):\n      \
+    \  m=ZeroFieldMachine(code);data=[None]*width\n        for j,(name,off,w) in\
+    \ enumerate(fields):\n            data[off:off+w]=origin(('nonzero',name,w),w)\
+    \ if mask&(1<<j) else number(0,w)\n        m.values['record']=tuple(data);m.regs['rdi']=pointer('record')\n\
+    \        outcomes[mask]=m.run(f)\n    live=[i for i in range(len(fields)) if\
+    \ any(v!=outcomes[mask^(1<<i)] for mask,v in outcomes.items())]\n    require(live,'predicate\
+    \ depends on an integer field')\n    for accept in (True,False):\n        patterns={tuple(bool(mask&(1<<i))\
+    \ for i in live) for mask,v in outcomes.items() if v==accept}\n        if len(patterns)==1:\n\
+    \            values=next(iter(patterns))\n            return (' && ' if accept\
+    \ else ' || ').join(param+'.'+fields[i][0]+(' != 0' if bit==accept else ' ==\
+    \ 0')\n                                                        for i,bit in\
+    \ zip(live,values))\n    raise Unresolved('predicate requires nested boolean\
+    \ structure')\n\ndef tagged_word_product(layout,code,tables,f):\n    (_,subject,enum),(_,factor,word)=layout.ps\n\
+    \    result=layout.types[layout.out][1]\n    require(layout.types[enum][0]=='enum'\
+    \ and layout.types[enum][2]==16 and layout.tag[enum]==(0,8)\n            and\
+    \ layout.types[word][1]==result and result in ('u64','usize'),'two-word enum\
+    \ and scalar product')\n    binding='value'\n    while binding in (subject,factor):binding+='_'\n\
+    \    left=('binding',binding,result);right=('binding',factor,result)\n    def\
+    \ call(entry,registers):\n        answers=[]\n        for overflow in (False,True):\n\
+    \            vm=CaseScalar(code,tables)\n            vm.product_outcome=overflow\n\
+    \            vm.regs.update(registers)\n            vm.run(entry)\n        \
+    \    require(not vm.checked,'unexpected checked arithmetic on a product path')\n\
+    \            answers.append((vm.expr(vm.get('rax')),vm.products_tested))\n \
+    \       (plain,c0),(saturated,c1)=answers\n        if not c0 and not c1:\n \
+    \           require(plain==saturated,'unexplained split return')\n         \
+    \   return plain\n        require(c0==c1=={plain} and plain[0]=='product' and\
+    \ saturated==('const',(1<<64)-1),\n                'ordinary low product and\
+    \ all-ones high-product case')\n        return ('saturating_mul',*plain[1:])\n\
+    \    tag_set=set();lines=[]\n    typename='Self' if subject=='self' else local_type(layout.types[enum][1])\n\
+    \    for arm,(j,vt) in layout.arms[enum].items():\n        require(re.fullmatch(IDENT,arm)\
+    \ and layout.fields[vt]==[(0,'__0',layout.out,8,8)],\n                'one complete\
+    \ word in the active payload')\n        tag=layout.disc[enum,j]\n        require(tag\
+    \ not in tag_set,'distinct discriminants')\n        tag_set.add(tag)\n     \
+    \   expr=call(f,{'rdi':number(tag,8),'rsi':origin(left,8),'rdx':origin(right,8)})\n\
+    \        values={left:binding,right:factor}\n        if expr in values:body=values[expr]\n\
+    \        else:\n            require(expr[0]=='saturating_mul' and set(expr[1:])=={left,right},'product\
+    \ of the active inputs')\n            body=values[expr[1]]+'.saturating_mul('+values[expr[2]]+')'\n\
+    \        lines.append('        '+typename+'::'+arm+'('+binding+') => '+body+',')\n\
+    \    require(len(lines)>=2,'complete tagged control')\n    return 'match '+subject+'\
+    \ {\\n'+'\\n'.join(lines)+'\\n    }'\n"
+inputs:
+- asm_inst
+- closure_origins
+- constructed_origins
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_signature
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- descriptor_origins
+- enum_scalar_program
+- fallible_builder_body
+- fallible_iterator_factory
+- fallible_owned_conversion
+- file_idiom_origins
+- function_plan_emit
+- function_plan_origin
+- local_fn_origins
+- named_origins
+- operand_items
+- operand_origins
+- operand_rust
+- operand_spans
+- ordinary_origins
+- output_view_origins
+- pattern_origins
+- predicate_origins
+- private_module_origins
+- readable_origins
+- slice_origins
+- typed_value_leaf_body
+- view_origins
+- word_origins
+outputs:
+- builder_items
+- builder_notes
+- builder_origins
+- builder_rust
+- builder_spans
+pass: reconstruction
+vocabulary: []

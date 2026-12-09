@@ -1,0 +1,57 @@
+# Finite scalar domains: these are language/ISA facts, not program facts.
+ub_scalar_width(8).
+
+ub_scalar_width(16).
+
+ub_scalar_width(32).
+
+ub_scalar_width(64).
+
+ub_limit(8,255).
+
+ub_limit(16,65535).
+
+ub_limit(32,4294967295).
+
+# An unsigned bound describes the value, not its Rust storage type.
+scalar_unsigned_bound(F,N,W) :- rec_node(F,N,"const"), rec_value(F,N,"value",V), ub_limit(W,M), V >= 0, V <= M, not rec_unknown_node(F,N).
+
+scalar_unsigned_bound(F,N,W) :- rec_node(F,N,"unary"), rec_value(F,N,"op","trunc"), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"arg",0,_), not rec_unknown_node(F,N).
+
+scalar_unsigned_bound(F,N,CW) :- rec_node(F,N,"unary"), rec_value(F,N,"op","trunc"), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"arg",0,C), scalar_unsigned_bound(F,C,CW), CW < W, not rec_unknown_node(F,N).
+
+scalar_unsigned_bound(F,N,W) :- rec_node(F,N,"read_value"), rec_value(F,N,"captured_unsigned_width",W), ub_scalar_width(W), not rec_unknown_node(F,N).
+
+# Both operands and their evaluation remain; AND cannot introduce a one bit.
+scalar_unsigned_bound(F,N,CW) :- rec_node(F,N,"binary"), rec_value(F,N,"op","and"), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"lhs",0,L), rec_edge(F,N,"rhs",0,_), scalar_unsigned_bound(F,L,CW), CW < W, not rec_unknown_node(F,N).
+
+scalar_unsigned_bound(F,N,CW) :- rec_node(F,N,"binary"), rec_value(F,N,"op","and"), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"lhs",0,_), rec_edge(F,N,"rhs",0,R), scalar_unsigned_bound(F,R,CW), CW < W, not rec_unknown_node(F,N).
+
+# Every physical-width scalar AND also has its ordinary width bound. This
+# allows a narrow inner AND to carry a bound through a later wide operation.
+scalar_unsigned_bound(F,N,W) :- rec_node(F,N,"binary"), rec_value(F,N,"op","and"), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"lhs",0,_), rec_edge(F,N,"rhs",0,_), not rec_unknown_node(F,N).
+
+# Casting both operands to u64 preserves all low W bits. If either operand
+# is already bounded to W, AND clears every higher bit in the other operand.
+# Keep the physical width and every operand/node/origin; this is permission
+# for a wider evaluation intermediate only, not a source type or load proof.
+scalar_word_and(F,N) :- rec_node(F,N,"binary"), rec_value(F,N,"op","and"), rec_value(F,N,"width",W), ub_scalar_width(W), W < 64, rec_edge(F,N,"lhs",0,L), rec_edge(F,N,"rhs",0,_), scalar_unsigned_bound(F,L,CW), CW <= W, not rec_unknown_node(F,N).
+
+scalar_word_and(F,N) :- rec_node(F,N,"binary"), rec_value(F,N,"op","and"), rec_value(F,N,"width",W), ub_scalar_width(W), W < 64, rec_edge(F,N,"lhs",0,_), rec_edge(F,N,"rhs",0,R), scalar_unsigned_bound(F,R,CW), CW <= W, not rec_unknown_node(F,N).
+
+# OR and XOR can introduce any bit present in either operand. Their smaller
+# bound therefore requires independent bounds for both original operands.
+ub_union_bitwise("or").
+
+ub_union_bitwise("xor").
+
+scalar_unsigned_bound(F,N,W) :- rec_node(F,N,"binary"), rec_value(F,N,"op",Op), ub_union_bitwise(Op), rec_value(F,N,"width",W), ub_scalar_width(W), rec_edge(F,N,"lhs",0,_), rec_edge(F,N,"rhs",0,_), not rec_unknown_node(F,N).
+
+scalar_unsigned_bound(F,N,CW) :- rec_node(F,N,"binary"), rec_value(F,N,"op",Op), ub_union_bitwise(Op), rec_value(F,N,"width",W), ub_scalar_width(W), ub_scalar_width(CW), CW < W, rec_edge(F,N,"lhs",0,L), rec_edge(F,N,"rhs",0,R), scalar_unsigned_bound(F,L,LW), scalar_unsigned_bound(F,R,RW), LW <= CW, RW <= CW, not rec_unknown_node(F,N).
+
+# Preserve the existing one-sided AND proof. OR/XOR may widen only when
+# neither operand has a bit above the physical result width. No operand,
+# evaluation, origin, width annotation, or downstream flag fact changes.
+scalar_word_bitwise(F,N,"and") :- scalar_word_and(F,N).
+
+scalar_word_bitwise(F,N,Op) :- rec_node(F,N,"binary"), rec_value(F,N,"op",Op), ub_union_bitwise(Op), rec_value(F,N,"width",W), ub_scalar_width(W), W < 64, rec_edge(F,N,"lhs",0,L), rec_edge(F,N,"rhs",0,R), scalar_unsigned_bound(F,L,LW), scalar_unsigned_bound(F,R,RW), LW <= W, RW <= W, not rec_unknown_node(F,N).

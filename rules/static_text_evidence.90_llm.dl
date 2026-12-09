@@ -1,0 +1,71 @@
+ste_word_offset(0).
+
+ste_word_offset(8).
+
+ste_byte_offset(0).
+
+ste_byte_offset(1).
+
+ste_byte_offset(2).
+
+ste_byte_offset(3).
+
+ste_byte_offset(4).
+
+ste_byte_offset(5).
+
+ste_byte_offset(6).
+
+ste_byte_offset(7).
+
+# Decode only the complete descriptor domain proved by scalar recovery.
+# Descriptor bytes and their target must be immutable and relocation-free.
+ste_has_relr(F) :- capstone_entry(B,F), elf_link_section_type(19).
+
+# The finite request is materialized before the large input byte relation.
+ste_word_request(F,N,B,A,W,K,A + W + K) :- ste_entry(F,N,B,A), ste_word_offset(W), ste_byte_offset(K).
+
+ste_word_byte(F,N,B,A,W,K,V) :- ste_word_request(F,N,B,A,W,K,P), data_byte(B,P,V).
+
+ste_bad_byte(F,N,A) :- ste_word_byte(F,N,_,A,_,_,V), V < 0.
+
+ste_bad_byte(F,N,A) :- ste_word_byte(F,N,_,A,_,_,V), V > 255.
+
+ste_bad_byte(F,N,A) :- ste_word_byte(F,N,B,A,W,K,V), ste_word_byte(F,N,B,A,W,K,U), V != U.
+
+# Restrict both words to the engine's positive exact integer domain.
+# This is a conservative recovery bound, never truncation of an ELF pointer.
+ste_word(F,N,B,A,W,V) :- ste_word_byte(F,N,B,A,W,0,B0), ste_word_byte(F,N,B,A,W,1,B1), ste_word_byte(F,N,B,A,W,2,B2), ste_word_byte(F,N,B,A,W,3,B3), ste_word_byte(F,N,B,A,W,4,B4), ste_word_byte(F,N,B,A,W,5,B5), ste_word_byte(F,N,B,A,W,6,B6), ste_word_byte(F,N,B,A,W,7,B7), B7 < 32, not ste_bad_byte(F,N,A), V = B0 + shl(B1,8) + shl(B2,16) + shl(B3,24) + shl(B4,32) + shl(B5,40) + shl(B6,48) + shl(B7,56).
+
+ste_pair(F,N,B,A,P,L) :- ste_word(F,N,B,A,0,P), ste_word(F,N,B,A,8,L), P > 0.
+
+# A zero-length descriptor observes no bytes; a nonnull pointer is still required.
+ste_range(F,N,B,A,P,0) :- ste_pair(F,N,B,A,P,0).
+
+static_text_descriptor(F,N,A,D,P,L) :- ste_range(F,N,B,A,P,L), D = uuid("static.text.descriptor",F,B,A).
+
+static_text_range(F,D,P,L) :- static_text_descriptor(F,_,_,D,P,L).
+
+ste_text_request(F,D,B,0,P) :- static_text_range(F,D,P,L), L > 0, capstone_entry(B,F).
+
+ste_text_request(F,D,B,K + 1,P + 1) :- ste_text_request(F,D,B,K,P), static_text_range(F,D,_,L), K + 1 < L.
+
+static_text_byte(F,D,K,V) :- ste_text_request(F,D,B,K,P), data_byte(B,P,V).
+
+ste_has_descriptor(F,N,A) :- static_text_descriptor(F,N,A,_,_,_).
+
+# Consumers must require a text result for every member, never just one good arm.
+static_text_rejected(F,N,A,"descriptor is incomplete, outside readonly data, relocated, null, or outside the supported integer range") :- rec_stack_table_entry(F,N,_,A), rec_stack_table_read(F,N,_), not ste_has_descriptor(F,N,A).
+
+ste_entry(F,N,B,A) :- rec_stack_table_entry(F,N,B,A), rec_stack_table_read(F,N,_), capstone_entry(B,F), data_span(B,_,S,Z,false,true), A > 0, S <= A, Z >= 16, A <= S + Z - 16, not elf_readonly_span_relocated(B,S,Z), not ste_has_relr(F).
+
+ste_range(F,N,B,A,P,L) :- ste_pair(F,N,B,A,P,L), L > 0, data_span(B,_,S,Z,false,true), S <= P, P < S + Z, L <= Z, L <= S + Z - P, not elf_readonly_span_relocated(B,S,Z).
+
+# Request integer decomposition only for the independently decoded forms read by
+# the text-word consumers. Values remain opaque here: no arithmetic, byte test,
+# source-type choice, reachability filter, or selected-candidate dependency.
+static_integer_request(V) :- asm_inst(_,I,_,_,"cmp"), asm_op_imm(I,1,V).
+
+static_integer_request(V) :- asm_inst(_,I,_,_,"mov"), asm_op_imm(I,1,V).
+
+static_integer_request(V) :- asm_inst(_,I,_,_,"movabs"), asm_op_imm(I,1,V).

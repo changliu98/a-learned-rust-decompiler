@@ -1,0 +1,79 @@
+# The stage controls a stage may attach with control=, and a reconstruction
+# step's receipt.  The code is trusted Python in rlcrafter/steps/__init__.py
+# (fixpoint), rlcrafter/rulebase/imperative.py (imperative) and
+# rlcrafter/rulebase/rust_optimization.py (the reconstruction step).  The revision
+# hashes the control names, their version numbers and the reserved relation, never
+# the prose: a change to what a control does bumps its version here.  That is why
+# the control of a reconstruction step and its receipt keep the name optimization
+# (DESIGN 20.224).
+version: 1
+
+summary: >-
+  The stage controls: fixpoint, the default, evaluates a stage's rules to one
+  stratified fixpoint; imperative runs a learner-written Python
+  relation pass over declared typed tables; pass: reconstruction declares a
+  reconstruction step in Datalog or Python, which runs after emission and before
+  the oracle (control name optimization). optimization_receipt is reserved.
+
+prose: |-
+  No recovery stage ships. The learner adds, edits and deletes its own stages
+  through add_step, edit_step and delete_step, each with a phase
+  (contracts/resolve.yaml), declared inputs, outputs and dependencies, and
+  chooses each implementation and control; this contract supplies execution
+  mechanics, not recovery rules. A stage declares at most one control.
+
+  fixpoint, the default, evaluates the stage's rules to one stratified
+  fixpoint over the rows its declared inputs admit, landed in shared knowledge
+  when the stage completes.
+
+  imperative runs a learner-authored Python relation transformation
+  (contracts/imperative.md, protocols rlcrafter.relations.v1, v2 and v3) in place
+  of Datalog: it consumes immutable declared typed tables and atomically
+  publishes its declared output tables. It is an execution barrier and keeps
+  the stage's declared boundary and sole ownership of its outputs.
+
+  A reconstruction step (pass: reconstruction; pass: optimization in documents
+  published before DESIGN 20.224) uses rlcrafter.optimization.rust.v1 or v2 on the
+  complete Rust, wrappers and helpers included, after emission and before the
+  oracle. Its immutable snapshot holds rust_source, rust_emit_span,
+  rust_emit_item, the declared FunctionPlan evidence and every relation it
+  declares. The implementation declares its protocol, language, source and
+  input/output table bindings. Datalog clauses derive the output tables.
+  Python v1 calls optimize(snapshot) and Python v2 calls
+  optimize(snapshot, rust_syntax). Python relation v3 exposes the same syntax
+  service (contracts/rust_syntax.md). Each step supplies every declared output table. Several
+  steps form one chain ordered by their declared inputs. Output lands
+  atomically with optimization_receipt provenance, while the plan's coverage
+  and unknown report remain. add_reconstruction_step creates a step; edit_step
+  changes it; delete_step removes it. No implementation is seeded. See
+  contracts/reconstruction.md for the complete protocol.
+
+  optimization_receipt(input_sha256, implementation_sha256, output_sha256)
+  exists once per program and step execution: a reserved control fact that no
+  stage declares as an input, an output or vocabulary.
+
+controls:
+  fixpoint: >-
+    The default: the stage's rules evaluated to one stratified fixpoint over
+    the rows its declared inputs admit, landed in shared knowledge when the
+    stage completes.
+  optimization: >-
+    Execution of a learner-authored reconstruction step, declared with
+    pass: reconstruction (not control: optimization on a relation stage). It
+    runs after emission on the complete Rust, before the oracle, and
+    preserves its input evidence; see contracts/reconstruction.md.
+  imperative: >-
+    A learner-authored Python relation transformation in a recovery
+    stage. It consumes immutable declared typed tables and atomically
+    publishes declared output tables. It is an execution barrier and keeps the
+    stage's boundary and ownership checks. See contracts/imperative.md.
+
+reserved: optimization_receipt
+
+versions:
+  fixpoint: 1
+  optimization: 1
+  imperative: 1
+
+relations:
+  optimization_receipt: input_sha256 implementation_sha256 output_sha256

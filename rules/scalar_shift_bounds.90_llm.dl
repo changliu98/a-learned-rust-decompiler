@@ -1,0 +1,14 @@
+# An x86 shift executes at 32 bits or 64 bits. Smaller result widths keep their own bound too.
+msr_shift_threshold(8, 8).
+
+msr_shift_threshold(8, 32).
+
+msr_shift_threshold(16, 16).
+
+msr_shift_threshold(16, 32).
+
+msr_shift_threshold(32, 32).
+
+msr_shift_threshold(64, 64).
+
+machine_shift_below(F,N,T) :- range_shift_count_class(F,N,W,U), msr_shift_threshold(W,T), U < T.

@@ -1,0 +1,123 @@
+control: fixpoint
+guideline: Represent unsigned scalar comparisons with the declared operand type
+  when its value is preserved by a machine-width cast. Check binding scope, integer
+  width, literal range, source statements and item placements.
+implementation:
+  inputs:
+    declared_param: relation
+    declared_type: relation
+    named_items: rust_emit_item
+    named_rust: rust_source
+    named_spans: rust_emit_span
+  language: python
+  outputs:
+    word_items: rust_emit_item
+    word_notes: optimization_note
+    word_origins: rust_emit_origin
+    word_rust: rust_source
+    word_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover comparisons in the declared unsigned integer type.\"\"\"\
+    \nimport bisect\nimport re\nfrom collections import defaultdict\n\nUNSIGNED={'u8':8,'u16':16,'u32':32,'u64':64,'u128':128}\n\
+    IDENT=re.compile(rb'[a-zA-Z_][a-zA-Z_0-9]*')\nNUMBER=re.compile(rb'(0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|[0-9][0-9_]*)(u8|u16|u32|u64|u128|usize)')\n\
+    ASSOCIATED=re.compile(rb'(?:(?:::)?(?:std|core)::primitive::)?(?:[ui](?:8|16|32|64|128|size))::(?:MIN|MAX)')\n\
+    \ndef bounds(n):\n    return n['start'],n['end']\n\ndef comparison_edits(raw,nodes,target,declared,widths):\n\
+    \    children=defaultdict(list)\n    for n in nodes:children[n['parent']].append(n)\n\
+    \    def part(n):return raw[n['start']:n['end']]\n    def parts(n,category):\n\
+    \        return [x for x in children[n['handle']] if x['category']==category]\n\
+    \    def inner(n):\n        while n['kind'] in ('Paren','Group'):\n        \
+    \    a=parts(n,'Expr')\n            if len(a)!=1:return None\n            n=a[0]\n\
+    \        return n\n    def named(n):\n        return n is not None and n['kind']=='Path'\
+    \ and IDENT.fullmatch(part(n))\n    direct=sorted(children[target['handle']],key=lambda\
+    \ x:(x['start'],-x['end']))\n    args={};verified=set()\n    for j,p in enumerate(direct[:-1]):\n\
+    \        ty=direct[j+1]\n        if p['category']!='Pat' or ty['category']!='Type':continue\n\
+    \        name=part(p).strip();typ=part(ty).strip()\n        if (name in declared\
+    \ and typ==declared[name].encode() and\n                raw[p['end']:ty['start']].strip()==b':'\
+    \ and IDENT.fullmatch(name)):\n            args[name]=declared[name];verified.add(declared[name])\n\
+    \    if not args:return []\n    within=[n for n in nodes if target['start']<n['start']<target['end']]\n\
+    \    # Every considered name must denote the declared parameter. A competing\n\
+    \    # pattern (including a closure parameter) or local item prevents rewriting.\n\
+    \    # An item has a separate capture boundary. Arbitrary macro expansion or\n\
+    \    # an import can introduce a name that does not appear as a parsed pattern.\n\
+    \    items=[bounds(n) for n in within if n['category']=='Item']\n    for n in\
+    \ within:\n        if n['category']=='Item' and n['kind']=='Use':return []\n\
+    \        if n['kind']=='Macro' and not re.match(rb'\\s*::(?:core|std)::(?:panic|unreachable|assert|debug_assert)!\\\
+    s*[\\(\\[\\{]',part(n)):return []\n        if n['category']=='Item' and re.search(rb'\\\
+    b(?:type|struct|enum|union|mod)\\s+(?:u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size))\\\
+    b',part(n)):return []\n    counts=defaultdict(int)\n    for n in within:\n \
+    \       if n['category']=='Pat':\n            for word in IDENT.findall(part(n)):\n\
+    \                if word in args:counts[word]+=1\n    args={n:ty for n,ty in\
+    \ args.items() if counts[n]==1 and not re.search(\n          rb'\\b(?:const|static|fn|use)\\\
+    s+'+re.escape(n)+rb'\\b',part(target))}\n    def cast(n):\n        n=inner(n)\n\
+    \        if n is None or n['kind']!='Cast':return None\n        es,ts=parts(n,'Expr'),parts(n,'Type')\n\
+    \        if len(es)!=1 or len(ts)!=1:return None\n        try:ty=part(ts[0]).decode('ascii').strip()\n\
+    \        except UnicodeError:return None\n        return (inner(es[0]),ty,ts[0])\
+    \ if ty in widths else None\n    def param(c):\n        if c is None or not\
+    \ named(c[0]):return None\n        name=part(c[0]);src=args.get(name)\n    \
+    \    if src is None or src==c[1] or widths[src]>widths[c[1]]:return None\n \
+    \       return name,src\n    def rewrite(left,right):\n        c=cast(left);word=param(c)\n\
+    \        if word is None:return []\n        name,src=word;other=cast(right);arg=param(other)\n\
+    \        if arg and arg[1]==src and c[1]==other[1] and c[1] in verified:\n \
+    \           return [(left['start'],left['end'],name),(right['start'],right['end'],arg[0])]\n\
+    \        r=inner(right)\n        if r is None:return []\n        if r['kind']=='Lit':\n\
+    \            literal=NUMBER.fullmatch(part(r))\n            if not literal or\
+    \ literal[2].decode()!=c[1]:return []\n            digits=literal[1].replace(b'_',b'')\n\
+    \            base=0 if digits[:2] in (b'0x',b'0o',b'0b') else 10\n         \
+    \   if int(digits,base)>=(1<<widths[src]):return []\n            return [(left['start'],left['end'],name),(r['start'],r['end'],literal[1].rstrip(b'_'))]\n\
+    \        if (other and other[1]==c[1] and c[1] in verified and widths[src]==widths[c[1]]\
+    \ and other[0] is not None\n                and (other[0]['kind']=='Lit' or\
+    \ other[0]['kind']=='Path' and\n                     ASSOCIATED.fullmatch(re.sub(rb'\\\
+    s+',b'',part(other[0]))))):\n            return [(left['start'],left['end'],name),\n\
+    \                    (other[2]['start'],other[2]['end'],src.encode())]\n   \
+    \     return []\n    edits=[]\n    for n in within:\n        if n['category']!='Expr'\
+    \ or n['kind']!='Binary':continue\n        if any(a<=n['start'] and n['end']<=b\
+    \ for a,b in items):continue\n        expr=parts(n,'Expr')\n        if len(expr)!=2:continue\n\
+    \        left,right=expr\n        if raw[left['end']:right['start']].strip()\
+    \ not in (b'==',b'!=',b'<',b'>',b'<=',b'>='):continue\n        edits.extend(rewrite(left,right)\
+    \ or rewrite(right,left))\n    return edits\n\ndef remap(raw,edits,rows,items,syntax):\n\
+    \    edits=sorted(edits);parts=[];ends=[];deltas=[0];last=0\n    for lo,hi,replacement\
+    \ in edits:\n        if not last<=lo<hi<=len(raw):return None\n        parts.extend((raw[last:lo],replacement));last=hi\n\
+    \        ends.append(hi);deltas.append(deltas[-1]+len(replacement)-(hi-lo))\n\
+    \    parts.append(raw[last:]);source=b''.join(parts).decode()\n    def point(at):\n\
+    \        n=bisect.bisect_right(ends,at)\n        if n<len(edits) and edits[n][0]<at<edits[n][1]:raise\
+    \ ValueError('statement endpoint in operand')\n        return at+deltas[n]\n\
+    \    try:\n        moved=[(f,k,point(a),point(b)) for f,k,a,b in rows]\n   \
+    \     placements=[(f,k,scope,point(a),point(b)) for f,k,scope,a,b in items]\n\
+    \    except ValueError:return None\n    parsed=syntax({'operation':'parse','source':source})\n\
+    \    if (parsed.get('parse_error') or len(moved)!=len(parsed.get('statements',()))\
+    \ or\n            {(a,b) for _,_,a,b in moved}!={bounds(s) for s in parsed['statements']}\
+    \ or\n            {(a,b) for _,_,_,a,b in placements}!={bounds(s) for s in parsed['items']}):\n\
+    \        return None\n    return source,moved,placements\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    out={k:[] for k in ('word_rust','word_spans','word_items','word_origins','word_notes')}\n\
+    \    widths=dict(UNSIGNED);types={}\n    for ty,kind,name,size,_ in snapshot['declared_type']:\n\
+    \        if kind=='primitive' and (UNSIGNED.get(name)==8*size or name=='usize'\
+    \ and size in (2,4,8)):\n            if name=='usize':widths[name]=8*size\n\
+    \            types[ty]=name\n    for f,symbol,source in snapshot['named_rust']:\n\
+    \        rows=[r for r in snapshot['named_spans'] if r[0]==f]\n        items=[r\
+    \ for r in snapshot['named_items'] if r[0]==f]\n        declared={name.encode():types[ty]\
+    \ for fid,_,name,ty,_ in snapshot['declared_param'] if fid==f and ty in types}\n\
+    \        targets=[(a,b) for _,_,scope,a,b in items if scope=='target']\n   \
+    \     if declared and len(targets)==1 and ' as ' in source:\n            ast=rust_syntax({'operation':'ast','source':source})\n\
+    \            nodes=ast.get('nodes',());target=[n for n in nodes if n['category']=='Item'\
+    \ and n['kind']=='Fn' and bounds(n)==targets[0]]\n            if len(target)==1\
+    \ and not ast.get('parse_error'):\n                edits=comparison_edits(source.encode(),nodes,target[0],declared,widths)\n\
+    \                if edits:\n                    update=remap(source.encode(),edits,rows,items,rust_syntax)\n\
+    \                    if update:\n                        source,rows,items=update\n\
+    \                        out['word_notes'].append((f,'unsigned comparisons',str(len(edits)//2)+'\
+    \ comparisons use their declared unsigned operands directly.'))\n        out['word_rust'].append((f,symbol,source));out['word_spans'].extend(rows);out['word_items'].extend(items)\n\
+    \        out['word_origins'].extend((f,k,k) for _,k,_,_ in rows)\n    return\
+    \ out\n"
+inputs:
+- declared_param
+- declared_type
+- named_items
+- named_rust
+- named_spans
+outputs:
+- word_items
+- word_notes
+- word_origins
+- word_rust
+- word_spans
+pass: reconstruction
+vocabulary: []

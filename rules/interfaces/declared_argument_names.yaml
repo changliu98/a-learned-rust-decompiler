@@ -1,0 +1,138 @@
+control: fixpoint
+guideline: Recover declared names and inherent method receivers when every parameter
+  position and type agree, all references are identified, and neither shadowing
+  nor item placement changes binding behavior.
+implementation:
+  inputs:
+    declared_impl: relation
+    declared_param: relation
+    descriptor_items: rust_emit_item
+    descriptor_rust: rust_source
+    descriptor_spans: rust_emit_span
+  language: python
+  outputs:
+    named_items: rust_emit_item
+    named_notes: optimization_note
+    named_origins: rust_emit_origin
+    named_rust: rust_source
+    named_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover declared argument names after positional and lexical type\
+    \ checks.\"\"\"\nimport bisect\nimport re\nfrom collections import defaultdict\n\
+    \nIDENT=rb'[A-Za-z_][A-Za-z_0-9]*'\nKEYWORDS=set(b'as async await break const\
+    \ continue crate dyn else enum extern false fn for gen if impl in let loop match\
+    \ mod move mut pub ref return self Self static struct super trait true type\
+    \ unsafe use where while yield _'.split())\n\ndef range_of(n):\n    return n['start'],n['end']\n\
+    \ndef type_tokens(t):\n    return tuple(re.findall(rb'[A-Za-z_][A-Za-z_0-9]*|[0-9]+|::|[^\\\
+    s]',t))\n\nclass Parameters:\n    def __init__(self,raw,nodes):\n        self.raw=raw\n\
+    \        self.by={n['handle']:n for n in nodes}\n        self.kids=defaultdict(list)\n\
+    \        self.items={};self.safe_literals=[]\n        for n in nodes:\n    \
+    \        self.kids[n['parent']].append(n)\n            if (n['category'],n['kind'])==('Item','Fn'):\n\
+    \                self.items[range_of(n)]=n\n            if n['kind']=='Macro'\
+    \ and re.fullmatch(rb'::(?:std|core)::panic!\\(\\s*\"[^\"\\\\{}]*\"\\s*\\);?',self.part(n)):\n\
+    \                self.safe_literals.append(range_of(n))\n\n    def part(self,n):\n\
+    \        return self.raw[n['start']:n['end']]\n\n    def fn_parameters(self,target):\n\
+    \        kids=sorted(self.kids[target['handle']],key=lambda n:n['start'])\n\
+    \        params=[]\n        for pos,k in enumerate(kids):\n            if k['category']!='Pat':continue\n\
+    \            if pos+1==len(kids) or kids[pos+1]['category']!='Type':return None\n\
+    \            ty=kids[pos+1]\n            if self.raw[k['end']:ty['start']].strip()!=b':':return\
+    \ None\n            pat=re.fullmatch(rb'(?:mut\\s+)?('+IDENT+rb')',self.part(k))\n\
+    \            if not pat:return None\n            params.append((pat[1],k['start']+pat.start(1),self.part(ty),k['start'],ty['end']))\n\
+    \        return params\n\n    def fits(self,argument,decl,impl):\n        ty=argument[2]\n\
+    \        if decl[0]==b'self':\n            receiver=re.fullmatch(rb'\\s*(&\\\
+    s*(?:mut\\s+)?)self\\s*',decl[1])\n            if not receiver or not impl:return\
+    \ False\n            owner=re.fullmatch(rb'\\s*impl\\s+('+IDENT+rb')\\s*',impl)\n\
+    \            return bool(owner and type_tokens(ty) in (type_tokens(receiver[1])+(owner[1],),type_tokens(receiver[1])+(b'Self',)))\n\
+    \        param=re.fullmatch(rb'\\s*(?:mut\\s+)?'+re.escape(decl[0])+rb'\\s*:\\\
+    s*(.+)',decl[1],re.S)\n        return bool(param and type_tokens(param[1])==type_tokens(ty))\n\
+    \n    def nested_items(self,target):\n        # A function item has its own\
+    \ local namespace and cannot capture a local.\n        outer=[]\n        for\
+    \ k in sorted((n for n in self.by.values() if (n['category'],n['kind'])==('Item','Fn')\
+    \ and target['start']<n['start']<target['end']),key=lambda x:(x['start'],-x['end'])):\n\
+    \            if not outer or outer[-1][1]<=k['start']:outer.append(range_of(k))\n\
+    \        return outer\n\n    def occurrence_edits(self,target,nested,name,pos,new,receiver=False):\n\
+    \        if name==new or (new in KEYWORDS and not receiver) or not re.fullmatch(IDENT,new):return\
+    \ []\n        if not re.fullmatch(IDENT,name) or re.search(rb'\\bfn\\s+'+re.escape(name)+rb'\\\
+    b',self.part(target)):return []\n        def mentions(word):\n            return\
+    \ [target['start']+m.start() for m in re.finditer(rb'\\b'+re.escape(word)+rb'\\\
+    b',self.part(target))]\n        if any(not any(lo<=off<hi for lo,hi in self.safe_literals)\
+    \ for off in mentions(new)):return []\n        starts=[lo for lo,_ in nested]\n\
+    \        def internal(off):\n            i=bisect.bisect_right(starts,off)-1\n\
+    \            return i>=0 and off<nested[i][1]\n        # Reject any use that\
+    \ is not a simple lexical use of this binding.\n        required={off for off\
+    \ in mentions(name) if not internal(off)}\n        proven={pos}\n        for\
+    \ n in self.by.values():\n            if not target['start']<n['start']<target['end']\
+    \ or internal(n['start']):continue\n            if (n['category'],n['kind'])==('Expr','Path')\
+    \ and self.part(n)==name:\n                parent=self.by.get(n['parent'])\n\
+    \                in_field=False\n                while parent is not None and\
+    \ parent['category'] not in ('Stmt','Item'):\n                    if parent['kind']=='Struct'\
+    \ or parent['category']=='FieldValue':in_field=True;break\n                \
+    \    parent=self.by.get(parent['parent'])\n                if in_field:continue\n\
+    \                proven.add(n['start'])\n            elif n['category']=='Pat'\
+    \ and not receiver:\n                m=re.fullmatch(rb'(?:mut\\s+)?'+re.escape(name),self.part(n))\n\
+    \                parent=self.by.get(n['parent'])\n                if not m or\
+    \ not parent or (parent['category'],parent['kind'])!=('Stmt','Local'):continue\n\
+    \                expressions=[c for c in self.kids[parent['handle']] if c['category']=='Expr']\n\
+    \                if len(expressions)!=1 or not re.search(rb'\\b'+re.escape(name)+rb'\\\
+    b',self.part(expressions[0])):continue\n                proven.add(n['end']-len(name))\n\
+    \        if required!=proven:return []\n        return [(off,off+len(name),new)\
+    \ for off in sorted(proven)]\n\n    def rewrite(self,target,decl,impl):\n  \
+    \      parameters=self.fn_parameters(target)\n        if parameters is None\
+    \ or len(parameters)!=len(decl):return [],0\n        if not all(self.fits(a,b,impl)\
+    \ for a,b in zip(parameters,decl)):return [],0\n        if len(set(a[0] for\
+    \ a in decl))!=len(decl):return [],0\n        nested=self.nested_items(target)\n\
+    \        edits=[];count=0\n        for index,((old,pos,_,lo,hi),(new,decl_text))\
+    \ in enumerate(zip(parameters,decl)):\n            receiver=new==b'self'\n \
+    \           if receiver and (index!=0 or lo!=pos or not impl):continue\n   \
+    \         changes=self.occurrence_edits(target,nested,old,pos,new,receiver)\n\
+    \            if changes:\n                if receiver:\n                   \
+    \ changes=[change for change in changes if change[0]!=pos]\n               \
+    \     changes.append((lo,hi,decl_text.strip()))\n                edits.extend(changes);count+=1\n\
+    \        return edits,count\n\ndef remap(source,edits,rows,items,syntax):\n\
+    \    edits=sorted(edits)\n    parts=[];ends=[];deltas=[0];last=0\n    for lo,hi,new\
+    \ in edits:\n        if not 0<=last<=lo<hi<=len(source):return None\n      \
+    \  parts.extend((source[last:lo],new));last=hi\n        ends.append(hi);deltas.append(deltas[-1]+len(new)-(hi-lo))\n\
+    \    parts.append(source[last:]);new=b''.join(parts).decode()\n    def point(x):\n\
+    \        index=bisect.bisect_right(ends,x)\n        if index<len(edits) and\
+    \ edits[index][0]<x<edits[index][1]:raise ValueError()\n        return x+deltas[index]\n\
+    \    try:\n        updated=[(f,k,point(a),point(b)) for f,k,a,b in rows]\n \
+    \       places=[(f,k,s,point(a),point(b)) for f,k,s,a,b in items]\n    except\
+    \ ValueError:return None\n    parsed=syntax(dict(operation='parse',source=new))\n\
+    \    if (parsed.get('parse_error') or len(updated)!=len(parsed.get('statements',[]))\
+    \ or\n            {(a,b) for _,_,a,b in updated}!={range_of(n) for n in parsed['statements']}\
+    \ or\n            {(a,b) for _,_,_,a,b in places}!={range_of(n) for n in parsed['items']}):return\
+    \ None\n    return new,updated,places\n\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    result={key:[] for key in ('named_rust','named_spans','named_items','named_origins','named_notes')}\n\
+    \    for f,symbol,source in snapshot['descriptor_rust']:\n        rows=[r for\
+    \ r in snapshot['descriptor_spans'] if r[0]==f]\n        items=[r for r in snapshot['descriptor_items']\
+    \ if r[0]==f]\n        decl=sorted((idx,name.encode(),arg.encode()) for fid,idx,name,_,arg\
+    \ in snapshot['declared_param'] if fid==f)\n        impls=[header.encode() for\
+    \ fid,kind,header in snapshot['declared_impl'] if fid==f and kind=='inherent']\n\
+    \        targets=[(lo,hi) for _,_,scope,lo,hi in items if scope=='target']\n\
+    \        if len(targets)==1 and decl and [d[0] for d in decl]==list(range(len(decl))):\n\
+    \            ast=rust_syntax(dict(operation='ast',source=source))\n        \
+    \    if not ast.get('parse_error'):\n                view=Parameters(source.encode(),ast['nodes'])\n\
+    \                target=view.items.get(targets[0])\n                if target:\n\
+    \                    edits,count=view.rewrite(target,[d[1:] for d in decl],impls[0]\
+    \ if len(impls)==1 else None)\n                    if edits:\n             \
+    \           update=remap(source.encode(),edits,rows,items,rust_syntax)\n   \
+    \                     if update:\n                            source,rows,items=update\n\
+    \                            result['named_notes'].append((f,'declared argument\
+    \ names',str(count)+' positional parameters agree with their declarations and\
+    \ have capture-free names.'))\n        result['named_rust'].append((f,symbol,source));result['named_spans'].extend(rows)\n\
+    \        result['named_items'].extend(items);result['named_origins'].extend((f,k,k)\
+    \ for _,k,_,_ in rows)\n    return result\n"
+inputs:
+- declared_impl
+- declared_param
+- descriptor_items
+- descriptor_rust
+- descriptor_spans
+outputs:
+- named_items
+- named_notes
+- named_origins
+- named_rust
+- named_spans
+pass: reconstruction
+vocabulary: []

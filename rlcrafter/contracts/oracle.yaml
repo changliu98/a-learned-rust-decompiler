@@ -1,0 +1,40 @@
+# The oracle's contract: what check and try_oracle publish into a function's
+# knowledge after its candidate is compiled and run.  Every relation here is
+# reserved.  The revision hashes the published relations with their columns,
+# never the prose.
+version: 1
+
+summary: >-
+  What check and try_oracle publish after the candidate is compiled and run:
+  oracle_compile, oracle_compile_diagnostic, oracle_instrument and oracle_run.
+  query_facts and trace_fact read them; no rule derives one.
+
+prose: |-
+  The oracle is trusted code that judges what the assembler spelled, at every
+  level that holds rows (DESIGN 7.8). The toolchain's rustc, the one that built the corpus, compiles the
+  level's emission with the reference's -C opt-level, -C overflow-checks and
+  -C debug-assertions, so + means the same thing on both sides; the
+  function's unit tests run through a Rust harness compiled by the same
+  rustc, which makes a typed direct call to the recovered func_<hex>. Identical
+  types and explicit equal-width signed/unsigned integer value adapters are
+  supported; other bridges are refused before execution. No function-pointer
+  transmute or register count establishes ABI compatibility. Source-level tests
+  and binary ABI replacement are different claims (DESIGN 20.4). rustc's JSON
+  diagnostics are decoded into the owning function's own line numbering,
+  warnings included. A warning never blocks: the candidate compiles, the
+  warning reaches the agent as an issue, and it counts in lint density.
+
+  After a check the oracle publishes, into each function's own knowledge
+  base: oracle_compile for the unit's compile; oracle_compile_diagnostic for
+  each diagnostic, keeping its index in the whole report; oracle_instrument for
+  each row of every instrument (the unit tests are the instrument the gate
+  reads); and oracle_run for the run's verdict. The columns are those rlcrafter/oracle.py publishes;
+  the Rust oracle (milestone M3) keeps the names. These rows describe a
+  program that exists only after the fixed point and the assembler have run,
+  so no rule may state, derive or own one.
+
+published:
+  oracle_compile: status compiler returncode ir_path stderr_path
+  oracle_compile_diagnostic: index severity file line column message option
+  oracle_instrument: instrument function verdict cases elapsed_ms reason
+  oracle_run: verdict source directory

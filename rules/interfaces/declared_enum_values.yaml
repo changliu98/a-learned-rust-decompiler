@@ -1,0 +1,199 @@
+control: imperative
+group: source type hypotheses
+guideline: Retain complete explicit fieldless enum tag maps and source parameter
+  spelling, beside the primitive parameter types and exact result spelling. No niches,
+  payloads, read, predicate, branch, initialized-value claim or instruction origin
+  is supplied. A consumer must prove a corresponding offset-zero raw tag read and
+  every use before replacing it with typed variant patterns; Copy is checked by
+  Rust, never inferred from layout.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+  language: python
+  outputs:
+    dev_enum:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+    dev_option_payload:
+    - name: owner
+      type: scalar
+    - name: some
+      type: scalar
+    dev_result_payload:
+    - name: owner
+      type: scalar
+    - name: ok
+      type: scalar
+    - name: error
+      type: scalar
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Complete fieldless-enum metadata, without a read or behavior claim.\"\
+    \"\"\nimport re\n\nIDENT = r'[A-Za-z_][A-Za-z_0-9]*'\nPATH = r'(?:::)?(?:r#)?'\
+    \ + IDENT + r'(?:::(?:r#)?' + IDENT + r')*'\nPRIMITIVES = {'bool': 1, 'u8':\
+    \ 1, 'i8': 1, 'u16': 2, 'i16': 2,\n              'u32': 4, 'i32': 4, 'f32':\
+    \ 4, 'char': 4, 'u64': 8,\n              'i64': 8, 'usize': 8, 'isize': 8, 'f64':\
+    \ 8,\n              'u128': 16, 'i128': 16}\nKEYWORDS = set('abstract as async\
+    \ await become box break const continue crate do dyn else enum extern false\
+    \ final fn for gen if impl in let loop macro match mod move mut override priv\
+    \ pub ref return self Self static struct super trait true try type typeof union\
+    \ unsafe unsized use virtual where while yield'.split())\n\n\ndef transform(snapshot,\
+    \ binary=None):\n    output = {'dev_enum': [], 'dev_option_payload': [], 'dev_result_payload':\
+    \ []}\n    types = {r[0]: tuple(r[1:]) for r in snapshot.get('declared_type',\
+    \ ())}\n\n    def grouped(name):\n        result = {}\n        for key, *row\
+    \ in snapshot.get(name, ()):\n            result.setdefault(key, []).append(tuple(row))\n\
+    \        return result\n\n    args, fields = grouped('declared_type_arg'), grouped('declared_field')\n\
+    \    variants, tags = grouped('declared_variant'), grouped('declared_tag')\n\
+    \    standard_enum_payloads(types, args, variants, fields, output)\n    values\
+    \ = grouped('declared_discriminant')\n    params, results = grouped('declared_param'),\
+    \ grouped('declared_result')\n\n    def identifier(name):\n        if re.fullmatch(IDENT,\
+    \ name) is None or name in ('self', 'Self', 'super', 'crate'):\n           \
+    \ raise ValueError('unsupported variant spelling')\n        return ('r#' if\
+    \ name in KEYWORDS else '') + name\n\n    for function, rows in params.items():\n\
+    \        try:\n            rows = sorted(rows)\n            if ([r[0] for r\
+    \ in rows] != list(range(len(rows)))\n                    or len(results.get(function,\
+    \ ())) != 1):\n                continue\n            parameter_types, enum_parameters\
+    \ = [], []\n            for index, name, node, text in rows:\n             \
+    \   kind, canonical, size, align = types[node]\n                if kind == 'primitive'\
+    \ and PRIMITIVES.get(canonical) == size:\n                    parameter_types.append(canonical)\n\
+    \                    continue\n                match = re.fullmatch(r'(?:mut\\\
+    s+)?(?:r#)?' + re.escape(name) + r'\\s*:\\s*(' + PATH + r')', text.strip())\n\
+    \                if (kind != 'enum' or node in args or fields.get(node)\n  \
+    \                      or re.fullmatch(PATH, canonical) is None or match is\
+    \ None\n                        or len(tags.get(node, ())) != 1):\n        \
+    \            raise ValueError('unsupported nonprimitive parameter')\n      \
+    \          offset, width = tags[node][0]\n                vr, dr = sorted(variants.get(node,\
+    \ ())), sorted(values.get(node, ()))\n                if (offset != 0 or width\
+    \ not in (1, 2, 4, 8) or size != width\n                        or align !=\
+    \ width or not vr\n                        or [r[0] for r in vr] != list(range(len(vr)))\n\
+    \                        or [r[0] for r in dr] != [r[0] for r in vr]\n     \
+    \                   or any(r[2] != 0 for r in vr)\n                        or\
+    \ len({r[1] for r in vr}) != len(vr)\n                        or len({r[1] for\
+    \ r in dr}) != len(dr)\n                        or any(not 0 <= r[1] < 1 <<\
+    \ (8 * width) for r in dr)):\n                    raise ValueError('incomplete,\
+    \ payload-bearing or niche enum')\n                spelling = match[1]\n   \
+    \             parameter_types.append(spelling)\n                enum_parameters.append((index,\
+    \ spelling, width,\n                    [(tag, identifier(variant)) for (_,\
+    \ variant, _), (_, tag) in zip(vr, dr)]))\n            if len(enum_parameters)\
+    \ != 1:\n                continue\n            # The consumer verifies this\
+    \ exact existing return spelling; it\n            # neither guesses a return\
+    \ ABI nor builds any return value here.\n            result_text = results[function][0][1].strip()\n\
+    \            index, spelling, width, choices = enum_parameters[0]\n        \
+    \    document = ['declared-enum-values-v1', 'index\\t' + str(index),\n     \
+    \                   'spelling\\t' + spelling, 'width\\t' + str(width),\n   \
+    \                     'result\\t' + result_text]\n            document += ['parameter\\\
+    t' + t for t in parameter_types]\n            document += ['variant\\t' + str(tag)\
+    \ + '\\t' + name for tag, name in choices]\n            if any('\\n' in c or\
+    \ '\\r' in c for c in document) or '\\t' in result_text:\n                continue\n\
+    \            output['dev_enum'].append((function, '\\n'.join(document)))\n \
+    \       except (ValueError, KeyError, IndexError, TypeError):\n            continue\n\
+    \    return output\n\ndef standard_enum_payloads(types, arguments, variants,\
+    \ fields, out):\n    \"\"\"Relate a standard enum to the payload of each of\
+    \ its actual variants.\"\"\"\n    for node,(kind,name,_,_) in types.items():\n\
+    \        if kind!='enum':\n            continue\n        args=sorted(arguments.get(node,()))\n\
+    \        if not args or any(t not in types for _,t in args):\n            continue\n\
+    \        ids=[t for _,t in args]\n        if [i for i,_ in args]!=list(range(len(args))):\n\
+    \            continue\n        names=', '.join(types[t][1] for t in ids)\n \
+    \       if len(ids)==1 and name=='core::option::Option<'+names+'>':\n      \
+    \      expected=(('None',None),('Some',ids[0]))\n            table='dev_option_payload'\n\
+    \        elif len(ids)==2 and name=='core::result::Result<'+names+'>':\n   \
+    \         expected=(('Ok',ids[0]),('Err',ids[1]))\n            table='dev_result_payload'\n\
+    \        else:\n            continue\n        rows=sorted(variants.get(node,()))\n\
+    \        if len(rows)!=len(expected):\n            continue\n        for i,((ordinal,variant,payload),(wanted,child))\
+    \ in enumerate(zip(rows,expected)):\n            info=types.get(payload)\n \
+    \           members=fields.get(payload,())\n            if ordinal!=i or variant!=wanted\
+    \ or not info or info[:2]!=('variant',name+'::'+wanted):\n                break\n\
+    \            if child is None:\n                if members:break\n         \
+    \   elif (len(members)!=1 or members[0][:3]!=(0,'__0',child)\n             \
+    \       or members[0][4]!=types[child][2]):\n                break\n       \
+    \ else:\n            out[table].append((node,*ids))\n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+outputs:
+- dev_enum
+- dev_option_payload
+- dev_result_payload
+phase: compute
+role: analysis
+vocabulary: []

@@ -1,0 +1,177 @@
+control: imperative
+group: stack and control flow
+guideline: Read exact absolute jump-table bytes through the selective binary interface.
+  Only initialized readonly data without loader relocations supplies evidence; bytes
+  prove individual targets, never source discriminant validity or loop semantics.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    capstone_operand_memory:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: segment_id
+      type: int
+    - name: base_id
+      type: int
+    - name: index_id
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    jt_immutable_byte:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: value
+      type: int
+    jt_read_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Read only the bytes of a syntactically identified absolute jump\
+    \ table.\"\"\"\ndef transform(snapshot, binary=None):\n    out = {'jt_immutable_byte':\
+    \ [], 'jt_read_refusal': []}\n    if binary is None:\n        return out\n \
+    \   inst = {i:(f,a,z,m) for f,i,a,z,m in snapshot['asm_inst']}\n    memory =\
+    \ {(i,p):(seg,base,index,scale,disp)\n              for i,p,seg,base,index,scale,disp\
+    \ in snapshot['capstone_operand_memory']}\n    operand = {(i,p):(scale,disp,width)\
+    \ for i,p,scale,disp,width in snapshot['asm_op_mem']}\n    registers = {(i,p):(r,w,s)\
+    \ for i,p,r,w,s in snapshot['asm_op_reg']}\n    memory_registers = {(i,p,role):(r,w,s)\
+    \ for i,p,role,r,w,s in snapshot['asm_mem_reg']}\n    immediate = {(i,p):value\
+    \ for i,p,value in snapshot['asm_op_imm']}\n    x86 = {(i,k):v for i,k,v in\
+    \ snapshot['capstone_x86']}\n    edges, predecessors = {}, {}\n    for f,i,k,j\
+    \ in snapshot['asm_edge']:\n        edges.setdefault((f,i),set()).add((k,j))\n\
+    \        predecessors.setdefault((f,j),set()).add((k,i))\n    entries = set(map(tuple,snapshot['asm_entry']))\n\
+    \    sections = relocations = None\n    for i,(f,address,size,mnemonic) in sorted(inst.items()):\n\
+    \        form = memory.get((i,0))\n        if (mnemonic != 'jmp' or form is\
+    \ None or form[:2] != (0,0) or\n                form[2] == 0 or form[3] != 8\
+    \ or x86.get((i,'addr_size')) != 8 or\n                operand.get((i,0)) !=\
+    \ (8,form[4],64)):\n            continue\n        register = memory_registers.get((i,0,'index'))\n\
+    \        if register is None or register[1:] != (64,0):\n            continue\n\
+    \        pred = predecessors.get((f,i),set())\n        if len(pred) != 1 or\
+    \ (f,i) in entries:\n            continue\n        kind,p = next(iter(pred))\n\
+    \        if kind != 'fallthrough':\n            continue\n        maximum =\
+    \ None\n        if (inst[p][3] == 'movzx' and registers.get((p,0)) == (register[0],32,0)\n\
+    \                and operand.get((p,1),(0,0,0))[2] == 8):\n            maximum\
+    \ = 255\n        elif inst[p][3] == 'ja' and (f,p) not in entries:\n       \
+    \     prior = predecessors.get((f,p),set())\n            if len(prior) == 1:\n\
+    \                pk,c = next(iter(prior))\n                if (pk == 'fallthrough'\
+    \ and inst[c][3] == 'cmp' and\n                        registers.get((c,0))\
+    \ == (register[0],64,0)):\n                    maximum = immediate.get((c,1))\n\
+    \        if type(maximum) is not int or maximum < 0:\n            continue\n\
+    \        base = form[4]\n        if sections is None:\n            sections\
+    \ = binary.query(operation='sections')['sections']\n            relocations\
+    \ = binary.query(operation='relocations')['relocations']\n        spans = [r\
+    \ for r in sections if r['kind'] != 8 and r['flags'] & 2 and\n             \
+    \    not r['flags'] & 1 and r['address'] <= base < r['address'] + r['size']]\n\
+    \        if len(spans) != 1:\n            out['jt_read_refusal'].append((f,i,'jump-table\
+    \ range is not uniquely initialized readonly data'))\n            continue\n\
+    \        span = spans[0]\n        amount = min(maximum + 1, (span['address']\
+    \ + span['size'] - base) // 8)\n        if (amount <= 0 or any(span['address']\
+    \ <= r['offset'] < span['address'] + span['size']\n                        \
+    \       for r in relocations)):\n            out['jt_read_refusal'].append((f,i,'jump-table\
+    \ section has no complete immutable words or has loader relocations'))\n   \
+    \         continue\n        data = bytes.fromhex(binary.query(operation='read',address=base,size=amount*8)['bytes'])\n\
+    \        if len(data) != amount * 8:\n            out['jt_read_refusal'].append((f,i,'incomplete\
+    \ jump-table byte reply'))\n            continue\n        out['jt_immutable_byte'].extend((f,i,base+n,value)\
+    \ for n,value in enumerate(data))\n    return out\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- capstone_operand_memory
+- capstone_x86
+outputs:
+- jt_immutable_byte
+- jt_read_refusal
+phase: compute
+role: analysis
+vocabulary: []

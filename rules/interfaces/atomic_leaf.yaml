@@ -1,0 +1,1123 @@
+control: imperative
+group: recovery candidates
+guideline: Recover complete atomic byte leaves and bounded closed private call paths
+  from stripped x86-64 evidence. Retain the direct leaf model and its ordered pointer
+  reads and byte effects. Closed contexts permit private stack spills and balanced
+  calls, constant immutable dispatch, pointer-field loads and byte XCHG, with the
+  final observed byte exchange returned. Require complete target instruction representation,
+  defined register widths, preserved callee-saved registers, immutable relocation-free
+  code and table words, and bounded acyclic execution; unresolved effects or data-dependent
+  transfers decline atomically. Context instructions support proved target calls
+  without entering target coverage. Read-only opaque input fields use a generic
+  const pointer; direct writes require mutable pointer access, and all offsets remain
+  byte-based. Emit an unsafe physical API with explicit pointer-validity and normal-RAM
+  atomic-access obligations; no nominal receiver, field, ownership, Arc layout or
+  source ordering is inferred. Spell thin raw-pointer casts as Rust casts and the
+  pinned AtomicU8::from_ptr body as an immediate shared atomic reference. Preserve
+  provenance, unaligned pointer loads, byte offsets, memory order, evaluation order
+  and existing safety obligations; no field alignment or nominal type is inferred.
+  Also adapt a complete bounded-counter proof into one explicit unsafe normal-RAM
+  primitive computation with exact target ancestry. Preserve checked increment,
+  zero-divisor panic, finite division recurrence and conditional store. Separate
+  byte offsets retain wrapping pointer arithmetic and unaligned word accesses; nominal
+  receiver and return types stay unknown. Spell certified bounded-division constructors
+  as a complete primitive loop and tagged packed physical output fields, retaining
+  unknown padding and every target origin. The initial API retains its hidden raw
+  output pointer; no source nominal type is selected. The bounded-counter adapter
+  accepts independently proved byte or 32-bit radix loads; both certificates establish
+  that only the low radix byte is semantically observed. Render complete closed
+  dispatches by factoring disjoint fresh-output fields and shared guards; physical
+  word unions preserve pointer provenance and undefined payload bits. Decline more
+  than six disjoint initialized output regions before the subset factoring search.
+  Emit one single-use thin-pointer load immediately followed by its returned byte
+  exchange as one expression. The pointer intermediate must occur exactly once in
+  that exchange; longer chains retain named intermediates; raw pointers are Copy
+  with no Drop, receiver evaluation preserves every memory access in order, and
+  the final statement retains all contributing immutable target origins. Other shapes
+  keep their existing statements and safety obligations. Recover a single constant
+  byte MOV through closed private helpers for a declared unit atomic receiver. Record
+  each pointer hop and the final byte offset.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_flow_outside:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: address
+      type: int
+    asm_has_memory_index:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_plain_ret:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_target:
+    - name: function
+      type: scalar
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+    dap_signature:
+    - name: function
+      type: scalar
+    - name: spelling
+      type: str
+    - name: receiver
+      type: str
+    - name: result
+      type: str
+    - name: reference
+      type: str
+    ps_bounded_counter:
+    - name: function
+      type: scalar
+    - name: current_offset
+      type: int
+    - name: width_offset
+      type: int
+    - name: radix_offset
+      type: int
+    - name: radix_load_width
+      type: int
+    - name: helper_form
+      type: str
+    ps_bounded_counter_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_closed_dispatch:
+    - name: function
+      type: scalar
+    - name: extent
+      type: int
+    ps_dispatch_case:
+    - name: function
+      type: scalar
+    - name: 'null'
+      type: int
+    - name: tag
+      type: int
+    - name: flag
+      type: int
+    - name: sync
+      type: int
+    - name: bytes
+      type: str
+    ps_dispatch_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_width_constructor:
+    - name: function
+      type: scalar
+    - name: tag_offset
+      type: int
+    - name: width_offset
+      type: int
+    - name: value_offset
+      type: int
+    - name: base_offset
+      type: int
+    - name: base_copy_bytes
+      type: int
+    ps_width_constructor_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    ps_width_constructor_property:
+    - name: function
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+  language: python
+  outputs:
+    ae_decoded_origin:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: instruction
+      type: scalar
+    ae_decoded_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: register
+      type: str
+    - name: type
+      type: str
+    ae_decoded_property:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: name
+      type: str
+    - name: value
+      type: scalar
+    ae_decoded_statement:
+    - name: function
+      type: scalar
+    - name: root
+      type: scalar
+    - name: node
+      type: scalar
+    - name: ordinal
+      type: int
+    - name: source
+      type: str
+    - name: operation
+      type: str
+    ae_exchange_offset:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: offset
+      type: int
+    ae_rejected:
+    - name: function
+      type: scalar
+    - name: reason
+      type: str
+    ae_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: str
+    ae_root:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    ae_selected:
+    - name: function
+      type: scalar
+    ae_store_offset:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: offset
+      type: int
+    ae_whole_byte_exchange:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: immediate
+      type: str
+    ae_whole_byte_store:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: immediate
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Recover complete straight-line byte-store/exchange leaves from\
+    \ stripped instructions.\n\nNo source names, layouts, Arc priors, calling-context\
+    \ metadata or reference text.\nPointer-typed reads preserve provenance; an unsafe\
+    \ API states their obligations.\nUnsupported effects, address forms, partial-register\
+    \ uses and control flow decline.\n\"\"\"\nABI = ('rdi', 'rsi', 'rdx', 'rcx',\
+    \ 'r8', 'r9')\nSCRATCH = set(ABI) | {'rax', 'r10', 'r11'}\nOUTPUTS = ('ae_selected',\
+    \ 'ae_root', 'ae_decoded_statement', 'ae_decoded_origin', 'ae_decoded_property',\n\
+    \           'ae_decoded_param', 'ae_result', 'ae_rejected', 'ae_whole_byte_exchange',\
+    \ 'ae_exchange_offset',\n           'ae_whole_byte_store', 'ae_store_offset')\n\
+    \nclass Decline(Exception):\n    pass\n\ndef require(ok, reason):\n    if not\
+    \ ok:\n        raise Decline(reason)\n\ndef unique(rows, key_size):\n    result\
+    \ = {}\n    for row in rows:\n        key, value = tuple(row[:key_size]), tuple(row[key_size:])\n\
+    \        require(key not in result or result[key] == value, 'conflicting decoded\
+    \ evidence')\n        result[key] = value\n    return result\n\nclass Value:\n\
+    \    def __init__(self, kind, text, bits=64, zero=False, origins=(), parameter=None,\
+    \ constant=None, place=None):\n        self.kind, self.text, self.bits, self.zero\
+    \ = kind, text, bits, zero\n        self.origins = set(origins)\n        self.parameter,\
+    \ self.constant = parameter, constant\n        # Each completed offset preceding\
+    \ the current byte displacement is an actual\n        # pointer read. A private\
+    \ call or copy retains this coordinate only on exact data flow.\n        self.place\
+    \ = (0,) if kind == 'parameter' and parameter == 0 else place\n\n    def shifted_place(self,\
+    \ displacement):\n        if self.place is None or displacement < 0:\n     \
+    \       return None\n        offset = self.place[-1] + displacement\n      \
+    \  return self.place[:-1] + (offset,) if offset < (1 << 63) else None\n\n  \
+    \  def copied(self, instruction):\n        return Value(self.kind, self.text,\
+    \ self.bits, self.zero,\n                     self.origins | {instruction},\
+    \ self.parameter, self.constant, self.place)\n\nclass Recover:\n    def __init__(self,\
+    \ function, snapshot):\n        self.f, self.s = function, snapshot\n      \
+    \  self.instructions = sorted((i, a, n, m) for f, i, a, n, m in snapshot['asm_inst']\
+    \ if f == function)\n        self.instructions.sort(key=lambda row: row[1])\n\
+    \        self.ids = {row[0] for row in self.instructions}\n        self.reg\
+    \ = unique((r for r in snapshot['asm_op_reg'] if r[0] in self.ids), 2)\n   \
+    \     self.imm = unique((r for r in snapshot['asm_op_imm'] if r[0] in self.ids),\
+    \ 2)\n        self.mem = unique((r for r in snapshot['asm_op_mem'] if r[0] in\
+    \ self.ids), 2)\n        self.mreg = unique((r for r in snapshot['asm_mem_reg']\
+    \ if r[0] in self.ids), 3)\n        self.x86 = unique((r for r in snapshot['capstone_x86']\
+    \ if r[0] in self.ids), 2)\n        self.prefix = unique((r for r in snapshot['capstone_prefix']\
+    \ if r[0] in self.ids), 2)\n        self.segment = {tuple(r) for r in snapshot['asm_has_memory_segment']}\n\
+    \        self.index = {tuple(r) for r in snapshot['asm_has_memory_index']}\n\
+    \        self.registers, self.parameters, self.statements = {}, {}, []\n   \
+    \     self.pending_nops = set()\n        self.exchanges = 0\n        self.stores\
+    \ = 0\n        self.indirect_stores = 0\n        self.address_values = set()\n\
+    \n    def new_statement(self, i, source, operation, origins, **properties):\n\
+    \        node = 'ae.statement:' + str(self.f) + ':' + str(i)\n        origins\
+    \ = set(origins) | {i} | self.pending_nops\n        self.pending_nops.clear()\n\
+    \        row = {'node': node, 'source': source, 'operation': operation,\n  \
+    \             'origins': origins, 'properties': properties}\n        self.statements.append(row)\n\
+    \        return row\n\n    def incoming(self, register):\n        if register\
+    \ not in self.registers:\n            require(register in ABI, 'read of undefined\
+    \ register')\n            index = ABI.index(register)\n            self.parameters.setdefault(index,\
+    \ {'role': None, 'bits': 0, 'written': False})\n            self.registers[register]\
+    \ = Value('parameter', 'p_' + str(index), parameter=index)\n        return self.registers[register]\n\
+    \n    def as_pointer(self, value):\n        if value.kind == 'parameter':\n\
+    \            meta = self.parameters[value.parameter]\n            require(meta['role']\
+    \ in (None, 'pointer'), 'mixed pointer and integer parameter uses')\n      \
+    \      meta['role'] = 'pointer'\n        else:\n            require(value.kind\
+    \ == 'pointer', 'address is not a recovered pointer')\n        return value.text\n\
+    \n    def as_integer(self, value, width):\n        require(width in (8, 16,\
+    \ 32, 64), 'unsupported integer width')\n        require(width <= value.bits\
+    \ or value.zero, 'use of unrecovered preserved register bits')\n        if value.kind\
+    \ == 'parameter':\n            meta = self.parameters[value.parameter]\n   \
+    \         require(meta['role'] in (None, 'integer'), 'mixed pointer and integer\
+    \ parameter uses')\n            meta['role'] = 'integer'\n            meta['bits']\
+    \ = max(meta['bits'], width)\n        else:\n            require(value.kind\
+    \ == 'integer', 'pointer used as an integer')\n        if value.constant is\
+    \ not None:\n            return str(value.constant & ((1 << width) - 1)) + 'u'\
+    \ + str(width)\n        if value.bits == width and value.kind == 'integer':\n\
+    \            return value.text\n        return '(' + value.text + ' as u' +\
+    \ str(width) + ')'\n\n    def register_operand(self, i, p):\n        require((i,\
+    \ p) in self.reg, 'missing register operand')\n        r, w, shift = self.reg[i,\
+    \ p]\n        require(r in SCRATCH and shift == 0, 'unsupported register or\
+    \ high-byte access')\n        return r, w\n\n    def address(self, i, p, write=False):\n\
+    \        require((i, p) in self.mem, 'missing memory operand')\n        scale,\
+    \ disp, width = self.mem[i, p]\n        require((i, p) not in self.segment and\
+    \ (i, p) not in self.index, 'segmented or indexed memory')\n        require(self.x86.get((i,\
+    \ 'addr_size')) == (8,), 'non-64-bit memory addressing')\n        require((i,\
+    \ p, 'base') in self.mreg, 'missing memory base')\n        r, w, shift = self.mreg[i,\
+    \ p, 'base']\n        require(w == 64 and shift == 0 and r in SCRATCH, 'unsupported\
+    \ memory base')\n        require(scale == 1 and -(1 << 31) <= disp < (1 << 31),\
+    \ 'unsupported memory displacement')\n        value = self.incoming(r)\n   \
+    \     base = self.as_pointer(value)\n        if write and value.kind == 'parameter':\n\
+    \            self.parameters[value.parameter]['written'] = True\n        self.address_values.add(value.text)\n\
+    \        # The opaque input pointee can have any size: displacement is in bytes.\n\
+    \        if disp and value.kind == 'parameter':\n            base = '(' + base\
+    \ + ' as *const u8)'\n        text = base if disp == 0 else base + '.wrapping_offset('\
+    \ + str(disp) + 'isize)'\n        self.last_address = value.shifted_place(disp)\n\
+    \        return text, set(value.origins), width, disp, value.kind == 'pointer'\n\
+    \n    def run(self):\n        require(self.instructions, 'empty body')\n   \
+    \     require(len(self.ids) == len(self.instructions), 'duplicate instruction\
+    \ identity')\n        first, last = self.instructions[0][0], self.instructions[-1][0]\n\
+    \        require({i for f, i in self.s['asm_entry'] if f == self.f} == {first},\
+    \ 'ambiguous entry')\n        require(self.instructions[-1][3] == 'ret' and\n\
+    \                (self.f, last) in {tuple(r) for r in self.s['asm_plain_ret']},\
+    \ 'no plain terminal return')\n        expected = {(self.f, a[0], 'fallthrough',\
+    \ b[0]) for a, b in zip(self.instructions, self.instructions[1:])}\n       \
+    \ actual = {tuple(r) for r in self.s['asm_edge'] if r[0] == self.f}\n      \
+    \  require(expected == actual, 'body is not a single straight-line path')\n\
+    \        require(not any(r[0] == self.f for r in self.s['asm_flow_outside']),\
+    \ 'control leaves target')\n        require(all(a[1] + a[2] == b[1] for a, b\
+    \ in zip(self.instructions, self.instructions[1:])), 'disjoint instruction range')\n\
+    \        for i, address, size, mnemonic in self.instructions:\n            m\
+    \ = mnemonic.removeprefix('lock ')\n            require(mnemonic == m or m ==\
+    \ 'xchg', 'unsupported explicit lock')\n            for (instruction, position),\
+    \ (prefix,) in self.prefix.items():\n                if instruction != i or\
+    \ prefix == 0:\n                    continue\n                require((m ==\
+    \ 'xchg' and position == 0 and prefix == 240) or\n                        (m\
+    \ == 'endbr64' and position == 0 and prefix == 243), 'unsupported instruction\
+    \ prefix')\n            count = self.x86.get((i, 'op_count'), (-1,))[0]\n  \
+    \          # Exact operand inventories also reject a raw operand that normalized\n\
+    \            # GPR evidence cannot represent, including vector/high-byte extras.\n\
+    \            positions = {p for instruction, p in self.reg if instruction ==\
+    \ i} | {p for instruction, p in self.imm if instruction == i} | {p for instruction,\
+    \ p in self.mem if instruction == i}\n            require(positions == set(range(count)),\
+    \ 'incomplete operand inventory')\n            require(sum(1 for operands in\
+    \ (self.reg, self.imm, self.mem)\n                        for instruction, _\
+    \ in operands if instruction == i) == count,\n                    'conflicting\
+    \ operand kinds')\n            if m in ('nop', 'endbr64'):\n               \
+    \ require(count == 0, 'operand-bearing no-op not admitted')\n              \
+    \  self.pending_nops.add(i)\n            elif m == 'ret':\n                require(i\
+    \ == last and count == 0 and self.exchanges + self.stores > 0,\n           \
+    \             'invalid byte-effect leaf return')\n                value = self.registers.get('rax')\n\
+    \                # A store-only leaf with no scalar result definition most likely\n\
+    \                # returns unit. A surviving pointer used for addressing is\
+    \ not\n                # evidence of a source pointer return; that alternative\
+    \ remains\n                # explicit in the plan. Do not fabricate an incoming\
+    \ RAX value.\n                unit = self.exchanges == 0 and self.stores > 0\
+    \ and (\n                    value is None or (value.kind in ('pointer', 'parameter')\
+    \ and\n                                      value.text in self.address_values))\n\
+    \                if unit:\n                    require(self.statements[-1]['operation']\
+    \ == 'byte_store',\n                            'ambiguous trailing pointer\
+    \ computation')\n                    self.statements[-1]['origins'].update({i}\
+    \ | self.pending_nops)\n                    self.statements[-1]['properties']['return_prediction']\
+    \ = (\n                        'unit; incidental address in RAX is not a proven\
+    \ source return')\n                    self.pending_nops.clear()\n         \
+    \           self.result = '()'\n                else:\n                    require(value\
+    \ is not None and value.kind == 'integer', 'noninteger return')\n          \
+    \          text = self.as_integer(value, value.bits)\n                    origins\
+    \ = value.origins | {i} | self.pending_nops\n                    if self.statements\
+    \ and self.statements[-1].get('result') == text:\n                        statement\
+    \ = self.statements[-1]\n                        statement['source'] = statement['expression']\n\
+    \                        statement['origins'].update(origins)\n            \
+    \            statement['properties']['returns_old_value'] = True\n         \
+    \               self.pending_nops.clear()\n                    else:\n     \
+    \                   self.new_statement(i, text, 'return', origins, width=value.bits)\n\
+    \                    self.result = 'u' + str(value.bits)\n            elif m\
+    \ == 'xor':\n                require(count == 2 and (i, 0) in self.reg and self.reg.get((i,\
+    \ 0)) == self.reg.get((i, 1)), 'only same-register xor zero supported')\n  \
+    \              r, width = self.register_operand(i, 0)\n                require(width\
+    \ in (32, 64), 'partial xor zero unsupported')\n                self.registers[r]\
+    \ = Value('integer', '0', width, True, {i}, constant=0)\n            elif m\
+    \ == 'mov' and (i, 0) in self.mem:\n                require(count == 2, 'store\
+    \ operand count')\n                pointer, origins, width, disp, indirect =\
+    \ self.address(i, 0, write=True)\n                require(width == 8, 'only\
+    \ byte stores currently supported')\n                if (i, 1) in self.imm:\n\
+    \                    new_value = str(self.imm[i, 1][0] & 255) + 'u8'\n     \
+    \           else:\n                    r, source_width = self.register_operand(i,\
+    \ 1)\n                    require(source_width == width, 'store width mismatch')\n\
+    \                    before = self.incoming(r)\n                    new_value\
+    \ = self.as_integer(before, width)\n                    origins.update(before.origins)\n\
+    \                # A byte MOV is indistinguishable from ordinary, volatile,\n\
+    \                # Relaxed and Release stores. For normal RAM choose a Release\n\
+    \                # atomic store to retain x86 byte atomicity and preceding order.\n\
+    \                # This is a documented model choice, not recovered source syntax.\n\
+    \                expression = ('unsafe { (&*(' + pointer + ' as *const ::core::sync::atomic::AtomicU8)).store('\
+    \ + new_value +\n                              ', ::core::sync::atomic::Ordering::Release);\
+    \ }')\n                row = self.new_statement(i, expression, 'byte_store',\
+    \ origins,\n                                   width=width, displacement=disp,\
+    \ memory_order='Release',\n                                   atomicity='x86\
+    \ byte MOV; source atomicity is ambiguous',\n                              \
+    \     access_domain='normal RAM; volatile and device accesses unresolved')\n\
+    \                row['address_path'] = self.last_address\n                row['constant_operand']\
+    \ = self.imm[i, 1][0] if (i, 1) in self.imm else before.constant\n         \
+    \       self.stores += 1\n                self.indirect_stores += int(indirect)\n\
+    \            elif m in ('mov', 'movabs', 'movzx'):\n                require(count\
+    \ == 2, 'move operand count')\n                r, width = self.register_operand(i,\
+    \ 0)\n                require(width in (32, 64), 'partial move destination unsupported')\n\
+    \                if (i, 1) in self.mem:\n                    require(m == 'mov'\
+    \ and width == 64, 'only full-width pointer loads supported')\n            \
+    \        pointer, origins, source_width, disp, _ = self.address(i, 1)\n    \
+    \                require(source_width == 64, 'pointer load width')\n       \
+    \             local = 'pointer_' + str(len(self.statements))\n             \
+    \       expression = 'unsafe { (' + pointer + ' as *const *mut u8).read_unaligned()\
+    \ }'\n                    text = 'let ' + local + ' = ' + expression + ';'\n\
+    \                    row = self.new_statement(i, text, 'pointer_load', origins,\
+    \ width=64, displacement=disp)\n                    row['expression'], row['result']\
+    \ = expression, local\n                    row['inline_expression'] = expression[len('unsafe\
+    \ { '):-len(' }')]\n                    row['address_path'] = self.last_address\n\
+    \                    self.registers[r] = Value('pointer', local, place=self.last_address\
+    \ + (0,) if self.last_address is not None else None)\n                elif (i,\
+    \ 1) in self.imm:\n                    require(m in ('mov', 'movabs'), 'immediate\
+    \ extension unsupported')\n                    constant = self.imm[i, 1][0]\
+    \ & ((1 << width) - 1)\n                    self.registers[r] = Value('integer',\
+    \ str(constant), width, True, {i}, constant=constant)\n                else:\n\
+    \                    src, source_width = self.register_operand(i, 1)\n     \
+    \               value = self.incoming(src)\n                    if m == 'mov'\
+    \ and width == 64 and source_width == 64:\n                        if value.kind\
+    \ == 'integer':\n                            text = self.as_integer(value, 64)\n\
+    \                            self.registers[r] = Value('integer', text, 64,\
+    \ True, value.origins | {i}, constant=value.constant)\n                    \
+    \    else:\n                            self.registers[r] = value.copied(i)\n\
+    \                    else:\n                        require((m == 'mov' and\
+    \ width == source_width) or\n                                (m == 'movzx' and\
+    \ source_width < width), 'move width mismatch')\n                        text\
+    \ = self.as_integer(value, source_width)\n                        if width !=\
+    \ source_width:\n                            text = '(' + text + ' as u' + str(width)\
+    \ + ')'\n                        self.registers[r] = Value('integer', text,\
+    \ width, True, value.origins | {i},\n                                      \
+    \            constant=None if value.constant is None else value.constant & ((1\
+    \ << source_width) - 1))\n            elif m == 'xchg':\n                require(count\
+    \ == 2, 'exchange operand count')\n                mem_positions = [p for p\
+    \ in (0, 1) if (i, p) in self.mem]\n                require(len(mem_positions)\
+    \ == 1, 'exchange must have one memory operand')\n                mp = mem_positions[0]\n\
+    \                r, width = self.register_operand(i, 1 - mp)\n             \
+    \   require(width == 8, 'only byte atomic exchange currently supported')\n \
+    \               pointer, origins, mem_width, disp, _ = self.address(i, mp, write=True)\n\
+    \                require(mem_width == width, 'exchange width mismatch')\n  \
+    \              before = self.incoming(r)\n                new_value = self.as_integer(before,\
+    \ width)\n                old_value = 'previous_' + str(self.exchanges)\n  \
+    \              expression = 'unsafe { (&*(' + pointer + ' as *const ::core::sync::atomic::AtomicU8)).swap('\
+    \ + new_value + ', ::core::sync::atomic::Ordering::SeqCst) }'\n            \
+    \    statement = self.new_statement(i, 'let ' + old_value + ' = ' + expression\
+    \ + ';', 'atomic_swap', origins | before.origins,\n                        \
+    \                      width=width, displacement=disp, memory_order='SeqCst',\
+    \ atomicity='x86 memory XCHG implicit lock')\n                statement['expression'],\
+    \ statement['result'] = expression, old_value\n                statement['address_path'],\
+    \ statement['constant_operand'] = self.last_address, before.constant\n     \
+    \           # A narrow definition can be read narrowly without inventing the\n\
+    \                # preserved high bits. Wider consumers require proved upper\
+    \ zero.\n                upper_zero = before.constant is not None and before.constant\
+    \ < 256 and before.zero\n                self.registers[r] = Value('integer',\
+    \ old_value, width, upper_zero)\n                self.exchanges += 1\n     \
+    \       else:\n                raise Decline('unsupported instruction: ' + mnemonic)\n\
+    \        require(self.exchanges > 0 or self.indirect_stores > 0,\n         \
+    \       'leave directly addressed store-only leaves to existing typed recovery')\n\
+    \        represented = set().union(*(s['origins'] for s in self.statements))\n\
+    \        require(represented == self.ids, 'unrepresented register definition\
+    \ or instruction')\n        used = sorted(self.parameters)\n        require(used\
+    \ == list(range(len(used))), 'non-prefix incoming ABI parameter use')\n    \
+    \    require(all(v['role'] is not None for v in self.parameters.values()), 'untyped\
+    \ incoming value')\n        return self\n\n\nclass ClosedAtomicCalls(Recover):\n\
+    \    \"\"\"Interpret complete finite private call paths ending in byte exchanges.\n\
+    \n    Only private stack writes and the already modeled atomic byte effects\
+    \ are\n    admitted. Constant immutable dispatch is followed exactly. Context\
+    \ bytes\n    support the target CALL, never become target instruction origins.\n\
+    \    \"\"\"\n    SAVED = ('rbx', 'rbp', 'r12', 'r13', 'r14', 'r15')\n\n    def\
+    \ __init__(self, function, snapshot, binary):\n        super().__init__(function,\
+    \ snapshot)\n        require(binary is not None, 'closed atomic calls need stripped\
+    \ bytes')\n        require(0 < len(self.instructions) <= 64, 'atomic target\
+    \ instruction bound')\n        self.binary = binary\n        self.sections =\
+    \ binary.query(operation='sections')['sections']\n        self.relocations =\
+    \ binary.query(operation='relocations')['relocations']\n        self.target\
+    \ = {a: i for i, a, _, _ in self.instructions}\n        self.target_ranges =\
+    \ [(a, a+n) for _, a, n, _ in self.instructions]\n        self.decoded, self.visited,\
+    \ self.context = {}, set(), set()\n        self.regs = {r: Value('parameter',\
+    \ 'p_'+str(j), parameter=j) for j,r in enumerate(ABI)}\n        for r in ('rax',\
+    \ 'r10', 'r11') + self.SAVED:\n            self.regs[r] = Value('opaque', r)\n\
+    \        self.sp, self.cells, self.frames, self.calls, self.steps = 0, {}, [],\
+    \ 0, 0\n        self.admin = set()\n\n    @staticmethod\n    def alias(name):\n\
+    \        roots = {'rax': ('eax','ax','al'), 'rbx': ('ebx','bx','bl'),\n    \
+    \             'rcx': ('ecx','cx','cl'), 'rdx': ('edx','dx','dl'),\n        \
+    \         'rdi': ('edi','di','dil'), 'rsi': ('esi','si','sil'),\n          \
+    \       'rsp': ('esp','sp','spl'), 'rbp': ('ebp','bp','bpl')}\n        for r\
+    \ in ('r8','r9','r10','r11','r12','r13','r14','r15'):\n            roots[r]\
+    \ = (r+'d', r+'w', r+'b')\n        for root, low in roots.items():\n       \
+    \     if name == root: return root, 64\n            if name in low: return root,\
+    \ (32,16,8)[low.index(name)]\n        raise Decline('closed atomic register\
+    \ alias')\n\n    def raw_register(self, ins, op):\n        require(op['type']\
+    \ == 1, 'closed atomic register operand')\n        name = ins['register_names'].get(str(op['register']),\
+    \ '')\n        root, width = self.alias(name)\n        require(op['size']*8\
+    \ == width, 'closed atomic register width')\n        return root, width\n\n\
+    \    @staticmethod\n    def copy_value(value, origins):\n        return Value(value.kind,\
+    \ value.text, value.bits, value.zero,\n                     value.origins |\
+    \ set(origins), value.parameter, value.constant, value.place)\n\n    def mark(self,\
+    \ value):\n        if value.parameter is not None:\n            self.parameters.setdefault(value.parameter,\
+    \ {'role': None, 'bits': 0, 'written': False})\n\n    def as_pointer(self, value):\n\
+    \        self.mark(value)\n        return super().as_pointer(value)\n\n    def\
+    \ as_integer(self, value, width):\n        self.mark(value)\n        return\
+    \ super().as_integer(value, width)\n\n    def stable(self, address, size, executable=False):\n\
+    \        sections = [s for s in self.sections if s['kind'] != 8 and\n      \
+    \              s['flags'] & 2 and not s['flags'] & 1 and\n                 \
+    \   (not executable or s['flags'] & 4) and\n                    s['address']\
+    \ <= address and address+size <= s['address']+s['size']]\n        require(len(sections)\
+    \ == 1, 'atomic context bytes are not immutable allocated storage')\n      \
+    \  for row in self.relocations:\n            offset = row.get('offset', row.get('address'))\n\
+    \            require(type(offset) is int, 'atomic context relocation address')\n\
+    \            if offset >= address+size: continue\n            require(row.get('kind')\
+    \ in (1,2,4,6,7,8,9,10,11,16,17,18,24,37),\n                    'atomic context\
+    \ unknown relocation extent')\n            require(not address < offset+8, 'atomic\
+    \ context overlaps runtime relocation')\n        return sections[0]\n\n    def\
+    \ decode(self, address, entry, root):\n        require(abs(address-entry) <\
+    \ 8192, 'closed atomic code extent')\n        if root:\n            require(address\
+    \ in self.target, 'atomic target leaves its frozen instruction set')\n     \
+    \   else:\n            require(not any(a <= address < b for a,b in self.target_ranges),\n\
+    \                    'atomic helper reenters target')\n        if address not\
+    \ in self.decoded:\n            section = self.stable(address, 1, True)\n  \
+    \          for row in self.binary.decode(address, min(192, section['address']+section['size']-address)):\n\
+    \                if row.get('instruction_id') and not row.get('undecoded'):\n\
+    \                    self.decoded.setdefault(row['address'], row)\n        require(address\
+    \ in self.decoded, 'atomic context undecoded instruction')\n        ins = self.decoded[address]\n\
+    \        require(not ins.get('detail_error') and 0 < ins['size'] <= 15 and\n\
+    \                len(bytes.fromhex(ins['bytes'])) == ins['size'], 'atomic incomplete\
+    \ decode')\n        self.stable(address, ins['size'], True)\n        require(ins['x86']['addr_size']\
+    \ == 8, 'atomic address size override')\n        allowed = [0,0,0,0]\n     \
+    \   if ins['mnemonic'] == 'endbr64': allowed[0] = 243\n        elif ins['mnemonic']\
+    \ == 'lock xchg': allowed[0] = 240\n        elif any(op.get('size') == 2 for\
+    \ op in ins['operands']) and ins['mnemonic'] not in ('movzx',):\n          \
+    \  allowed[2] = 102\n        require(ins['prefix'] == allowed, 'atomic context\
+    \ unsupported prefix')\n        if root:\n            require(ins['id'] == self.target[address],\
+    \ 'atomic target identity changed')\n            self.visited.add(ins['id'])\n\
+    \        else:\n            self.context.add(address)\n        return ins\n\n\
+    \    def local(self, address, size):\n        entry, _, _ = self.frames[-1]\n\
+    \        require(self.sp-128 <= address and address+size <= entry and\n    \
+    \            entry-self.sp <= 4096, 'atomic private stack bounds')\n\n    def\
+    \ stack_write(self, address, width, value, origins):\n        require(width\
+    \ <= value.bits or value.zero, 'atomic spill has unrecovered upper bits')\n\
+    \        self.local(address, width//8)\n        value = self.copy_value(value,\
+    \ origins)\n        for k in range(width//8):\n            self.cells[address+k]\
+    \ = (value, k)\n\n    def stack_read(self, address, width):\n        self.local(address,\
+    \ width//8)\n        cells = [self.cells.get(address+k) for k in range(width//8)]\n\
+    \        require(all(v is not None for v in cells), 'atomic uninitialized private\
+    \ bytes')\n        first, zero = cells[0]\n        if all(v.constant is not\
+    \ None for v,k in cells):\n            value = sum(((v.constant >> (8*k)) &\
+    \ 255) << (8*j) for j,(v,k) in enumerate(cells))\n            return Value('integer',\
+    \ str(value)+'u'+str(width), width, True,\n                         set().union(*(v.origins\
+    \ for v,k in cells)), constant=value)\n        require(zero == 0 and all(v is\
+    \ first and k == j for j,(v,k) in enumerate(cells)),\n                'atomic\
+    \ fragmented private value')\n        require(width <= first.bits or first.zero,\
+    \ 'atomic private preserved bits')\n        return first\n\n    def location(self,\
+    \ ins, op, origins, write=False):\n        require(op['type'] == 3 and op['size']\
+    \ in (1,2,4,8), 'atomic context memory width')\n        mem = op['memory'];\
+    \ names = ins['register_names']\n        require(not mem['segment'] and mem['scale']\
+    \ in (1,2,4,8), 'atomic memory segment or scale')\n        disp = mem['disp'];\
+    \ require(-(1<<31) <= disp < (1<<31), 'atomic displacement')\n        if mem['base']:\n\
+    \            name = names.get(str(mem['base']), '')\n            if name ==\
+    \ 'rip': base = Value('integer', '', constant=ins['address']+ins['size'])\n\
+    \            else:\n                reg, width = self.alias(name); require(width\
+    \ == 64, 'atomic memory base width')\n                if reg == 'rsp':\n   \
+    \                 require(not mem['index'], 'atomic indexed private stack')\n\
+    \                    return 'local', self.sp+disp, set(origins), None\n    \
+    \            base = self.regs[reg]\n                require(base.bits == 64\
+    \ or base.zero, 'atomic address has undefined upper bits')\n        else: base\
+    \ = Value('integer', '', constant=0)\n        if mem['index']:\n           \
+    \ reg, width = self.alias(names.get(str(mem['index']), ''))\n            index\
+    \ = self.regs[reg]\n            require(width == 64 and (index.bits == 64 or\
+    \ index.zero) and index.constant is not None, 'atomic dispatch index is not\
+    \ a complete constant')\n            origins = set(origins) | index.origins\n\
+    \            disp += index.constant*mem['scale']\n        if base.constant is\
+    \ not None:\n            require(not write, 'atomic write to immutable absolute\
+    \ storage')\n            return 'immutable', (base.constant+disp) & ((1<<64)-1),\
+    \ base.origins | set(origins), None\n        require(not mem['index'], 'atomic\
+    \ dynamic pointer index')\n        text = self.as_pointer(base)\n        if\
+    \ write and base.parameter is not None:\n            self.mark(base)\n     \
+    \       self.parameters[base.parameter]['written'] = True\n        if disp:\n\
+    \            if base.kind == 'parameter': text = '(' + text + ' as *const u8)'\n\
+    \            text += '.wrapping_offset('+str(disp)+'isize)'\n        self.last_address\
+    \ = base.shifted_place(disp)\n        return 'external', text, base.origins\
+    \ | set(origins), base\n\n    def statement(self, anchor, source, operation,\
+    \ origins, **properties):\n        row = super().new_statement(anchor, source,\
+    \ operation, origins, **properties)\n        row['node'] = 'ae.closed:'+str(self.f)+':'+str(len(self.statements))\n\
+    \        return row\n\n    def operand(self, ins, op, origins, anchor):\n  \
+    \      width = op['size']*8\n        if op['type'] == 1:\n            reg, width\
+    \ = self.raw_register(ins, op)\n            require(reg != 'rsp', 'atomic stack\
+    \ address escape')\n            value = self.regs[reg]\n            require(width\
+    \ <= value.bits or value.zero, 'atomic read of preserved register bits')\n \
+    \           if value.constant is not None:\n                constant = value.constant\
+    \ & ((1<<width)-1)\n                return Value('integer', str(constant)+'u'+str(width),\
+    \ width, True,\n                             value.origins | set(origins), constant=constant)\n\
+    \            require(width == 64 or value.kind in ('integer','parameter'), 'atomic\
+    \ partial pointer or opaque read')\n            if width < value.bits:\n   \
+    \             value = Value('integer', self.as_integer(value,width), width,\
+    \ False, value.origins)\n            return self.copy_value(value, origins)\n\
+    \        if op['type'] == 2:\n            require(width in (8,16,32,64), 'atomic\
+    \ immediate width')\n            value = op['immediate'] & ((1<<width)-1)\n\
+    \            return Value('integer', str(value)+'u'+str(width), width, True,\
+    \ origins, constant=value)\n        kind, address, deps, base = self.location(ins,\
+    \ op, origins)\n        if kind == 'local': return self.copy_value(self.stack_read(address,width),\
+    \ deps)\n        if kind == 'immutable':\n            self.stable(address, width//8)\n\
+    \            value = int.from_bytes(self.binary.read(address,width//8), 'little')\n\
+    \            return Value('integer', str(value)+'u'+str(width), width, True,\
+    \ deps, constant=value)\n        require(width == 64, 'atomic external scalar\
+    \ load unsupported')\n        name = 'pointer_'+str(len(self.statements))\n\
+    \        expression = 'unsafe { ('+address+' as *const *mut u8).read_unaligned()\
+    \ }'\n        row = self.statement(anchor, 'let '+name+' = '+expression+';',\n\
+    \                             'pointer_load', deps, width=64)\n        row['expression'],\
+    \ row['result'] = expression, name\n        row['inline_expression'] = expression[len('unsafe\
+    \ { '):-len(' }')]\n        row['address_path'] = self.last_address\n      \
+    \  return Value('pointer', name, origins=deps, place=self.last_address + (0,)\
+    \ if self.last_address is not None else None)\n\n    def set_reg(self, reg,\
+    \ width, value, origins):\n        require(reg != 'rsp', 'atomic unmodeled stack\
+    \ pointer write')\n        require(width in (8,16,32,64), 'atomic register destination\
+    \ width')\n        if value.kind in ('pointer','parameter','opaque'):\n    \
+    \        require(width == 64 or value.kind == 'parameter', 'atomic partial symbolic\
+    \ write')\n        elif value.constant is not None:\n            value = Value('integer',\
+    \ str(value.constant & ((1<<width)-1))+'u'+str(width), width, True,\n      \
+    \                    value.origins, constant=value.constant & ((1<<width)-1))\n\
+    \        elif width > value.bits:\n            require(value.zero, 'atomic widening\
+    \ undefined high bits')\n        if width < value.bits:\n            value =\
+    \ Value('integer', self.as_integer(value,width), width, False, value.origins)\n\
+    \        old = self.regs.get(reg)\n        copied = self.copy_value(value, origins)\n\
+    \        # Keep the meaningful byte width through explicit zero extension. A\n\
+    \        # later wider use still checks the architectural zero-extension proof.\n\
+    \        if copied.kind == 'integer':\n            copied.zero = width in (32,64)\
+    \ or bool(old and old.zero and old.constant is not None and old.constant < (1<<width))\n\
+    \        self.regs[reg] = copied\n\n    @staticmethod\n    def same(left, right):\n\
+    \        return (left.kind,left.text,left.bits,left.zero,left.parameter,left.constant)\
+    \ == (right.kind,right.text,right.bits,right.zero,right.parameter,right.constant)\n\
+    \n    def execute(self, entry, call_origins=(), anchor=None):\n        root\
+    \ = not self.frames\n        require(len(self.frames) < 5 and not any(e == entry\
+    \ for _,e,_ in self.frames), 'atomic helper call depth or recursion')\n    \
+    \    saved = {r:self.regs[r] for r in self.SAVED}\n        frame = self.sp\n\
+    \        self.frames.append((frame,entry,saved)); seen=set(); current=entry\n\
+    \        while True:\n            self.steps += 1\n            require(self.steps\
+    \ <= 512 and len(seen) < 128 and current not in seen, 'atomic helper path bound\
+    \ or loop')\n            seen.add(current)\n            ins = self.decode(current,entry,root);\
+    \ ops=ins['operands']; m=ins['mnemonic'].removeprefix('lock ')\n           \
+    \ origins = {self.target[current]} if root else set(call_origins)\n        \
+    \    use_anchor = self.target[current] if root else anchor\n            successor\
+    \ = current+ins['size']\n            if m in ('nop','endbr64'):\n          \
+    \      self.admin |= origins\n            elif m == 'push':\n              \
+    \  require(len(ops)==1 and ops[0]['type']==1, 'atomic push form')\n        \
+    \        reg,width=self.raw_register(ins,ops[0]); require(width==64 and reg!='rsp',\
+    \ 'atomic push width')\n                self.sp-=8; self.stack_write(self.sp,64,self.regs[reg],origins);\
+    \ self.admin |= origins\n            elif m == 'pop':\n                require(len(ops)==1\
+    \ and ops[0]['type']==1, 'atomic pop form')\n                reg,width=self.raw_register(ins,ops[0]);\
+    \ require(width==64 and reg!='rsp', 'atomic pop width')\n                self.regs[reg]=self.stack_read(self.sp,64);\
+    \ self.sp+=8; self.admin |= origins\n            elif m in ('mov','movabs','movzx'):\n\
+    \                require(len(ops)==2, 'atomic move arity')\n               \
+    \ value=self.operand(ins,ops[1],origins,use_anchor)\n                if ops[0]['type']==1:\n\
+    \                    reg,width=self.raw_register(ins,ops[0])\n             \
+    \       require(m!='movzx' or ops[1]['size']<ops[0]['size'], 'atomic extension\
+    \ width')\n                    if m=='movzx': value.zero=True\n            \
+    \        self.set_reg(reg,width,value,origins)\n                else:\n    \
+    \                require(m=='mov', 'atomic extension into memory')\n       \
+    \             kind,address,deps,base=self.location(ins,ops[0],origins,write=True)\n\
+    \                    require(ops[0]['size'] == ops[1]['size'], 'atomic store\
+    \ width')\n                    if kind == 'local':\n                       \
+    \ self.stack_write(address, ops[0]['size']*8, value, deps)\n               \
+    \         self.admin |= origins\n                    else:\n               \
+    \         require(kind == 'external' and ops[0]['size'] == 1 and\n         \
+    \                       self.last_address is not None and value.constant is\
+    \ not None,\n                                'unsupported closed nonprivate\
+    \ store')\n                        literal = str(value.constant & 255) + 'u8'\n\
+    \                        source = ('unsafe { (&*(' + address + ' as *const ::core::sync::atomic::AtomicU8)).store('\n\
+    \                                  + literal + ', ::core::sync::atomic::Ordering::Release);\
+    \ }')\n                        row = self.statement(use_anchor, source, 'byte_store',\
+    \ deps | value.origins,\n                                             width=8,\
+    \ memory_order='Release')\n                        row['address_path'], row['constant_operand']\
+    \ = self.last_address, value.constant\n                        self.stores +=\
+    \ 1\n            elif m=='xor':\n                require(len(ops)==2 and ops[0]['type']==ops[1]['type']==1\
+    \ and ops[0]['register']==ops[1]['register'], 'atomic nonzero xor')\n      \
+    \          reg,width=self.raw_register(ins,ops[0]); require(width in (32,64),\
+    \ 'atomic partial zero idiom')\n                self.set_reg(reg,width,Value('integer','0',width,True,constant=0),origins)\n\
+    \            elif m in ('add','sub'):\n                require(len(ops)==2 and\
+    \ ops[0]['type']==1 and ops[1]['type']==2, 'atomic arithmetic form')\n     \
+    \           reg,width=self.raw_register(ins,ops[0]); amount=ops[1]['immediate']*(1\
+    \ if m=='add' else -1)\n                require(width==64 and -(1<<31)<=amount<(1<<31),\
+    \ 'atomic arithmetic width')\n                if reg=='rsp':\n             \
+    \       new=self.sp+amount; require(frame-4096<=new<=frame, 'atomic stack adjustment')\n\
+    \                    self.sp=new; self.admin |= origins\n                else:\n\
+    \                    value=self.regs[reg]\n                    require(value.bits==64\
+    \ or value.zero, 'atomic arithmetic has undefined upper bits')\n           \
+    \         if value.constant is not None:\n                        constant=(value.constant+amount)&((1<<64)-1)\n\
+    \                        value=Value('integer',str(constant)+'u64',64,True,value.origins,constant=constant)\n\
+    \                    else:\n                        text=self.as_pointer(value)\n\
+    \                        if value.kind=='parameter': text='('+text+' as *const\
+    \ u8)'\n                        value=Value('pointer',text+'.wrapping_offset('+str(amount)+'isize)',origins=value.origins,parameter=value.parameter,place=value.shifted_place(amount))\n\
+    \                    self.set_reg(reg,64,value,origins)\n            elif m=='xchg':\n\
+    \                require(len(ops)==2 and {op['type'] for op in ops}=={1,3},\
+    \ 'atomic exchange operand form')\n                memory=next(op for op in\
+    \ ops if op['type']==3); register=next(op for op in ops if op['type']==1)\n\
+    \                reg,width=self.raw_register(ins,register); require(width==8\
+    \ and memory['size']==1, 'atomic exchange width')\n                old=self.regs[reg];\
+    \ text=self.as_integer(old,8)\n                kind,address,deps,base=self.location(ins,memory,origins,write=True)\n\
+    \                require(kind=='external', 'atomic exchange requires an external\
+    \ live byte')\n                name='previous_'+str(self.exchanges)\n      \
+    \          expression='unsafe { (&*('+address+' as *const ::core::sync::atomic::AtomicU8)).swap('+text+',\
+    \ ::core::sync::atomic::Ordering::SeqCst) }'\n                row=self.statement(use_anchor,'let\
+    \ '+name+' = '+expression+';','atomic_swap',deps|old.origins,\n            \
+    \                       width=8,memory_order='SeqCst',atomicity='x86 memory\
+    \ XCHG implicit lock')\n                row['expression'],row['result']=expression,name\n\
+    \                row['address_path'],row['constant_operand']=self.last_address,old.constant\n\
+    \                self.regs[reg]=Value('integer',name,8,bool(old.constant is\
+    \ not None and old.zero and old.constant<256),deps|old.origins)\n          \
+    \      self.exchanges+=1\n            elif m=='call':\n                require(len(ops)==1\
+    \ and ops[0]['type']==2 and (8+self.sp)%16==0, 'atomic direct call or alignment')\n\
+    \                self.calls+=1; require(self.calls<=16, 'atomic helper call\
+    \ count')\n                self.sp-=8\n                self.execute(ops[0]['immediate'],origins,use_anchor)\n\
+    \                self.sp+=8\n            elif m=='jmp':\n                require(len(ops)==1,\
+    \ 'atomic jump arity')\n                target=self.operand(ins,ops[0],origins,use_anchor)\n\
+    \                require(target.constant is not None, 'atomic indirect transfer\
+    \ is not immutable and constant')\n                successor=target.constant;\
+    \ self.admin |= origins | target.origins\n            elif m=='ret':\n     \
+    \           require(not ops and ins['bytes']=='c3' and self.sp==frame, 'atomic\
+    \ return frame or encoding')\n                require(all(self.same(self.regs[r],saved[r])\
+    \ for r in self.SAVED), 'atomic helper changed callee-saved register')\n   \
+    \             self.admin |= origins\n                self.cells={a:v for a,v\
+    \ in self.cells.items() if a>=frame}\n                self.frames.pop()\n  \
+    \              return\n            else: raise Decline('unsupported closed atomic\
+    \ instruction: '+m)\n            current=successor\n\n    def run(self):\n \
+    \       first=self.instructions[0][1]\n        require({i for f,i in self.s['asm_entry']\
+    \ if f==self.f}=={self.target[first]}, 'atomic target entry')\n        self.execute(first)\n\
+    \        require(self.visited == self.ids and self.calls, 'atomic target is\
+    \ not completely interpreted')\n        if self.stores:\n            require(self.stores\
+    \ == 1 and self.exchanges == 0 and self.statements[-1]['operation'] == 'byte_store'\n\
+    \                    and any(f == self.f and result == '()' for f, _, _, result,\
+    \ _ in self.s['dap_signature']),\n                    'closed store needs a\
+    \ declared unit atomic receiver')\n            self.statements[-1]['origins']\
+    \ |= self.admin\n            self.result = '()'\n        else:\n           \
+    \ require(self.exchanges, 'atomic target has no byte effect')\n            value=self.regs['rax'];\
+    \ require(value.kind=='integer' and value.bits==8 and self.statements[-1].get('result')==value.text,\
+    \ 'atomic result is not the last defined byte exchange')\n            text=self.as_integer(value,value.bits)\n\
+    \            if self.statements[-1].get('result')==text:\n                self.statements[-1]['source']=self.statements[-1]['expression']\n\
+    \                self.statements[-1]['origins'] |= value.origins | self.admin\n\
+    \            else:\n                self.statement(self.instructions[-1][0],text,'return',value.origins|self.admin,width=value.bits)\n\
+    \            self.result='u'+str(value.bits)\n        represented=set().union(*(s['origins']\
+    \ for s in self.statements))\n        require(represented==self.ids, 'atomic\
+    \ target has unrepresented instructions')\n        require(sorted(self.parameters)==list(range(len(self.parameters)))\
+    \ and\n                all(v['role'] is not None for v in self.parameters.values()),\
+    \ 'atomic input parameter grouping')\n        self.statements[-1]['properties'].update(closed_helper_calls=self.calls,context_instructions=len(self.context))\n\
+    \        return self\n\n\ndef expose_whole_exchange(recovered, output):\n  \
+    \  \"\"\"One receiver, one returned byte exchange, and exactly its preceding\
+    \ pointer loads.\"\"\"\n    if (set(recovered.parameters) != {0} or recovered.parameters[0]['role']\
+    \ != 'pointer'\n            or not recovered.statements):\n        return\n\
+    \    loads, tail = recovered.statements[:-1], recovered.statements[-1]\n   \
+    \ path = tail.get('address_path')\n    immediate = tail.get('constant_operand')\n\
+    \    if tail['operation'] == 'atomic_swap' and recovered.result == 'u8' and\
+    \ tail['source'] == tail.get('expression'):\n        effect, offsets = 'ae_whole_byte_exchange',\
+    \ 'ae_exchange_offset'\n    elif tail['operation'] == 'byte_store' and recovered.result\
+    \ == '()':\n        effect, offsets = 'ae_whole_byte_store', 'ae_store_offset'\n\
+    \    else:\n        return\n    if (type(immediate) is not int or path is None\
+    \ or len(path) != len(loads) + 1\n            or any(row['operation'] != 'pointer_load'\
+    \ or row.get('address_path') != path[:i+1]\n                   for i,row in\
+    \ enumerate(loads))):\n        return\n    output[effect].append((recovered.f,tail['node'],str(immediate\
+    \ & 255)+'u8'))\n    output[offsets].extend((recovered.f,i,value) for i,value\
+    \ in enumerate(path))\n\n\ndef transform(snapshot, binary=None):\n    output\
+    \ = {name: [] for name in OUTPUTS}\n    counters={}\n    for f,current,width,radix,load_width,form\
+    \ in snapshot['ps_bounded_counter']:\n        counters.setdefault(f,[]).append((current,width,radix,load_width,form))\n\
+    \    for (f,) in sorted(snapshot['asm_target']):\n        if recover_closed_dispatch_output(f,\
+    \ snapshot, output):\n            continue\n        if recover_width_constructor_output(f,\
+    \ snapshot, output):\n            continue\n        if len(counters.get(f,()))==1:\n\
+    \            current,width,radix,load_width,form=counters[f][0]\n          \
+    \  origins={i for function,i in snapshot['ps_bounded_counter_origin'] if function==f}\n\
+    \            targets={i for function,i,_,_,_ in snapshot['asm_inst'] if function==f}\n\
+    \            if origins==targets and origins and load_width in (8,32):\n   \
+    \             root='ae.block:'+str(f);node='ae.counter:'+str(f)\n          \
+    \      width_address='p' if width==0 else 'p.wrapping_offset('+str(width)+'isize)'\n\
+    \                source=('{'+'\\n'\n                    '    let p = p_0 as\
+    \ *mut u8;\\n'\n                    '    let current = unsafe { (p.wrapping_offset('+str(current)+'isize)\
+    \ as *const u64).read_unaligned() };\\n'\n                    '    let mut result\
+    \ = 1u8;\\n'\n                    '    if current != u64::MAX {\\n'\n      \
+    \              '        let next = current + 1;\\n'\n                    ' \
+    \       let mut width = unsafe { ('+width_address+' as *const u64).read_unaligned()\
+    \ };\\n'\n                    '        let radix = unsafe { *p.wrapping_offset('+str(radix)+'isize)\
+    \ } as u64;\\n'\n                    '        let mut quotient = next;\\n'\n\
+    \                    '        while width != 0 {\\n'\n                    '\
+    \            quotient /= radix;\\n'\n                    '            width\
+    \ -= 1;\\n'\n                    '            if quotient == 0 { break; }\\\
+    n'\n                    '        }\\n'\n                    '        if quotient\
+    \ == 0 {\\n'\n                    '            unsafe { (p.wrapping_offset('+str(current)+'isize)\
+    \ as *mut u64).write_unaligned(next) };\\n'\n                    '         \
+    \   result = 0;\\n'\n                    '        }\\n'\n                  \
+    \  '    }\\n'\n                    '    result\\n'\n                    '}')\n\
+    \                output['ae_selected'].append((f,));output['ae_root'].append((f,root))\n\
+    \                output['ae_result'].append((f,'u8'));output['ae_decoded_param'].append((f,0,'rdi','*mut\
+    \ impl Sized'))\n                output['ae_decoded_statement'].append((f,root,node,0,source,'bounded_counter_update'))\n\
+    \                output['ae_decoded_origin'].extend((f,node,i) for i in sorted(origins,key=repr))\n\
+    \                output['ae_decoded_property'].append((f,node,'bounded_counter_proof','complete\
+    \ word increment and bounded unsigned division with low-byte status'))\n   \
+    \             output['ae_decoded_property'].append((f,node,'bounded_counter_helper',form))\n\
+    \                continue\n        memory_writes = {i for i, p, _, _, width\
+    \ in snapshot['asm_op_mem']\n                         if p == 0 and width ==\
+    \ 8}\n        direct = any(function == f and (m in ('xchg', 'lock xchg') or\n\
+    \                                     (m == 'mov' and i in memory_writes))\n\
+    \                   for function, i, _, _, m in snapshot['asm_inst'])\n    \
+    \    calls = any(function == f and m == 'call'\n                    for function,\
+    \ i, _, _, m in snapshot['asm_inst'])\n        if not direct and not calls:\n\
+    \            continue\n        try:\n            require(direct, 'no direct\
+    \ atomic effect in target')\n            recovered = Recover(f, snapshot).run()\n\
+    \        except Decline as first:\n            try:\n                require(calls,\
+    \ 'no private call candidate')\n                recovered = ClosedAtomicCalls(f,\
+    \ snapshot, binary).run()\n            except Decline as error:\n          \
+    \      output['ae_rejected'].append((f, str(first)+'; '+str(error)))\n     \
+    \           continue\n        root = 'ae.block:' + str(f)\n        output['ae_selected'].append((f,))\n\
+    \        output['ae_root'].append((f, root))\n        output['ae_result'].append((f,\
+    \ recovered.result))\n        for index, meta in sorted(recovered.parameters.items()):\n\
+    \            if meta['role'] == 'pointer':\n                # Const qualification\
+    \ records the proved direct access effect.\n                # The nominal pointee\
+    \ is unknown; preserve it as a generic\n                # sized type so ordinary\
+    \ reference-to-pointer coercions work.\n                ty = '*mut u8' if meta['written']\
+    \ else '*const impl Sized'\n            else:\n                ty = 'u' + str(meta['bits'])\n\
+    \            output['ae_decoded_param'].append((f, index, ABI[index], ty))\n\
+    \        expose_whole_exchange(recovered, output)\n        for ordinal, statement\
+    \ in enumerate(compact_atomic_pointer_chain(recovered.statements)):\n      \
+    \      node = statement['node']\n            output['ae_decoded_statement'].append((f,\
+    \ root, node, ordinal, statement['source'], statement['operation']))\n     \
+    \       output['ae_decoded_origin'].extend((f, node, i) for i in sorted(statement['origins']))\n\
+    \            output['ae_decoded_property'].extend((f, node, key, val) for key,\
+    \ val in sorted(statement['properties'].items()))\n    return output\n\n\ndef\
+    \ recover_width_constructor_output(function, snapshot, output):\n    choices\
+    \ = [r[1:] for r in snapshot['ps_width_constructor'] if r[0] == function]\n\
+    \    if len(choices) != 1:\n        return False\n    tag, width, value, base,\
+    \ byte_copy = choices[0]\n    origins = {i for f, i in snapshot['ps_width_constructor_origin']\
+    \ if f == function}\n    target = {i for f, i, _, _, _ in snapshot['asm_inst']\
+    \ if f == function}\n    if not origins or origins != target or byte_copy not\
+    \ in (1, 8):\n        return False\n    observed = sorted([(tag, 8, 'tag', 'u64'),\
+    \ (width, 8, 'width', 'u64'),\n                       (value, 8, 'value', 'u64'),\
+    \ (base, 1, 'base', 'u8')])\n    declarations, cursor, gaps = [], 0, 0\n   \
+    \ for offset, size, name, ty in observed:\n        if offset < cursor or offset\
+    \ - cursor > 256:\n            return False\n        if offset > cursor:\n \
+    \           declarations.append('_gap_' + str(gaps) + ': ::core::mem::MaybeUninit<[u8;\
+    \ ' + str(offset - cursor) + ']>')\n            gaps += 1\n        declarations.append(name\
+    \ + ': ' + ty)\n        cursor = offset + size\n    extent = max(tag + 8, width\
+    \ + 8, value + 8, base + byte_copy)\n    if extent > cursor:\n        declarations.append('_gap_'\
+    \ + str(gaps) + ': ::core::mem::MaybeUninit<[u8; ' + str(extent - cursor) +\
+    \ ']>')\n    source = ('{\\n'\n        '    let mut quotient = p_3;\\n'\n  \
+    \      '    let mut count = p_2;\\n'\n        '    while count != 0 {\\n'\n\
+    \        '        quotient /= p_1 as usize;\\n'\n        '        count -= 1;\\\
+    n'\n        '        if quotient == 0 { break; }\\n'\n        '    }\\n'\n \
+    \       '    #[repr(C, packed)]\\n'\n        '    struct PhysicalOutput { '\
+    \ + ', '.join(declarations) + ' }\\n'\n        '    let output = p_0 as *mut\
+    \ PhysicalOutput;\\n'\n        '    unsafe {\\n'\n        '        if quotient\
+    \ == 0 {\\n'\n        '            (*output).width = p_2 as u64;\\n'\n     \
+    \   '            (*output).value = p_3 as u64;\\n'\n        '            (*output).base\
+    \ = p_1;\\n'\n        '        }\\n'\n        '        (*output).tag = (quotient\
+    \ != 0) as u64;\\n'\n        '    }\\n'\n        '    p_0\\n'\n        '}')\n\
+    \    root = 'ae.block:' + str(function); node = 'ae.width_constructor:' + str(function)\n\
+    \    output['ae_selected'].append((function,)); output['ae_root'].append((function,\
+    \ root))\n    output['ae_result'].append((function, '*mut u8'))\n    for index,\
+    \ reg, ty in ((0, 'rdi', '*mut u8'), (1, 'rsi', 'u8'), (2, 'rdx', 'usize'),\
+    \ (3, 'rcx', 'usize')):\n        output['ae_decoded_param'].append((function,\
+    \ index, reg, ty))\n    output['ae_decoded_statement'].append((function, root,\
+    \ node, 0, source, 'bounded_width_constructor'))\n    output['ae_decoded_origin'].extend((function,\
+    \ node, i) for i in sorted(origins, key=repr))\n    output['ae_decoded_property'].append((function,\
+    \ node, 'width_constructor_proof',\n        'closed bounded unsigned division\
+    \ and tagged physical scalar output v1'))\n    output['ae_decoded_property'].append((function,\
+    \ node, 'width_constructor_extent', extent))\n    output['ae_decoded_property'].extend((function,\
+    \ node, 'width_constructor_' + k, v)\n        for f, k, v in snapshot['ps_width_constructor_property']\
+    \ if f == function)\n    return True\n\n\ndef dispatch_field_program(table,fields):\n\
+    \    \"\"\"Factor disjoint fresh-output stores and common predicates.\n\n  \
+    \  Constant/affine scalar writes may move before branches because this region\n\
+    \    is fresh output, never read, never aliased by an input, and has no drop\
+    \ or\n    call effects. Independent field groups can be sequenced. Word fields\
+    \ use a\n    physical union assignment: neither pointer provenance nor uninitialized\n\
+    \    payload bytes are converted to integers. No lookup table is introduced.\n\
+    \    \"\"\"\n    keys=tuple(sorted(table));labels=tuple(sorted(fields));memo={}\n\
+    \    def scalar(cases,values):\n        observed={}\n        for key in cases:\n\
+    \            value=values.get(key)\n            if value in ('p_4','p_5'):value=key[2\
+    \ if value=='p_4' else 3]\n            elif isinstance(value,str) and value.endswith('u8')\
+    \ and value[:-2].isdigit():value=int(value[:-2])\n            else:return None\n\
+    \            observed[key]=value\n        first=min(cases);base=observed[first];coefficients={}\n\
+    \        for axis in (1,2,3):\n            domain=sorted({k[axis] for k in cases})\n\
+    \            if len(domain)==1:continue\n            other=tuple(domain[1] if\
+    \ j==axis else v for j,v in enumerate(first))\n            if other not in observed:return\
+    \ None\n            change=observed[other]-base;distance=domain[1]-domain[0]\n\
+    \            if change<0 or change%distance:return None\n            coefficients[axis]=change//distance\n\
+    \        constant=base-sum(c*first[a] for a,c in coefficients.items())\n   \
+    \     if constant<0 or any(constant+sum(c*k[a] for a,c in coefficients.items())!=observed[k]\
+    \ for k in cases):return None\n        if any(not 0<=v<=255 for v in observed.values()):return\
+    \ None\n        terms=[str(constant)+'u8'] if constant else []\n        for\
+    \ axis,c in sorted(coefficients.items()):\n            if not c:continue\n \
+    \           term={1:'(p_2 as u8)',2:'p_4',3:'p_5'}[axis]\n            if c!=1:term+='\
+    \ * '+str(c)+'u8'\n            terms.append(term)\n        return ' + '.join(terms)\
+    \ if terms else '0u8'\n    def uniform(cases,field):\n        values=fields[field]\n\
+    \        items={values.get(k) for k in cases}\n        if items=={None}:return\
+    \ ''\n        if None in items:return None\n        if field[1]==1:\n      \
+    \      value=scalar(cases,values)\n            return None if value is None\
+    \ else ('*p_0' if field[0]==0 else '*p_0.add('+str(field[0])+')')+' = '+value+';'\n\
+    \        if len(items)!=1:return None\n        item=next(iter(items))\n    \
+    \    source='&raw const p_1 as *const u8' if item=='nullable' else '&raw const\
+    \ p_3 as *const u8' if item=='payload' else None\n        require(source is\
+    \ not None,'dispatch word expression')\n        return '::core::ptr::copy_nonoverlapping('+source+',\
+    \ p_0.add('+str(field[0])+'), 8);'\n    def score(item):\n        lines,cost=item\n\
+    \        return cost,len(lines),sum(len(v) for v in lines),'\\n'.join(lines)\n\
+    \    def solve(cases,remaining):\n        identity=(cases,remaining)\n     \
+    \   if identity in memo:return memo[identity]\n        front=[];pending=[]\n\
+    \        for field in remaining:\n            text=uniform(cases,field)\n  \
+    \          if text is None:pending.append(field)\n            elif text:front.append(text)\n\
+    \        if not pending:\n            result=front,0;memo[identity]=result;return\
+    \ result\n        options=[]\n        # Factor independent output fields without\
+    \ duplicating their guards.\n        if len(pending)>1:\n            for mask\
+    \ in range(1,1<<len(pending)):\n                if not mask&1 or mask==(1<<len(pending))-1:continue\n\
+    \                left=tuple(f for i,f in enumerate(pending) if mask>>i&1)\n\
+    \                right=tuple(f for i,f in enumerate(pending) if not mask>>i&1)\n\
+    \                a,ca=solve(cases,left);b,cb=solve(cases,right)\n          \
+    \      options.append((a+b,ca+cb))\n        for axis in range(4):\n        \
+    \    domain=sorted({k[axis] for k in cases})\n            if len(domain)<2:continue\n\
+    \            values=domain if len(domain)>2 else domain[1:]\n            for\
+    \ value in values:\n                yes=tuple(k for k in cases if k[axis]==value);no=tuple(k\
+    \ for k in cases if k[axis]!=value)\n                a,ca=solve(yes,tuple(pending));b,cb=solve(no,tuple(pending))\n\
+    \                condition=('nullable' if value else '!nullable') if axis==0\
+    \ else ('p_2 == '+str(value)) if axis==1 else ('p_'+str(axis+2)+' != 0' if value\
+    \ else 'p_'+str(axis+2)+' == 0')\n                if a==b:options.append((a,max(ca,cb)));continue\n\
+    \                if a and b:lines=['if '+condition+' {']+['    '+s for s in\
+    \ a]+['} else {']+['    '+s for s in b]+['}']\n                elif a:lines=['if\
+    \ '+condition+' {']+['    '+s for s in a]+['}']\n                else:lines=['if\
+    \ !('+condition+') {']+['    '+s for s in b]+['}']\n                options.append((lines,1+ca+cb))\n\
+    \        require(options,'dispatch unfactorable decision')\n        body,cost=min(options,key=score);result=front+body,cost;memo[identity]=result;return\
+    \ result\n    return solve(keys,labels)[0]\n\n\ndef recover_closed_dispatch_output(function,snapshot,output):\n\
+    \    import json\n    forms=[r[1] for r in snapshot['ps_closed_dispatch'] if\
+    \ r[0]==function]\n    if len(forms)!=1:return False\n    try:\n        extent=forms[0];require(type(extent)\
+    \ is int and 0<extent<=64,'dispatch result extent')\n        table={}\n    \
+    \    for f,n,t,a,b,raw in snapshot['ps_dispatch_case']:\n            if f!=function:continue\n\
+    \            key=(n,t,a,b);values=json.loads(raw)\n            require(key not\
+    \ in table and len(values)==extent,'dispatch case uniqueness/size')\n      \
+    \      table[key]=values\n        expected={(n,t,a,b) for n in (0,1) for t in\
+    \ (0,1,2) for a in (0,1) for b in (0,1)}\n        require(set(table)==expected,'dispatch\
+    \ total case inventory')\n        origins={i for f,i in snapshot['ps_dispatch_origin']\
+    \ if f==function}\n        target={i for f,i,_,_,_ in snapshot['asm_inst'] if\
+    \ f==function}\n        require(origins and origins==target,'dispatch exact\
+    \ target instruction origins')\n        fields={}\n        for case,values in\
+    \ sorted(table.items()):\n            offset=0\n            while offset<extent:\n\
+    \                value=values[offset]\n                if value is None:offset+=1;continue\n\
+    \                if isinstance(value,list) and value[0] in ('nullable','payload'):\n\
+    \                    require(value[1]==0 and values[offset:offset+8]==[[value[0],j]\
+    \ for j in range(8)],'dispatch incomplete symbolic word copy')\n           \
+    \         width=8;kind=value[0]\n                else:\n                   \
+    \ width=1\n                    if type(value) is int:\n                    \
+    \    require(0<=value<=255,'dispatch constant byte range');kind=str(value)+'u8'\n\
+    \                    else:\n                        require(value in (['flag',0],['sync',0]),'dispatch\
+    \ unsupported byte symbol')\n                        kind='p_4' if value[0]=='flag'\
+    \ else 'p_5'\n                field=fields.setdefault((offset,width),{})\n \
+    \               field[case]=kind;offset+=width\n        layout=sorted(fields)\n\
+    \        require(len(layout)<=6, 'dispatch fresh-field factoring bound')\n \
+    \       require(all(a+w<=b for (a,w),(b,_) in zip(layout,layout[1:])),'dispatch\
+    \ incompatible output field overlap')\n        require(any(w==8 for _,w in layout),'dispatch\
+    \ requires a symbolic word output')\n        statements=['let nullable = p_1.is_null();','unsafe\
+    \ {']\n        statements+=['    '+line for line in dispatch_field_program(table,fields)]\n\
+    \        statements+=['}','p_0']\n        source='{\\n'+'\\n'.join('    '+line\
+    \ for line in statements)+'\\n}'\n        root='ae.block:'+str(function);node='ae.closed_dispatch:'+str(function)\n\
+    \        output['ae_selected'].append((function,));output['ae_root'].append((function,root));output['ae_result'].append((function,'*mut\
+    \ u8'))\n        types=('*mut u8','*const impl Sized','usize','::core::mem::MaybeUninit<u64>','u8','u8')\n\
+    \        for index,ty in enumerate(types):output['ae_decoded_param'].append((function,index,ABI[index],ty))\n\
+    \        output['ae_decoded_statement'].append((function,root,node,0,source,'closed_byte_dispatch'))\n\
+    \        output['ae_decoded_origin'].extend((function,node,i) for i in sorted(origins,key=repr))\n\
+    \        output['ae_decoded_property'].append((function,node,'closed_dispatch_proof','total\
+    \ optional two-choice byte-copy decision v1'))\n        output['ae_decoded_property'].append((function,node,'closed_dispatch_extent',extent))\n\
+    \        return True\n    except (Decline,KeyError,IndexError,TypeError,ValueError)\
+    \ as error:\n        output['ae_rejected'].append((function,'closed dispatch\
+    \ renderer: '+str(error)))\n        return False\n\n\ndef compact_atomic_pointer_chain(statements):\n\
+    \    \"\"\"Inline one proved immediate pointer receiver into its returned byte\
+    \ exchange.\n\n    These expressions are authored by the two closed binary interpreters\
+    \ above,\n    not arbitrary Rust. Each intermediate is a thin raw pointer (Copy,\
+    \ no Drop).\n    Require every load to feed exactly the next load or final exchange\
+    \ once;\n    then receiver evaluation retains the full original memory-access\
+    \ order.\n    No store, branch, unrelated load or argument evaluation crosses\
+    \ a load.\n    Longer chains retain their named intermediates instead of deep\
+    \ nesting.\n    \"\"\"\n    import re\n    if len(statements) != 2:\n      \
+    \  return statements\n    tail = statements[-1]\n    if (tail['operation'] !=\
+    \ 'atomic_swap' or\n            tail.get('source') != tail.get('expression')\
+    \ or\n            not tail.get('expression', '').startswith('unsafe { ') or\n\
+    \            not tail.get('expression', '').endswith(' }')):\n        return\
+    \ statements\n    prefix = statements[:-1]\n    if any(row['operation'] != 'pointer_load'\
+    \ or\n           not isinstance(row.get('inline_expression'), str) or\n    \
+    \       row.get('expression') != 'unsafe { '+row.get('inline_expression', '')+'\
+    \ }' or\n           re.fullmatch(r'pointer_[0-9]+', row.get('result', '')) is\
+    \ None\n           for row in prefix):\n        return statements\n    names\
+    \ = [row['result'] for row in prefix]\n    if len(set(names)) != len(names):\n\
+    \        return statements\n    expressions = [row['inline_expression'] for\
+    \ row in prefix] + [tail['expression']]\n    tokens = [re.findall(r'[A-Za-z_][A-Za-z_0-9]*',\
+    \ text) for text in expressions]\n    for index, name in enumerate(names):\n\
+    \        if sum(part.count(name) for part in tokens) != 1 or tokens[index+1].count(name)\
+    \ != 1:\n            return statements\n    expression = expressions[0]\n  \
+    \  for index, name in enumerate(names):\n        expression = re.sub(r'\\b'+name+r'\\\
+    b', lambda match: '('+expression+')', expressions[index+1])\n    fused = dict(tail)\n\
+    \    fused['source'] = fused['expression'] = expression\n    fused['origins']\
+    \ = set().union(*(row['origins'] for row in statements))\n    fused['properties']\
+    \ = dict(tail['properties'])\n    fused['properties']['fused_pointer_loads']\
+    \ = len(prefix)\n    fused['properties']['pointer_chain_emission'] = 'single-use\
+    \ thin pointer chain; original load order and final atomic exchange retained'\n\
+    \    return [fused]\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_plain_ret
+- asm_target
+- capstone_prefix
+- capstone_x86
+- dap_signature
+- ps_bounded_counter
+- ps_bounded_counter_origin
+- ps_closed_dispatch
+- ps_dispatch_case
+- ps_dispatch_origin
+- ps_width_constructor
+- ps_width_constructor_origin
+- ps_width_constructor_property
+outputs:
+- ae_decoded_origin
+- ae_decoded_param
+- ae_decoded_property
+- ae_decoded_statement
+- ae_exchange_offset
+- ae_rejected
+- ae_result
+- ae_root
+- ae_selected
+- ae_store_offset
+- ae_whole_byte_exchange
+- ae_whole_byte_store
+phase: compute
+role: analysis
+vocabulary: []

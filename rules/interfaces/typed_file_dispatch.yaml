@@ -1,0 +1,225 @@
+control: fixpoint
+guideline: Recover checked relative seeks, bounded reader operations, and constant-argument
+  localized diagnostics from typed borrowed match arms. Preserve the normal return
+  word and the conditional status update at each diagnostic site.
+implementation:
+  inputs:
+    base_fc_value: relation
+    buffer_discard_site: relation
+    declared_signature: relation
+    localized_stderr_site: relation
+    private_module_items: rust_emit_item
+    private_module_rust: rust_source
+    private_module_spans: rust_emit_span
+  language: python
+  outputs:
+    file_idiom_items: rust_emit_item
+    file_idiom_notes: optimization_note
+    file_idiom_origins: rust_emit_origin
+    file_idiom_rust: rust_source
+    file_idiom_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover typed file-operation branches from borrowed variants, checked\
+    \ I/O calls and their diagnostic returns.\"\"\"\nimport re\nfrom collections\
+    \ import defaultdict\n\nCUT=re.compile(r'\\{\\s*::core::panic!\\(\"unresolved\
+    \ machine effects at 0x([0-9a-f]+)\"\\)')\nTOKEN=re.compile(r'\"(?:\\\\.|[^\"\
+    \\\\])*\"|//[^\\n]*|[{}]')\nARM=re.compile(r'(?m)^[ \\t]*((?:[\\w:]+)::(\\w+))\\\
+    ((\\w+)\\)\\s*=>\\s*\\{')\nIDENT=r'[A-Za-z_]\\w*'\n\ndef literal(value):\n \
+    \   escapes={'\"':'\\\\\"','\\\\':'\\\\\\\\','\\n':'\\\\n','\\r':'\\\\r','\\\
+    t':'\\\\t'}\n    return '\"' + ''.join(escapes.get(c, c if c.isprintable() else\
+    \ '\\\\u{'+format(ord(c),'x')+'}') for c in value) + '\"'\n\ndef cuts_in(text):\n\
+    \    \"\"\"Discard the lower-level continuation only inside an identified cut's\
+    \ lexical block.\"\"\"\n    result=[]; cursor=0\n    for m in CUT.finditer(text):\n\
+    \        if m.start()<cursor:continue\n        depth=0\n        for t in TOKEN.finditer(text,m.start()):\n\
+    \            if t[0]=='{':depth+=1\n            elif t[0]=='}':\n          \
+    \      depth-=1\n                if depth==0:\n                    result.append((m.start(),t.end(),int(m[1],16)))\n\
+    \                    cursor=t.end()\n                    break\n        else:return\n\
+    \    return result\n\ndef clean_arm(text,cuts):\n    parts=[]; pos=0\n    for\
+    \ a,b,pc in cuts:\n        parts.extend((text[pos:a],' CUT_'+format(pc,'x')+'\
+    \ '));pos=b\n    parts.append(text[pos:])\n    return ''.join(parts)\n\ndef\
+    \ names_of_fields(doc):\n    marker=re.search(r'(?m)^[ \\t]*match self\\s*\\\
+    {',doc)\n    if marker is None:return\n    variants=list(ARM.finditer(doc,marker.end()))\n\
+    \    if not variants:return\n    owner=variants[0][1].rsplit('::',1)[0]\n  \
+    \  variants=[m for m in variants if m[1].rsplit('::',1)[0]==owner]\n    if len({m[1]\
+    \ for m in variants})!=len(variants):return\n    return marker,[(m[1],m[3],m.start(),(variants[i+1].start()\
+    \ if i+1<len(variants) else len(doc))) for i,m in enumerate(variants)]\n\ndef\
+    \ read_arguments(text,field):\n    rx=r'read_in_chunks\\(\\s*&mut \\*'+re.escape(field)+r',\\\
+    s*(\\w+),\\s*\\((\\w+) as u64\\)\\)'\n    values=set(re.findall(rx,text))\n\
+    \    if len(values)==1:return next(iter(values))\n\ndef simple_seek(text,field):\n\
+    \    if 'CUT_' in text:return\n    m=re.search(r'let (\\w+) = <i64 as ::core::convert::TryFrom<u64>>::try_from\\\
+    ((\\w+)\\)\\.unwrap\\(\\);',text)\n    if not m:return\n    if ('return ::std::io::Seek::seek('+field+',\
+    \ ::std::io::SeekFrom::Current('+m[1]+'));') not in text:return\n    if len(re.findall(r'\\\
+    breturn\\b',text))!=1:return\n    return m[2]\n\ndef cut_guards(text):\n   \
+    \ stack=[];last=None;previous=0\n    for token in re.finditer(r'\\bCUT_([0-9a-f]+)\\\
+    b|[{}]',text):\n        before=text[previous:token.start()]\n        if token[1]:\n\
+    \            yield int(token[1],16),[value for value in stack if value]\n  \
+    \      elif token[0]=='}':\n            last=stack.pop() if stack else None\n\
+    \        else:\n            match=re.search(r'\\bif\\s+([^{;\\n]+?)\\s*$',before)\n\
+    \            if match: guard=(match[1],True)\n            elif before.strip()=='else'\
+    \ and last: guard=(last[0],False)\n            else:guard=None\n           \
+    \ stack.append(guard)\n        previous=token.end()\n\ndef word_roles(text,total,diagnostics,reads,bindings):\n\
+    \    roles={}; addresses={}\n    for pc,guards in cut_guards(text):\n      \
+    \  if pc in reads:continue\n        msg=diagnostics.get(pc)\n        if not\
+    \ msg:return\n        predicate=guards[-1][0] if guards else ''\n        cond=predicate.replace('(','').replace(')','').replace('*','').strip()\n\
+    \        truth=guards[-1][1] if guards else None\n        if (('.raw_os_error'\
+    \ in cond and truth is False) or ('as i64' in cond and '< 0' in cond and truth\
+    \ is True)\n                or ('9223372036854775807' in cond and '<=' in cond\
+    \ and truth is False)):\n            if not re.fullmatch(r'\\d+',msg[4]):return\n\
+    \            role='seek_failure'\n        else:\n            pair=re.fullmatch(r'(.+?)\\\
+    s*(>=|<=|<|>)\\s*(.+)',cond)\n            if not pair:return\n            left,op,right=pair.groups()\n\
+    \            if not truth:op={'<':'>=','>':'<=','>=':'<','<=':'>'}[op]\n   \
+    \         if op=='>':left,right=right,left\n            elif op!='<':return\n\
+    \            if 'metadata' in left and ('.len' in left or 'length' in left):role='past_end'\n\
+    \            elif right==total and re.fullmatch(r'result_value_\\d+',left):role='short_read'\n\
+    \            elif right==total and ('seek_amount_' in left or 'borrowed_value'\
+    \ in left):role='block_limit'\n            else:return\n        if role!='seek_failure'\
+    \ and not msg[4].startswith(('reg:','stack:')):return\n        for kind,value\
+    \ in bindings.get(pc,()):\n            if role=='past_end' and kind=='constant':return\n\
+    \            if role=='seek_failure' and (kind!='constant' or str(value)!=msg[4]):return\n\
+    \            if role in ('short_read','block_limit') and kind=='input':return\n\
+    \        if pc in addresses and addresses[pc]!=role:return\n        if role\
+    \ in roles and roles[role][:4]!=msg[:4]:return\n        roles[role]=msg;addresses[pc]=role\n\
+    \    if any(r not in roles for r in ('past_end','short_read','seek_failure')):return\n\
+    \    return roles,addresses\n\nclass Body:\n    def __init__(self,header):\n\
+    \        self.data=header+' {\\n'\n        self.groups=[]\n    def line(self,depth,group,code):\n\
+    \        pos=len(self.data.encode())\n        self.data+='    '*depth+code+'\\\
+    n'\n        self.groups.append((pos,len(self.data.encode()),group))\n\ndef diagnostics_at(out,depth,group,info):\n\
+    \    message,key,arg,status,_=info\n    out.line(depth,group,'::uucore::show_error!(\"\
+    {}\", ::uucore::translate!('+literal(message)+', '+literal(key)+' => '+literal(arg)+'));')\n\
+    \    if status>=0:\n        out.line(depth,group,'::uucore::error::set_exit_code('+str(status)+');')\n\
+    \ndef relative_fallback(out,variant,text,total,chunk,roles,errno,has_probe):\n\
+    \    \"\"\"Convert a checked relative seek with an errno-specific read fallback.\n\
+    \    The optional block-device probe is a separate operation evaluated first.\"\
+    \"\"\n    group=lambda name:(variant,name)\n    if has_probe:\n        out.line(3,group('block_limit'),'if\
+    \ file.metadata().is_ok_and(|metadata| ::std::os::unix::fs::FileTypeExt::is_block_device(&metadata.file_type()))\
+    \ {')\n        out.line(4,group('block_limit'),'if let Ok(length) = ::std::io::Seek::seek(file,\
+    \ ::std::io::SeekFrom::End(0)) {')\n        out.line(5,group('block_limit'),'if\
+    \ ::std::io::Seek::rewind(file).is_ok() && length < '+total+' {')\n        diagnostics_at(out,6,group('block_limit'),roles['block_limit'])\n\
+    \        out.line(6,group('block_limit'),'return Ok(length);')\n        out.line(5,group('block_limit'),'}')\n\
+    \        out.line(4,group('block_limit'),'}')\n        out.line(3,group('block_limit'),'}')\n\
+    \    out.line(3,group('past_end'),'let file_len = file.metadata().map_or(u64::MAX,\
+    \ |metadata| metadata.len());')\n    out.line(3,group('seek_failure'),'match\
+    \ i64::try_from('+total+').ok().map(|offset| ::std::io::Seek::seek(file, ::std::io::SeekFrom::Current(offset)))\
+    \ {')\n    out.line(4,group('past_end'),'Some(Ok(position)) => {')\n    out.line(5,group('past_end'),'if\
+    \ position > file_len {')\n    diagnostics_at(out,6,group('past_end'),roles['past_end'])\n\
+    \    out.line(5,group('past_end'),'}')\n    out.line(5,group('past_end'),'Ok('+total+')')\n\
+    \    out.line(4,group('past_end'),'},')\n    out.line(4,group('short_read'),'Some(Err(error))\
+    \ if error.raw_os_error() == Some('+str(errno)+') => {')\n    out.line(5,group('read'),'let\
+    \ amount = ::uucore::io::read_and_discard(file, '+total+', '+chunk+')?;')\n\
+    \    out.line(5,group('short_read'),'if amount < '+total+' {')\n    diagnostics_at(out,6,group('short_read'),roles['short_read'])\n\
+    \    out.line(5,group('short_read'),'}')\n    out.line(5,group('short_read'),'Ok(amount)')\n\
+    \    out.line(4,group('short_read'),'},')\n    out.line(4,group('seek_failure'),'_\
+    \ => {')\n    diagnostics_at(out,5,group('seek_failure'),roles['seek_failure'])\n\
+    \    out.line(5,group('seek_failure'),'Ok('+roles['seek_failure'][4]+')')\n\
+    \    out.line(4,group('seek_failure'),'},')\n    out.line(3,group('seek_failure'),'}')\n\
+    \ndef file_arms(doc,sig,symbol,diagnostics,reads,bindings):\n    fields=names_of_fields(doc)\n\
+    \    sig=re.fullmatch(r'((?:pub(?:\\(crate\\))? )?fn )\\w+(\\(&mut self,\\s*(\\\
+    w+): u64,\\s*(\\w+): usize\\)\\s*->\\s*(?:std::io::|io::)Result<u64>)',sig.strip())\n\
+    \    if not fields or not sig or not reads:return\n    total,chunk=sig[3],sig[4]\n\
+    \    if {total,chunk}&{'file','amount','length','position','offset','error','file_len','metadata'}:return\n\
+    \    match,arms=fields\n    pre=doc[:match.start()]\n    if not all(x in pre\
+    \ for x in ['fn read_in_chunks(','.try_reserve_exact(', '::std::io::Read::read(',\
+    \ 'while consumed < requested']):return\n    out=Body(sig[1]+symbol+sig[2])\n\
+    \    out.line(1,('match','match'),'match self {')\n    old=[]; all_cuts=set()\n\
+    \    for variant,field,a,b in arms:\n        src=doc[a:b]\n        cuts=cuts_in(src)\n\
+    \        if cuts is None:return\n        words=clean_arm(src,cuts)\n       \
+    \ sites={p for _,_,p in cuts}\n        if not sites <= reads.keys()|diagnostics.keys():return\n\
+    \        all_cuts.update(sites)\n        seen=defaultdict(set);by_site={}\n\
+    \        root=(variant,'arm')\n        n=simple_seek(words,field)\n        has_read=read_arguments(words,field)==(total,chunk)\n\
+    \        if n==total:\n            out.line(2,root,variant+'(file) => ::std::io::Seek::seek(file,\
+    \ ::std::io::SeekFrom::Current('+total+'.try_into().unwrap())),')\n        elif\
+    \ has_read and sites and sites<=reads.keys() and 'SeekFrom::' not in words and\
+    \ 'return if' in words:\n            out.line(2,root,variant+'(file) => ::uucore::io::read_and_discard(file,\
+    \ '+total+', '+chunk+'),')\n            by_site={p:root for p in sites}\n  \
+    \      else:\n            if not has_read or not sites&reads.keys() or not sites&diagnostics.keys():return\n\
+    \            if len({reads[p] for p in sites&reads.keys()})!=1:return\n    \
+    \        if not all(k in words for k in ('::std::fs::File::metadata(', 'SeekFrom::Current(','.len()',\
+    \ '.raw_os_error()', 'Result::Err(')):return\n            errnos=set(re.findall(r'\\\
+    .raw_os_error\\(\\)\\s*==\\s*::core::option::Option::Some\\((\\d+)i32\\)',words))\n\
+    \            if len(errnos)!=1:return\n            has_probe='SeekFrom::End('\
+    \ in words\n            if has_probe and not all(k in words for k in ('61440u32','24576u32','SeekFrom::Start(0u64)','MetadataExt::mode(')):return\n\
+    \            if has_probe and not re.search(r'SeekFrom::End\\(\\s*\\(?0i64',words):return\n\
+    \            if not(re.search(re.escape(total)+r' as i64\\)\\s*< 0',words) or\
+    \ (total+' <= 9223372036854775807u64' in words)):return\n            if not\
+    \ re.search(r'return ::core::result::Result::Ok\\('+re.escape(total)+r'\\)',words):return\n\
+    \            rec=word_roles(words,total,diagnostics,reads,bindings)\n      \
+    \      if not rec:return\n            roles,addresses=rec\n            if has_probe!=('block_limit'\
+    \ in roles):return\n            out.line(2,root,variant+'(file) => {')\n   \
+    \         relative_fallback(out,variant,words,total,chunk,roles,int(next(iter(errnos))),has_probe)\n\
+    \            out.line(2,root,'},')\n            by_site={p:(variant,'read')\
+    \ for p in sites&reads.keys()}\n            by_site.update({p:(variant,k) for\
+    \ p,k in addresses.items()})\n        old.append((a,b,root,[(a+x,a+y,by_site.get(p,root))\
+    \ for x,y,p in cuts]))\n    if set(diagnostics)-all_cuts or not all_cuts&reads.keys():return\n\
+    \    out.line(1,('match','match'),'}')\n    out.data+='}\\n'\n    return out,old\n\
+    \ndef metadata(f,new,doc,rows,items,rust_syntax):\n    out,arms=new\n    if\
+    \ not doc.isascii():return\n    parsed=rust_syntax({'operation':'parse','source':out.data})\n\
+    \    if parsed.get('parse_error') or len(parsed['items'])!=1:return\n    spans=[];\
+    \ buckets=defaultdict(list)\n    for st in parsed['statements']:\n        a,b=st['start'],st['end']\n\
+    \        group=next((g for i,j,g in out.groups if i<=a<j),('match','match'))\n\
+    \        ident='file:'+str(a)+':'+str(b)\n        spans.append((f,ident,a,b))\n\
+    \        buckets[group].append((b-a,ident))\n    # Each complete arm has a tail\
+    \ statement. Calls that syntactically form\n    # a match-arm expression, and\
+    \ therefore have no separate statement span,\n    # inherit through the enclosing\
+    \ match statement.\n    match_id=max(spans,key=lambda r:r[3]-r[2])[1]\n    links=set()\n\
+    \    pre_end=arms[0][0]\n    cut_users=defaultdict(set)\n    for _,_,root,cuts\
+    \ in arms:\n        for a,b,group in cuts:\n            for ref in set(re.findall(r'\\\
+    b(?:evaluate_\\d+|_Unwind_Resume|panic_in_cleanup)\\b',doc[a:b])):\n       \
+    \         cut_users[ref].add(group)\n    declarations=list(re.finditer(r'(?m)^[\
+    \ \\t]*(?:let (evaluate_\\d+)\\s*=|fn (read_in_chunks)\\(|unsafe extern [^\\\
+    n]*?\\bfn (\\w+))',doc[:pre_end]))\n    dependencies={}\n    for i,m in enumerate(declarations):\n\
+    \        stop=declarations[i+1].start() if i+1<len(declarations) else pre_end\n\
+    \        name=next(s for s in m.groups() if s)\n        dependencies[name]=set(re.findall(r'\\\
+    bevaluate_\\d+\\b',doc[m.end():stop]))-{name}\n    for parent in reversed(list(dependencies)):\n\
+    \        for child in dependencies[parent]:cut_users[child].update(cut_users[parent])\n\
+    \    for f,k,x,y in rows:\n        groups=set()\n        for a,b,root,cuts in\
+    \ arms:\n            if a<=x and y<=b:\n                hit=next((group for\
+    \ lo,hi,group in cuts if lo<=x and y<=hi),None)\n                if hit:groups.add(hit)\n\
+    \                elif '::std::fs::File::metadata(' in doc[x:y] and 'SeekFrom::End'\
+    \ not in doc[x:y] and (root[0],'past_end') in buckets:\n                   \
+    \ groups.add((root[0],'past_end'))\n                elif 'read_in_chunks(' in\
+    \ doc[x:y] and (root[0],'read') in buckets:groups.add((root[0],'read'))\n  \
+    \              else:groups.add(root)\n                break\n        if not\
+    \ groups and y<=pre_end and declarations:\n            containing=[m for m in\
+    \ declarations if m.start()<=x]\n            if containing:\n              \
+    \  name=next(s for s in containing[-1].groups() if s)\n                if name=='read_in_chunks':\n\
+    \                    groups.update(group for _,_,root,cuts in arms for _,_,group\
+    \ in cuts if group[1] in ('read','arm'))\n                else:groups.update(cut_users[name])\n\
+    \        if not groups:groups.add(('match','match'))\n        for group in groups:\n\
+    \            choices=buckets.get(group) or buckets.get((group[0],'arm'))\n \
+    \           node=min(choices)[1] if choices else match_id\n            links.add((f,node,k))\n\
+    \    item=parsed['items'][0]\n    return out.data,spans,[(f,items[0][1],'target',item['start'],item['end'])],sorted(links,key=repr)\n\
+    \ndef optimize(snapshot,rust_syntax):\n    out={k:[] for k in ['file_idiom_rust','file_idiom_spans','file_idiom_items','file_idiom_origins','file_idiom_notes']}\n\
+    \    sig=dict(snapshot['declared_signature'])\n    for f,symbol,doc in snapshot['private_module_rust']:\n\
+    \        rows=[r for r in snapshot['private_module_spans'] if r[0]==f]\n   \
+    \     items=[r for r in snapshot['private_module_items'] if r[0]==f]\n     \
+    \   diags={p:(m,k,arg,s,v) for g,p,m,k,arg,s,v in snapshot['localized_stderr_site']\
+    \ if g==f}\n        reads={p:t for g,p,t in snapshot['buffer_discard_site']\
+    \ if g==f}\n        bindings=defaultdict(list)\n        if diags:\n        \
+    \    for g,n,k,v in snapshot['base_fc_value']:\n                if g==f and\
+    \ k=='stderr_return_word':\n                    m=re.fullmatch(r'\\[(\\d+),\"\
+    (input|constant|scalar)\",(.*)\\]',v)\n                    if m:\n         \
+    \               bindings[int(m[1])].append((m[2],m[3]))\n        folded=None\n\
+    \        if len(items)==1 and diags and reads:\n            new=file_arms(doc,sig.get(f,''),symbol,diags,reads,bindings)\n\
+    \            if new:folded=metadata(f,new,doc,rows,items,rust_syntax)\n    \
+    \    if folded:\n            doc,rows,items,links=folded\n            out['file_idiom_notes'].append((f,'borrowed\
+    \ file I/O','Folded typed file operations, localized stderr arguments and their\
+    \ normal returns into variant arms.'))\n        else:links=[(f,k,k) for _,k,_,_\
+    \ in rows]\n        out['file_idiom_rust'].append((f,symbol,doc));out['file_idiom_spans'].extend(rows)\n\
+    \        out['file_idiom_items'].extend(items);out['file_idiom_origins'].extend(links)\n\
+    \    return out\n\n"
+inputs:
+- base_fc_value
+- buffer_discard_site
+- declared_signature
+- localized_stderr_site
+- private_module_items
+- private_module_rust
+- private_module_spans
+outputs:
+- file_idiom_items
+- file_idiom_notes
+- file_idiom_origins
+- file_idiom_rust
+- file_idiom_spans
+pass: reconstruction
+vocabulary: []

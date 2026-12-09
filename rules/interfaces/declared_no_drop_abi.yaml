@@ -1,0 +1,184 @@
+control: imperative
+group: Rust safety and ownership
+guideline: Describe declared primitive and borrowed input representations only when
+  shared rust_safety_ownership facts establish no Drop and the needed reborrow capability.
+  Retain exact source type spellings and the declared result spelling. No register
+  grouping, body read, initialized result, move, active value, loan at a program
+  point or instruction origin is inferred. Nominal owned inputs, unsupported lifetimes
+  and generic interfaces remain unresolved.
+implementation:
+  inputs:
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_signature:
+    - name: function
+      type: scalar
+    - name: text
+      type: str
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    rust_ownership_parameter:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: type
+      type: scalar
+    - name: property
+      type: str
+    rust_reborrow_capability:
+    - name: type
+      type: scalar
+    - name: mode
+      type: str
+  language: python
+  outputs:
+    dabi_interface:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Declared no-Drop input representations for an independently recovered\
+    \ ABI.\n\nThis is interface/type evidence only. It supplies neither register\
+    \ grouping\nnor reads, initialized result values, ownership moves or instruction\
+    \ origins.\n\"\"\"\nimport re\n\nIDENT = r'[A-Za-z_][A-Za-z_0-9]*'\nPATH = r'(?:::)?(?:r#)?'\
+    \ + IDENT + r'(?:::(?:r#)?' + IDENT + r')*'\nSCALARS = {'bool': 1, 'u8': 1,\
+    \ 'i8': 1, 'u16': 2, 'i16': 2,\n           'u32': 4, 'i32': 4, 'char': 4, 'f32':\
+    \ 4,\n           'u64': 8, 'i64': 8, 'usize': 8, 'isize': 8, 'f64': 8}\n\n\n\
+    def transform(snapshot, binary=None):\n    output = {'dabi_interface': []}\n\
+    \    types = {r[0]: tuple(r[1:]) for r in snapshot.get('declared_type', ())}\n\
+    \n    def grouped(name):\n        result = {}\n        for key, *row in snapshot.get(name,\
+    \ ()):\n            result.setdefault(key, []).append(tuple(row))\n        return\
+    \ result\n\n    params, results, owners, arguments = (grouped(name) for name\
+    \ in\n        ('declared_param', 'declared_result', 'declared_impl', 'declared_type_arg'))\n\
+    \    signatures = grouped('declared_signature')\n    no_drop = {(f, i, t) for\
+    \ f, i, t, property in snapshot.get('rust_ownership_parameter', ()) if property\
+    \ == 'no_drop'}\n    capabilities = set(tuple(r) for r in snapshot.get('rust_reborrow_capability',\
+    \ ()))\n\n    def argument(node):\n        rows = arguments.get(node, ())\n\
+    \        if len(rows) != 1 or rows[0][0] != 0:\n            raise ValueError('incomplete\
+    \ declared referent')\n        return rows[0][1]\n\n    def same_spelling(node,\
+    \ name):\n        canonical = types[node][1]\n        return canonical == name\
+    \ or canonical.endswith('::' + name)\n\n    for function, rows in params.items():\n\
+    \        try:\n            declarations = signatures.get(function, ())\n   \
+    \         if len(declarations) != 1 or len(declarations[0]) != 1:\n        \
+    \        continue\n            signature = declarations[0][0].strip()\n    \
+    \        # An opaque generic output cannot be turned into an unbound type\n\
+    \            # name. Const/async/extern/unsafe signatures need their own boundary\n\
+    \            # handling; this rule never silently removes those qualifiers.\n\
+    \            prefix = r'(?:pub(?:\\([^)]*\\))?\\s+)?fn\\s+(?:r#)?' + IDENT +\
+    \ r'\\s*\\('\n            if re.match(prefix, signature) is None or re.search(r'\\\
+    bwhere\\b', signature):\n                continue\n            rows = sorted(rows)\n\
+    \            if ([r[0] for r in rows] != list(range(len(rows))) or not rows\n\
+    \                    or len(results.get(function, ())) != 1):\n            \
+    \    continue\n            owner = None\n            if owners.get(function):\n\
+    \                if len(owners[function]) != 1:\n                    continue\n\
+    \                kind, header = owners[function][0]\n                pattern\
+    \ = (r'impl\\s+(' + PATH + r')' if kind == 'inherent' else\n               \
+    \            r'impl\\s+' + PATH + r'\\s+for\\s+(' + PATH + r')' if kind == 'trait'\
+    \ else '')\n                match = re.fullmatch(pattern, header.strip()) if\
+    \ pattern else None\n                if match is None:\n                   \
+    \ continue\n                owner = match[1]\n            descriptions = []\n\
+    \            for index, name, node, declaration in rows:\n                if\
+    \ (function, index, node) not in no_drop:\n                    raise ValueError('input\
+    \ Drop is not discharged by shared analysis')\n                kind, canonical,\
+    \ size, align = types[node]\n                if name == 'self':\n          \
+    \          if owner is None or declaration.strip() not in ('&self', '&mut self'):\n\
+    \                        raise ValueError('unsupported receiver declaration')\n\
+    \                    spelling = ('&mut ' if declaration.strip() == '&mut self'\
+    \ else '&') + owner\n                else:\n                    match = re.fullmatch(r'(?:mut\\\
+    s+)?(?:r#)?' + re.escape(name) + r'\\s*:\\s*(.+)', declaration.strip())\n  \
+    \                  if match is None:\n                        raise ValueError('unsupported\
+    \ parameter pattern')\n                    spelling = match[1].strip()\n   \
+    \             if kind == 'primitive' and SCALARS.get(canonical) == size and\
+    \ spelling == canonical:\n                    descriptions.append(('scalar',\
+    \ size, spelling, canonical))\n                elif kind == '&str' and spelling\
+    \ == '&str' and (size, align) == (16, 8) and (node, 'shared') in capabilities:\n\
+    \                    descriptions.append(('str', size, spelling, 'u8'))\n  \
+    \              elif kind in ('&[]', '&mut []') and (size, align) == (16, 8):\n\
+    \                    mutable = kind == '&mut []'\n                    mode =\
+    \ 'exclusive' if mutable else 'shared'\n                    match = re.fullmatch(r'&\\\
+    s*(mut\\s+)?\\[\\s*(' + PATH + r')\\s*\\]', spelling)\n                    referent\
+    \ = argument(node)\n                    if ((node, mode) not in capabilities\
+    \ or match is None or bool(match[1]) != mutable\n                          \
+    \  or not same_spelling(referent, match[2])):\n                        raise\
+    \ ValueError('slice spelling or capability differs')\n                    descriptions.append(('slice_mut'\
+    \ if mutable else 'slice', size, spelling, match[2]))\n                elif\
+    \ kind in ('&', '&mut') and (size, align) == (8, 8):\n                    mutable\
+    \ = kind == '&mut'\n                    mode = 'exclusive' if mutable else 'shared'\n\
+    \                    match = re.fullmatch(r'&\\s*(mut\\s+)?(' + PATH + r')',\
+    \ spelling)\n                    referent = argument(node)\n               \
+    \     if ((node, mode) not in capabilities or match is None or bool(match[1])\
+    \ != mutable\n                            or not same_spelling(referent, match[2])\
+    \ or types[referent][2] < 0):\n                        raise ValueError('thin\
+    \ reference spelling or capability differs')\n                    descriptions.append(('reference_mut'\
+    \ if mutable else 'reference', size, spelling, match[2]))\n                else:\n\
+    \                    raise ValueError('unsupported no-Drop input representation')\n\
+    \            result_node, result_spelling = results[function][0]\n         \
+    \   # The result remains an uninitialized/opaque boundary exactly as\n     \
+    \       # the existing machine recovery requires. Supplying its declared\n \
+    \           # spelling proves no active fields, ownership or safe return.\n\
+    \            result_spelling = result_spelling.strip()\n            if (types[result_node][2]\
+    \ < 0 or not result_spelling\n                    or re.fullmatch(r'[A-Za-z_0-9:#<>(),;\\\
+    [\\] ]+', result_spelling) is None\n                    or any(word in ('Self',\
+    \ 'impl', 'dyn', 'where', 'fn') for word in re.findall(IDENT, result_spelling))):\n\
+    \                continue\n            document = ['declared-no-drop-abi-v1',\
+    \ 'result\\t' + result_spelling]\n            document += ['parameter\\t' +\
+    \ '\\t'.join(str(x) for x in row) for row in descriptions]\n            if any('\\\
+    n' in row or '\\r' in row for row in document):\n                continue\n\
+    \            output['dabi_interface'].append((function, '\\n'.join(document)))\n\
+    \        except (ValueError, KeyError, IndexError, TypeError):\n           \
+    \ continue\n    return output\n"
+inputs:
+- declared_impl
+- declared_param
+- declared_result
+- declared_signature
+- declared_type
+- declared_type_arg
+- rust_ownership_parameter
+- rust_reborrow_capability
+outputs:
+- dabi_interface
+phase: compute
+role: analysis
+vocabulary: []

@@ -1,0 +1,371 @@
+control: fixpoint
+guideline: Share identical explicitly typed scalar closures after proving their
+  direct callers and transitively capturing environments cannot observe closure
+  identity. Allow shared Fn coercion only when its complete signature agrees with
+  the closure, and preserve the source of each statement at the common binding.
+  Finish sharing equivalent bodies before further trait-object erasure. Count concrete
+  callable occurrences against the reachable callable and capture-edge count per
+  root, including closure types already present.
+implementation:
+  inputs:
+    local_fn_items: rust_emit_item
+    local_fn_rust: rust_source
+    local_fn_spans: rust_emit_span
+  language: python
+  outputs:
+    closure_items: rust_emit_item
+    closure_notes: optimization_note
+    closure_origins: rust_emit_origin
+    closure_rust: rust_source
+    closure_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "import bisect\nimport re\nfrom collections import defaultdict\n\n\nIDENT\
+    \ = re.compile(rb'[A-Za-z_][A-Za-z_0-9]*')\nINTEGER = rb'(?:bool|[ui](?:8|16|32|64|128|size))'\n\
+    PURE_BINARY = {b'+', b'-', b'*', b'/', b'%', b'&', b'|', b'^', b'<<', b'>>',\n\
+    \               b'==', b'!=', b'>', b'<', b'>=', b'<=', b'&&', b'||'}\nSIMPLE_MACRO\
+    \ = re.compile(rb'::(?:core|std)::(?:panic|unreachable|assert|debug_assert|arch::asm|ptr::addr_of_mut|ptr::addr_of)\\\
+    s*!')\nHOLE_MACRO = re.compile(rb'::(?:core|std)::panic!\\s*\\(\\s*\"unresolved\
+    \ recovery\"\\s*\\)\\s*;?\\s*')\n\n\ndef area(n):\n    return n['start'], n['end']\n\
+    \n\nCOPY_TYPE_TOKEN = re.compile(rb'::(?:core|std)::option::Option|'+INTEGER+rb'|[0-9]+(?:usize)?|[][()<>,;]')\n\
+    BYTE_STRING = re.compile(rb'(?:b\"|br#*\")')\n\n\ndef copy_shape(raw):\n   \
+    \ spelling = re.sub(rb'\\s+', b'', raw)\n    tokens = COPY_TYPE_TOKEN.findall(spelling)\n\
+    \    if not tokens or b''.join(tokens) != spelling or len(tokens) > 160:\n \
+    \       return None\n    pos = 0\n\n    def take(token):\n        nonlocal pos\n\
+    \        if pos == len(tokens) or tokens[pos] != token:\n            return\
+    \ False\n        pos += 1\n        return True\n\n    def parse(depth):\n  \
+    \      nonlocal pos\n        if depth > 24 or pos == len(tokens):\n        \
+    \    return None\n        if re.fullmatch(INTEGER, tokens[pos]):\n         \
+    \   value = tokens[pos]\n            pos += 1\n            return ('scalar',\
+    \ value)\n        if take(b'::core::option::Option') or take(b'::std::option::Option'):\n\
+    \            if take(b'<'):\n                value = parse(depth + 1)\n    \
+    \            if value is not None and take(b'>'):\n                    return\
+    \ ('option', value)\n            return None\n        if take(b'['):\n     \
+    \       value = parse(depth + 1)\n            if value is None or not take(b';')\
+    \ or pos == len(tokens):\n                return None\n            length =\
+    \ tokens[pos]\n            if not re.fullmatch(rb'[0-9]+(?:usize)?',length):\n\
+    \                return None\n            pos += 1\n            return ('array',\
+    \ value, length) if take(b']') else None\n        if not take(b'('):\n     \
+    \       return None\n        if take(b')'):\n            return ('tuple', ())\n\
+    \        first = parse(depth + 1)\n        if first is None:\n            return\
+    \ None\n        if take(b')'):\n            return first\n        fields = [first]\n\
+    \        while take(b','):\n            if take(b')'):\n                return\
+    \ ('tuple',tuple(fields))\n            value = parse(depth + 1)\n          \
+    \  if value is None:\n                return None\n            fields.append(value)\n\
+    \            if take(b')'):\n                return ('tuple',tuple(fields))\n\
+    \        return None\n\n    shape = parse(0)\n    return shape if pos == len(tokens)\
+    \ else None\n\n\ndef sharing_plan(raw, nodes, target, after_sharing=False):\n\
+    \    by = {n['handle']: n for n in nodes}\n    children = defaultdict(list)\n\
+    \    for n in nodes:\n        children[n['parent']].append(n)\n    def part(n):\n\
+    \        return raw[n['start']:n['end']]\n    def sub(n, kind):\n        return\
+    \ [v for v in children[n['handle']] if v['category'] == kind]\n    blocks =\
+    \ sub(target, 'Block')\n    if len(blocks) != 1:\n        return None\n    body\
+    \ = blocks[0]\n    in_target = [n for n in nodes if target['start'] <= n['start']\
+    \ <= n['end'] <= target['end']]\n    local_rows = [n for n in in_target if n['category']\
+    \ == 'Stmt' and n['kind'] == 'Local']\n    local_rows.sort(key=lambda n:n['start'])\n\
+    \    local_starts = [n['start'] for n in local_rows]\n    # Macro expansion\
+    \ can introduce a use which is absent from the source AST.\n    if any(n['kind']\
+    \ == 'Macro' and not SIMPLE_MACRO.match(part(n)) for n in in_target):\n    \
+    \    return None\n    bindings = {}\n    observers = {}\n    for stmt in children[body['handle']]:\n\
+    \        if stmt['category'] != 'Stmt' or stmt['kind'] != 'Local':\n       \
+    \     continue\n        expr = sub(stmt, 'Expr')\n        if len(expr) != 1:\n\
+    \            continue\n        value = expr[0]\n        if value['kind'] ==\
+    \ 'Reference':\n            inner = sub(value, 'Expr')\n            if len(inner)\
+    \ != 1 or raw[value['start']:inner[0]['start']].strip() != b'&':\n         \
+    \       continue\n            value = inner[0]\n        if value['kind'] !=\
+    \ 'Closure':\n            continue\n        prefix = raw[stmt['start']:value['start']]\n\
+    \        pat = re.match(rb'let\\s+([A-Za-z_]\\w*)\\s*(:[^=]+)?\\s*=\\s*(&?)\\\
+    s*$', prefix)\n        if pat is None or (pat[2] is not None and not re.match(rb':\\\
+    s*&\\s*dyn\\s+(?:::(?:core|std)::ops::)?Fn\\s*\\(', pat[2])):\n            continue\n\
+    \        name = pat[1]\n        if name in bindings:\n            return None\n\
+    \        name_span = stmt['start']+pat.start(1), stmt['start']+pat.end(1)\n\
+    \        bindings[name] = (stmt, name_span, value)\n        observers[value['handle']]\
+    \ = name\n    if not bindings:\n        return None\n    occurrences = defaultdict(set)\n\
+    \    for m in IDENT.finditer(raw, target['start'], target['end']):\n       \
+    \ if m[0] in bindings:\n            occurrences[m[0]].add(m.span())\n    calls\
+    \ = defaultdict(set)\n    enclosing = defaultdict(set)\n    forbidden = set()\n\
+    \    for node in in_target:\n        if node['category'] != 'Expr' or node['kind']\
+    \ != 'Path':\n            continue\n        name = part(node)\n        if name\
+    \ not in bindings:\n            continue\n        parent = by[node['parent']]\n\
+    \        if parent['kind'] != 'Call' or parent['start'] != node['start']:\n\
+    \            forbidden.add(name)\n            continue\n        calls[name].add(area(node))\n\
+    \        cursor = parent\n        while cursor != target:\n            if cursor['category']\
+    \ == 'Item':\n                forbidden.add(name)\n                break\n \
+    \           if cursor['category'] == 'Expr' and cursor['kind'] == 'Closure':\n\
+    \                owner = observers.get(cursor['handle'])\n                if\
+    \ owner is None:\n                    forbidden.add(name)\n                \
+    \    break\n                enclosing[name].add(owner)\n            cursor =\
+    \ by[cursor['parent']]\n    for name, (_, ident, _) in bindings.items():\n \
+    \       if calls[name] | {ident} != occurrences[name]:\n            forbidden.add(name)\n\
+    \    # Sharing two captures could change the size of a third closure. Every\n\
+    \    # transitive observer must itself be observed exclusively by calling it.\n\
+    \    changed = True\n    while changed:\n        more = {k for k, deps in enclosing.items()\
+    \ if deps & forbidden} - forbidden\n        changed = bool(more)\n        forbidden.update(more)\n\
+    \n    # A callable's other uses may observe its identity. That prevents\n  \
+    \  # changing the binding itself, but leaves the signature of a shared call\n\
+    \    # intact. Confirm that the captured path resolves to this single local\n\
+    \    # when the usual direct-use census does not establish its identity.\n \
+    \   pattern_names = defaultdict(set)\n    for pattern in in_target:\n      \
+    \  if pattern['category']=='Pat' and pattern['kind']=='Ident':\n           \
+    \ for token in IDENT.finditer(raw,pattern['start'],pattern['end']):\n      \
+    \          if token[0] in bindings:\n                    pattern_names[token[0]].add(token.span())\n\
+    \    unshadowed = {name for name,(_,location,_) in bindings.items()\n      \
+    \            if pattern_names[name]=={location}}\n    # A direct call through\
+    \ a shared Fn borrows its environment. A concrete\n    # closure earns the same\
+    \ fact by induction over earlier closed bodies.\n    shared_call = {name for\
+    \ name,(stmt,ident,node) in bindings.items()\n                   if b'dyn' in\
+    \ raw[ident[1]:node['start']]}\n\n    def closed_scalar(stmt, closure):\n  \
+    \      head = re.match(rb'\\|([^|]*)\\|\\s*->\\s*([^{}]+?)\\s*\\{', part(closure))\n\
+    \        if not head or copy_shape(head[2]) is None:\n            return False\n\
+    \        formal_shapes = {}\n        form_types = []\n        for pat in sub(closure,\
+    \ 'Pat'):\n            m = re.fullmatch(rb'([A-Za-z_]\\w*)\\s*:\\s*(.+)', part(pat))\n\
+    \            if not m or copy_shape(m[2]) is None or m[1] in formal_shapes:\n\
+    \                return False\n            formal_shapes[m[1]] = copy_shape(m[2])\n\
+    \            form_types.append(re.sub(rb'\\s+', b'', m[2]))\n        # Both\
+    \ inferred types and optional shared Fn coercions must present\n        # precisely\
+    \ this explicit scalar calling signature.\n        intro = re.sub(rb'\\s+',\
+    \ b'', raw[stmt['start']:closure['start']])\n        suffix = raw[closure['end']:stmt['end']].strip()\n\
+    \        if suffix != b';':\n            return False\n        if b':' in intro:\n\
+    \            ty = intro.split(b':', 1)[1].split(b'=', 1)[0]\n            signature\
+    \ = b'('+b','.join(form_types)+b')->'+re.sub(rb'\\s+', b'', head[2])\n     \
+    \       if not any(ty == prefix+signature for prefix in (b'&dynFn',b'&dyn::core::ops::Fn',b'&dyn::std::ops::Fn')):\n\
+    \                return False\n        # Each local contributes only after an\
+    \ immutable, typed initializer in\n        # an enclosing lexical block. Equal\
+    \ names in sibling blocks are distinct.\n        body_locals = defaultdict(dict)\n\
+    \        first_local = bisect.bisect_right(local_starts,closure['start'])\n\
+    \        last_local = bisect.bisect_left(local_starts,closure['end'])\n    \
+    \    for stmt_node in local_rows[first_local:last_local]:\n            if stmt_node['end']\
+    \ >= closure['end']:\n                return False\n            values = sub(stmt_node,\
+    \ 'Expr')\n            owner = by[stmt_node['parent']]\n            if len(values)\
+    \ != 1 or owner['category'] != 'Block':\n                return False\n    \
+    \        initializer = values[0]\n            declaration = re.fullmatch(rb'let\\\
+    s+([A-Za-z_]\\w*)\\s*:\\s*([^=]+?)\\s*=\\s*',\n                            \
+    \           raw[stmt_node['start']:initializer['start']])\n            if not\
+    \ declaration or raw[initializer['end']:stmt_node['end']].strip() != b';':\n\
+    \                return False\n            shape = copy_shape(declaration[2])\n\
+    \            if shape is None:\n                return False\n            body_locals[owner['handle']].setdefault(declaration[1],\
+    \ []).append((stmt_node['end'],shape))\n\n        def named_value(node):\n \
+    \           name = part(node)\n            ancestor = by[node['parent']]\n \
+    \           while ancestor != closure:\n                if ancestor['category']\
+    \ == 'Block':\n                    bindings_here = body_locals.get(ancestor['handle'],\
+    \ {}).get(name, ())\n                    for end,shape in reversed(bindings_here):\n\
+    \                        if end <= node['start']:\n                        \
+    \    return shape\n                ancestor = by[ancestor['parent']]\n     \
+    \       return formal_shapes.get(name)\n\n        def value_shape(node):\n \
+    \           kind = node['kind']\n            if kind == 'Path':\n          \
+    \      return named_value(node)\n            operands = sub(node, 'Expr')\n\
+    \            if kind in ('Paren','Group') and len(operands) == 1:\n        \
+    \        return value_shape(operands[0])\n            if kind == 'MethodCall'\
+    \ and len(operands) == 2:\n                receiver, arg = operands\n      \
+    \          if (receiver['kind'] == 'Path' and arg['kind'] == 'Lit'\n       \
+    \                 and re.fullmatch(rb'\\s*\\.\\s*expect\\s*\\(\\s*',raw[receiver['end']:arg['start']])):\n\
+    \                    shape = named_value(receiver)\n                    if shape\
+    \ and shape[0] == 'option':\n                        return shape[1]\n     \
+    \       if kind == 'Field' and len(operands) == 1:\n                subject\
+    \ = operands[0]\n                index = re.fullmatch(rb'\\s*\\.\\s*([0-9]{1,5})\\\
+    s*',raw[subject['end']:node['end']])\n                shape = value_shape(subject)\n\
+    \                if index and shape and shape[0] == 'tuple' and int(index[1])\
+    \ < len(shape[1]):\n                    return shape[1][int(index[1])]\n   \
+    \         return None\n        queue = list(children[closure['handle']])\n \
+    \       while queue:\n            n = queue.pop()\n            kind, cat = n['kind'],\
+    \ n['category']\n            if cat == 'Item' or cat == 'Stmt' and kind not\
+    \ in ('Expr', 'Macro', 'Local'):\n                return False\n           \
+    \ if kind == 'Macro' and not HOLE_MACRO.fullmatch(part(n)):\n              \
+    \  return False\n            if cat == 'Expr':\n                if kind == 'Path':\n\
+    \                    name = part(n)\n                    if named_value(n) is\
+    \ None:\n                        parent = by[n['parent']]\n                \
+    \        if (name not in bindings or parent['kind'] != 'Call' or parent['start']\
+    \ != n['start']\n                                or bindings[name][0]['end']\
+    \ > stmt['start'] or name not in shared_call\n                             \
+    \   or (name in forbidden and name not in unshadowed)):\n                  \
+    \          return False\n                elif kind == 'Binary':\n          \
+    \          operands = sub(n, 'Expr')\n                    if len(operands) !=\
+    \ 2 or raw[operands[0]['end']:operands[1]['start']].strip() not in PURE_BINARY:\n\
+    \                        return False\n                elif kind == 'Unary':\n\
+    \                    operands = sub(n, 'Expr')\n                    if len(operands)\
+    \ != 1:\n                        return False\n                    op = raw[n['start']:operands[0]['start']].strip()\n\
+    \                    literal_bytes = (operands[0]['kind'] == 'Lit' and BYTE_STRING.match(part(operands[0])))\n\
+    \                    if op not in (b'!', b'-') and not (op == b'*' and literal_bytes):\n\
+    \                        return False\n                elif kind == 'Call':\n\
+    \                    operands = sub(n, 'Expr')\n                    if not operands\
+    \ or operands[0]['kind'] != 'Path' or part(operands[0]) not in bindings:\n \
+    \                       return False\n                elif kind == 'Field':\n\
+    \                    if value_shape(n) is None:\n                        return\
+    \ False\n                elif kind == 'MethodCall':\n                    if\
+    \ value_shape(n) is None:\n                        return False\n          \
+    \      elif kind not in ('Paren','Group','Block','If','Cast','Lit','Macro','Tuple','Array'):\n\
+    \                    return False\n            queue.extend(children[n['handle']])\n\
+    \        return True\n\n    first = {}\n    aliases = {}\n    candidates = set()\n\
+    \    for name,(stmt, ident, closure) in bindings.items():\n        if not closed_scalar(stmt,\
+    \ closure):\n            continue\n        shared_call.add(name)\n        if\
+    \ name in forbidden:\n            continue\n        # After the signature and\
+    \ identity audits, shared coercion versus\n        # inferred closure type is\
+    \ unobservable at every accepted call.\n        key = part(closure)\n      \
+    \  other = first.setdefault(key,name)\n        if other != name:\n         \
+    \   aliases[name] = other\n        elif b'dyn' in raw[ident[1]:closure['start']]:\n\
+    \            # The explicit scalar argument and result types remain on the\n\
+    \            # closure. Every use invokes Fn directly, its environment is\n\
+    \            # shared, and no caller observes the trait object's identity.\n\
+    \            candidates.add(name)\n    # Shared Fn erases the type of a captured\
+    \ closure. Concrete Rust instead\n    # includes that closure's environment\
+    \ type at each capture path. Bound\n    # the expanded environment per callable,\
+    \ including existing concrete\n    # captures, so a diamond chain cannot grow\
+    \ exponentially in rustc.\n    deps = {name:set() for name in bindings}\n  \
+    \  for callee, users in enclosing.items():\n        for user in users:\n   \
+    \         deps[user].add(callee)\n    ordered = sorted(bindings, key=lambda\
+    \ n:bindings[n][0]['start'])\n    already = {n for n,(_,ident,c) in bindings.items()\n\
+    \               if b'dyn' not in raw[ident[1]:c['start']]}\n    def environment_sizes(concrete):\n\
+    \        sizes = {}\n        for name in ordered:\n            if any(dep not\
+    \ in sizes for dep in deps[name]):\n                return None\n          \
+    \  sizes[name] = 1 + sum(sizes[dep] if dep in concrete else 1 for dep in deps[name])\n\
+    \        return sizes\n    chosen = set()\n    initial = environment_sizes(already)\
+    \ if candidates else None\n    if initial is not None:\n        for name in\
+    \ reversed(ordered):\n            if name not in candidates:\n             \
+    \   continue\n            sizes = environment_sizes(already | chosen | {name})\n\
+    \            if all(size <= max(len(bindings), initial[root]) for root,size\
+    \ in sizes.items()):\n                chosen.add(name)\n        if after_sharing:\n\
+    \            # A referenced closure is a leaf in the concrete type whenever\
+    \ its\n            # shared Fn coercion remains. Count each expanded capture\
+    \ path on\n            # the final graph, including concrete environments already\
+    \ present.\n            reachable = {}\n            allowances = {}\n      \
+    \      baseline = environment_sizes(already | chosen)\n            for root\
+    \ in ordered:\n                visible = {root}\n                for dep in\
+    \ deps[root]:\n                    visible.update(reachable[dep])\n        \
+    \        reachable[root] = visible\n                allowances[root] = max(baseline[root],\
+    \ len(visible) +\n                                       sum(len(deps[dep])\
+    \ for dep in visible))\n            for name in reversed(ordered):\n       \
+    \         if name in candidates and name not in chosen:\n                  \
+    \  sizes = environment_sizes(already | chosen | {name})\n                  \
+    \  if all(size <= allowances[root] for root, size in sizes.items()):\n     \
+    \                   chosen.add(name)\n    coercions = [(bindings[name][1][1],\
+    \ bindings[name][2]['start']) for name in ordered if name in chosen]\n    if\
+    \ not aliases and not coercions:\n        return None\n    return bindings,\
+    \ calls, aliases, coercions\n\n\ndef rewrite(raw, rows, items, plan, syntax):\n\
+    \    bindings, calls, aliases, coercions = plan\n    edits = [(a, b, b' = ')\
+    \ for a,b in coercions]\n    deleted = []\n    for name, other in aliases.items():\n\
+    \        stmt, _, closure = bindings[name]\n        canonical, _, canonical_closure\
+    \ = bindings[other]\n        a,b = area(stmt)\n        deleted.append((a,b,area(closure),area(canonical),canonical_closure['start']))\n\
+    \        line = raw.rfind(b'\\n', 0, a)+1\n        next_line = raw.find(b'\\\
+    n', b)\n        if next_line >= 0 and not raw[line:a].strip() and not raw[b:next_line].strip():\n\
+    \            a,b = line,next_line+1\n        edits.append((a,b,b''))\n    deleted.sort()\n\
+    \    deletion_ends = [end for _,end,_,_,_ in deleted]\n    def statement_site(a,\
+    \ b):\n        i = bisect.bisect_right(deletion_ends, a)\n        if i < len(deleted)\
+    \ and deleted[i][0] <= a < b <= deleted[i][1]:\n            return deleted[i]\n\
+    \        return None\n    for name, other in aliases.items():\n        edits.extend((a,b,other)\
+    \ for a,b in calls[name] if statement_site(a,b) is None)\n    edits.sort()\n\
+    \    pieces, ends, deltas = [], [], [0]\n    last = 0\n    for a,b,text in edits:\n\
+    \        if a < last:\n            return None\n        pieces.extend((raw[last:a],\
+    \ text))\n        last=b\n        ends.append(b)\n        deltas.append(deltas[-1]\
+    \ + len(text) - (b-a))\n    pieces.append(raw[last:])\n    updated=b''.join(pieces).decode()\n\
+    \    def point(p):\n        i=bisect.bisect_right(ends,p)\n        if i<len(edits)\
+    \ and edits[i][0] < p < edits[i][1]:\n            raise ValueError('unbound\
+    \ statement endpoint')\n        return p+deltas[i]\n    def span(a,b):\n   \
+    \     site = statement_site(a,b)\n        if site:\n            lo,hi,closure,canonical,body_start=site\n\
+    \            if (lo,hi) == (a,b):\n                a,b = canonical\n       \
+    \     elif closure[0] <= a < b <= closure[1]:\n                a,b = body_start+a-closure[0],body_start+b-closure[0]\n\
+    \            else:\n                raise ValueError('statement in closure coercion')\n\
+    \        return point(a),point(b)\n    mapped = {}\n    links = []\n    try:\n\
+    \        for f, key, a, b in rows:\n            pair = span(a,b)\n         \
+    \   owner = mapped.setdefault(pair, key)\n            links.append((f, owner,\
+    \ key))\n        places = [(f,key,scope,point(a),point(b)) for f,key,scope,a,b\
+    \ in items]\n    except ValueError:\n        return None\n    parsed = syntax({'operation':'parse','source':updated})\n\
+    \    if (parsed.get('parse_error') or set(mapped) != {area(n) for n in parsed.get('statements',())}\n\
+    \            or {(a,b) for _,_,_,a,b in places} != {area(n) for n in parsed.get('items',())}):\n\
+    \        return None\n    return updated,[(rows[0][0],key,a,b) for (a,b),key\
+    \ in mapped.items()],places,links\n\n\nABSENT_CELL = re.compile(\n    rb'let\\\
+    s+mut\\s+([A-Za-z_]\\w*)\\s*:\\s*(::(?:core|std)::option::Option\\s*<[^=]+>)\\\
+    s*'\n    rb'=\\s*::(?:core|std)::option::Option::None\\s*;\\s*')\nLITERAL_STOP\
+    \ = re.compile(\n    rb'::(?:core|std)::(?:panic|unreachable)!\\s*\\(\\s*(?:\"\
+    [^\"\\\\{}]*\")?\\s*\\)\\s*;?\\s*')\n\n\ndef discard_unobserved_cells(raw, nodes,\
+    \ target, rows, items, syntax):\n    \"\"\"Remove a lexical reservation with\
+    \ a pure None initializer and no reader.\"\"\"\n    by = {node['handle']:node\
+    \ for node in nodes}\n    cells = []\n    names = set()\n    hidden_uses = []\n\
+    \    for node in nodes:\n        a,b = area(node)\n        if not target['start']\
+    \ <= a < b <= target['end']:\n            continue\n        if node['kind']\
+    \ == 'Macro':\n            if not LITERAL_STOP.fullmatch(raw[a:b]):\n      \
+    \          hidden_uses.append(a)\n            continue\n        if node['category']\
+    \ in ('Attribute','Attr'):\n            if not re.fullmatch(rb'#\\s*\\[\\s*link_name\\\
+    s*=\\s*\"[A-Za-z_][A-Za-z_0-9]*\"\\s*\\]',raw[a:b]):\n                hidden_uses.append(a)\n\
+    \        if node['category'] != 'Stmt' or node['kind'] != 'Local':\n       \
+    \     continue\n        declaration = ABSENT_CELL.fullmatch(raw[a:b])\n    \
+    \    if declaration is None or copy_shape(declaration[2]) is None:\n       \
+    \     continue\n        parent = by[node['parent']]\n        if parent['category']\
+    \ != 'Block':\n            continue\n        cells.append((a,b,parent['end'],declaration[1]))\n\
+    \        names.add(declaration[1])\n    if not cells:\n        return None\n\
+    \    sites = defaultdict(list)\n    for match in IDENT.finditer(raw,target['start'],target['end']):\n\
+    \        if match[0] in names:\n            sites[match[0]].append(match.start())\n\
+    \    hidden_uses.sort()\n    removed = set()\n    edits = []\n    for a,b,scope_end,name\
+    \ in cells:\n        uses = sites[name]\n        later = bisect.bisect_left(uses,b)\n\
+    \        hidden = bisect.bisect_left(hidden_uses,b)\n        if ((later < len(uses)\
+    \ and uses[later] < scope_end)\n                or (hidden < len(hidden_uses)\
+    \ and hidden_uses[hidden] < scope_end)):\n            continue\n        removed.add((a,b))\n\
+    \        line = raw.rfind(b'\\n',0,a)+1\n        end = raw.find(b'\\n',b)\n\
+    \        if end >= 0 and not raw[line:a].strip() and not raw[b:end].strip():\n\
+    \            a,b = line,end+1\n        edits.append((a,b))\n    if not edits:\n\
+    \        return None\n    edits.sort()\n    ends,offsets,pieces = [],[0],[]\n\
+    \    last = 0\n    for lo,hi in edits:\n        if last > lo:\n            return\
+    \ None\n        pieces.append(raw[last:lo])\n        last = hi\n        ends.append(hi)\n\
+    \        offsets.append(offsets[-1]+hi-lo)\n    pieces.append(raw[last:])\n\
+    \    updated = b''.join(pieces).decode()\n    def point(p):\n        i = bisect.bisect_right(ends,p)\n\
+    \        if i < len(edits) and edits[i][0] < p < edits[i][1]:\n            raise\
+    \ ValueError('statement boundary inside an unused binding')\n        return\
+    \ p-offsets[i]\n    try:\n        spans = [(f,n,point(a),point(b)) for f,n,a,b\
+    \ in rows if (a,b) not in removed]\n        placements = [(f,n,scope,point(a),point(b))\
+    \ for f,n,scope,a,b in items]\n    except ValueError:\n        return None\n\
+    \    parsed = syntax({'operation':'parse','source':updated})\n    if (parsed.get('parse_error')\
+    \ or len(spans) != len(rows)-len(removed)\n            or {(a,b) for _,_,a,b\
+    \ in spans} != {area(n) for n in parsed.get('statements',())}\n            or\
+    \ {(a,b) for _,_,_,a,b in placements} != {area(n) for n in parsed.get('items',())}):\n\
+    \        return None\n    return updated,spans,placements,len(removed)\n\n\n\
+    def optimize(snapshot, rust_syntax):\n    out = {k:[] for k in ('closure_rust','closure_spans','closure_items','closure_origins','closure_notes')}\n\
+    \    for f, symbol, source in snapshot['local_fn_rust']:\n        rows = [r\
+    \ for r in snapshot['local_fn_spans'] if r[0] == f]\n        items = [r for\
+    \ r in snapshot['local_fn_items'] if r[0] == f]\n        ancestry = {key:{key}\
+    \ for _,key,_,_ in rows}\n        count = 0\n        direct = 0\n        # Successive\
+    \ alias substitutions can make caller bodies equal. Keep\n        # their shared\
+    \ Fn witnesses until those substitutions have been tried.\n        for round_index\
+    \ in range(5):\n            targets = [(a,b) for _,_,scope,a,b in items if scope\
+    \ == 'target']\n            if len(targets) != 1 or not rows or source.count('|')\
+    \ < 2:\n                break\n            ast = rust_syntax({'operation':'ast','source':source})\n\
+    \            nodes = ast.get('nodes',())\n            target = [n for n in nodes\
+    \ if n['category']=='Item' and n['kind']=='Fn' and area(n)==targets[0]]\n  \
+    \          if ast.get('parse_error') or len(target)!=1:\n                break\n\
+    \            raw = source.encode()\n            plan = sharing_plan(raw,nodes,target[0])\
+    \ if round_index < 4 else None\n            after_sharing = plan is None\n \
+    \           if after_sharing:\n                plan = sharing_plan(raw,nodes,target[0],after_sharing=True)\n\
+    \            update = rewrite(raw,rows,items,plan,rust_syntax) if plan else\
+    \ None\n            if not update:\n                break\n            source,rows,items,links\
+    \ = update\n            count += len(plan[2])\n            direct += len(plan[3])\n\
+    \            previous,ancestry = ancestry,defaultdict(set)\n            for\
+    \ _,new,old in links:\n                ancestry[new].update(previous[old])\n\
+    \            if after_sharing:\n                break\n        if 'option::Option::None'\
+    \ in source and rows:\n            targets = [(a,b) for _,_,scope,a,b in items\
+    \ if scope == 'target']\n            if len(targets) == 1:\n               \
+    \ ast = rust_syntax({'operation':'ast','source':source})\n                nodes\
+    \ = ast.get('nodes',())\n                roots = [n for n in nodes if n['category']\
+    \ == 'Item' and n['kind'] == 'Fn' and area(n) == targets[0]]\n             \
+    \   if len(roots) == 1 and not ast.get('parse_error'):\n                   \
+    \ pruning = discard_unobserved_cells(source.encode(),nodes,roots[0],rows,items,rust_syntax)\n\
+    \                    if pruning:\n                        source,rows,items,removed\
+    \ = pruning\n                        ancestry = {key:ancestry[key] for _,key,_,_\
+    \ in rows}\n                        out['closure_notes'].append((f,'unused locals','Removed\
+    \ '+str(removed)+' unused local Option reservations.'))\n        if count:\n\
+    \            out['closure_notes'].append((f,'scalar closures','Shared '+str(count)+'\
+    \ duplicate scalar closure bindings with their direct callers.'))\n        if\
+    \ direct:\n            out['closure_notes'].append((f,'scalar closures','Recovered\
+    \ '+str(direct)+' directly called scalar closures from shared Fn coercions.'))\n\
+    \        out['closure_rust'].append((f,symbol,source))\n        out['closure_spans'].extend(rows)\n\
+    \        out['closure_items'].extend(items)\n        out['closure_origins'].extend((f,k,old)\
+    \ for k,parents in ancestry.items() for old in sorted(parents,key=str))\n  \
+    \  return out\n"
+inputs:
+- local_fn_items
+- local_fn_rust
+- local_fn_spans
+outputs:
+- closure_items
+- closure_notes
+- closure_origins
+- closure_rust
+- closure_spans
+pass: reconstruction
+vocabulary: []

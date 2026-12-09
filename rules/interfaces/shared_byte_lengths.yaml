@@ -1,0 +1,205 @@
+control: fixpoint
+guideline: Recover shared byte lengths of immutable unshadowed slice views and declared
+  str parameters in source Rust. Preserve direct-call closure lifetimes and every
+  statement ancestry.
+implementation:
+  inputs:
+    declared_param: relation
+    declared_type: relation
+    machine_borrowed_extent: relation
+    view_items: rust_emit_item
+    view_rust: rust_source
+    view_spans: rust_emit_span
+  language: python
+  outputs:
+    slice_items: rust_emit_item
+    slice_notes: optimization_note
+    slice_origins: rust_emit_origin
+    slice_rust: rust_source
+    slice_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Share byte lengths of immutable, unshadowed slice and str parameters.\"\
+    \"\"\nimport bisect\nimport re\nfrom collections import defaultdict\n\nIDENT=rb'[A-Za-z_][A-Za-z_0-9]*'\n\
+    SCALARS={b'usize',b'u8',b'u16',b'u32',b'u64',b'u128',b'isize',b'i8',b'i16',b'i32',b'i64',b'i128'}\n\
+    LEN=re.compile(rb'('+IDENT+rb')\\s*\\.\\s*len\\s*\\(\\s*\\)')\nVIEW=re.compile(rb'let\\\
+    s+('+IDENT+rb')\\s*=\\s*('+IDENT+rb')\\s*\\.\\s*as_bytes\\s*\\(\\s*\\)\\s*;')\n\
+    def compact(raw):return re.sub(rb'\\s+',b'',raw)\n\ndef length_sign_test(node,\
+    \ kids, by, raw):\n    \"\"\"A selected ABI length remains nonnegative across\
+    \ full-word integer casts.\"\"\"\n    def exprs(n):\n        return [c for c\
+    \ in kids[n['handle']] if c['category'] == 'Expr']\n    def grouped(parent,\
+    \ child):\n        return (parent['kind'] == 'Paren' and exprs(parent) == [child]\n\
+    \                and raw[parent['start']:child['start']].strip() == b'('\n \
+    \               and raw[child['end']:parent['end']].strip() == b')')\n    current\
+    \ = node\n    word_type = b'usize'\n    for _ in range(16):\n        parent\
+    \ = by.get(current['parent'])\n        if not parent or parent['category'] !=\
+    \ 'Expr':\n            return None\n        if grouped(parent, current):\n \
+    \           current = parent\n            continue\n        if parent['kind']\
+    \ == 'Cast' and exprs(parent) == [current] and parent['start'] == current['start']:\n\
+    \            target = re.fullmatch(rb'\\s*as\\s+(u64|usize|i64|isize)\\s*',\
+    \ raw[current['end']:parent['end']])\n            if not target:\n         \
+    \       return None\n            word_type = target[1]\n            current\
+    \ = parent\n            continue\n        break\n    else:\n        return None\n\
+    \    operands = exprs(parent)\n    if parent['kind'] != 'Binary' or len(operands)\
+    \ != 2:\n        return None\n    left, right = operands\n    operator = raw[left['end']:right['start']].strip()\n\
+    \    if current == left and operator in (b'<', b'>='):\n        zero, value\
+    \ = right, operator == b'>='\n    elif current == right and operator in (b'>',\
+    \ b'<='):\n        zero, value = left, operator == b'<='\n    else:\n      \
+    \  return None\n    if raw[parent['start']:left['start']].strip() or raw[right['end']:parent['end']].strip():\n\
+    \        return None\n    while zero['kind'] == 'Paren':\n        children =\
+    \ exprs(zero)\n        if len(children) != 1 or not grouped(zero, children[0]):\n\
+    \            return None\n        zero = children[0]\n    spelling = raw[zero['start']:zero['end']]\n\
+    \    if zero['kind'] != 'Lit' or spelling not in (b'0', b'0'+word_type):\n \
+    \       return None\n    return parent['start'], parent['end'], b'true' if value\
+    \ else b'false'\n\n\ndef plans_for_fn(fn,kids,by,raw,used,declared,extent_indices):\n\
+    \    \"\"\"Only integral lengths escape these plain local or immediately invoked\
+    \ closures.\"\"\"\n    fn_children=kids[fn['handle']]\n    roots=[n for n in\
+    \ fn_children if n['category']=='Block']\n    if len(roots)!=1:return []\n \
+    \   body=roots[0]\n    def part(n):return raw[n['start']:n['end']]\n    if b'#!['\
+    \ in part(body) or re.search(rb'\\b(?:async|const)\\s+(?:unsafe\\s+)?fn\\b',raw[fn['start']:body['start']]):return\
+    \ []\n    statements=[n for n in kids[body['handle']] if n['category']=='Stmt']\n\
+    \    if not statements:return []\n    unit=[];todo=[fn]\n    while todo:\n \
+    \       node=todo.pop();unit.append(node)\n        for c in kids[node['handle']]:\n\
+    \            if c['category']=='Item' or c['category']=='Expr' and c['kind']\
+    \ in ('Const','Async'):continue\n            todo.append(c)\n    counts=defaultdict(set)\n\
+    \    for n in unit:\n        if n['category']=='Pat':\n            # Patterns\
+    \ have a category and span. Include nested and typed patterns,\n           \
+    \ # and count a token seen in both a parent and a child only once.\n       \
+    \     for token in re.finditer(IDENT,part(n)):\n                counts[token[0]].add(n['start']+token.start())\n\
+    \    roots={}\n    bounded_roots = set()\n    pats=[n for n in fn_children if\
+    \ n['category']=='Pat']\n    for index,n in enumerate(pats):\n        name=part(n)\n\
+    \        if not re.fullmatch(IDENT,name) or len(counts[name])!=1:continue\n\
+    \        types=[x for x in fn_children if x['category']=='Type' and n['end']<=x['start']\
+    \ and raw[n['end']:x['start']].strip()==b':']\n        if len(types)!=1:continue\n\
+    \        ty=compact(part(types[0]))\n        if ty==b'&[u8]' or ty==b'&str'\
+    \ and declared.get(index)=='&str':\n            roots[name]=ty\n           \
+    \ if index in extent_indices:\n                bounded_roots.add(name)\n   \
+    \ if not roots:return []\n    aliases={name:(name,body['start']) for name in\
+    \ roots}\n    for stmt in statements:\n        if stmt['kind']!='Local':continue\n\
+    \        found=VIEW.fullmatch(part(stmt))\n        if found and roots.get(found[2])==b'&str'\
+    \ and len(counts[found[1]])==1:\n            aliases[found[1]]=(found[2],stmt['end'])\n\
+    \    bindings={}\n    for stmt in unit:\n        if stmt['category']!='Stmt'\
+    \ or stmt['kind']!='Local':continue\n        sm=re.match(rb'let\\s+('+IDENT+rb')\\\
+    b',part(stmt))\n        if sm and len(counts[sm[1]])==1:bindings[stmt['handle']]=sm[1]\n\
+    \    paths=defaultdict(set);invocations=set()\n    for n in unit:\n        if\
+    \ n['category']!='Expr' or n['kind']!='Call':continue\n        cs=[c for c in\
+    \ kids[n['handle']] if c['category']=='Expr']\n        if not cs:continue\n\
+    \        callee=cs[0]\n        if callee['kind']=='Path':paths[part(callee)].add(callee['start'])\n\
+    \        while callee['kind']=='Paren':\n            group=[c for c in kids[callee['handle']]\
+    \ if c['category']=='Expr']\n            if len(group)!=1:break\n          \
+    \  callee=group[0]\n        if callee['kind']=='Closure':invocations.add(callee['handle'])\n\
+    \    # Observe all text occurrences too. An address-taken, returned or passed\
+    \ closure\n    # could escape the region in which a new borrowed local is valid.\n\
+    \    occurrences=defaultdict(set)\n    for m in re.finditer(IDENT,raw[fn['start']:fn['end']]):occurrences[m[0]].add(fn['start']+m.start())\n\
+    \    allowed=set()\n    for n in unit:\n        if n['category']!='Expr' or\
+    \ n['kind']!='Closure':continue\n        if n['handle'] in invocations:\n  \
+    \          allowed.add(n['handle']);continue\n        parent=by.get(n['parent'])\n\
+    \        while parent and parent['category']=='Expr' and parent['kind'] in ('Paren','Reference'):\n\
+    \            parent=by.get(parent['parent'])\n        if not parent or parent['handle']\
+    \ not in bindings:continue\n        name=bindings[parent['handle']]\n      \
+    \  if occurrences[name]==paths[name]|counts[name]:allowed.add(n['handle'])\n\
+    \    # Opaque macro expansions can introduce a binding in the surrounding scope.\n\
+    \    # Only known expression macros may mention the buffer names.\n    blocked=set()\n\
+    \    for n in unit:\n        if n['kind']=='Macro' and not re.match(rb'::(?:core|std)::(?:panic|matches|assert|unreachable)!\\\
+    s*[(\\[{]',part(n)):\n            blocked.update(m[0] for m in re.finditer(IDENT,part(n))\
+    \ if m[0] in aliases)\n    group=defaultdict(list)\n    comparisons = []\n \
+    \   for n in unit:\n        if (n['category'],n['kind'])!=('Expr','MethodCall')\
+    \ or n['end']-n['start']>160:continue\n        m=LEN.fullmatch(part(n))\n  \
+    \      if not m or m[1] not in aliases or m[1] in blocked:continue\n       \
+    \ base,ready=aliases[m[1]]\n        if base in blocked or ready>n['start']:continue\n\
+    \        outer=n;valid=True\n        while outer['parent']!=body['handle']:\n\
+    \            outer=by.get(outer['parent'])\n            if not outer or outer['category']=='Item'\
+    \ or outer['kind']=='Closure' and outer['handle'] not in allowed:\n        \
+    \        valid=False;break\n        if not valid or outer['category']!='Stmt':continue\n\
+    \        if base in bounded_roots:\n            sign = length_sign_test(n, kids,\
+    \ by, raw)\n            if sign is not None:\n                comparisons.append(sign)\n\
+    \                continue\n        current=n\n        while by[current['parent']]['category']=='Expr'\
+    \ and by[current['parent']]['kind']=='Paren':\n            current=by[current['parent']]\n\
+    \        parent=by[current['parent']]\n        ty=b'usize';end=n['end'];start=n['start']\n\
+    \        if parent['category']=='Expr' and parent['kind']=='Cast':\n       \
+    \     cast=re.fullmatch(rb'\\s*as\\s+('+IDENT+rb')\\s*',raw[current['end']:parent['end']])\n\
+    \            if cast and cast[1] in SCALARS:\n                ty=cast[1];start,end=parent['start'],parent['end']\n\
+    \        group[base].append((start,end,ty,outer['start'],n['start'],n['end']))\n\
+    \    plans=[(None, [], comparisons)] if comparisons else []\n    def fresh(stem):\n\
+    \        name=stem\n        while name in used:name+=b'_'\n        used.add(name);return\
+    \ name\n    for base,uses in sorted(group.items()):\n        if len(uses)<2:continue\n\
+    \        at=min(u[3] for u in uses)\n        stem=b'input_len' if len(roots)==1\
+    \ else base+b'_len'\n        lengths=defaultdict(list)\n        for use in uses:lengths[use[2]].append(use)\n\
+    \        common=fresh(stem);declarations=[]\n        cast_groups=[ty for ty,subset\
+    \ in sorted(lengths.items()) if ty!=b'usize' and len(subset)>=2]\n        raw_needed=any(ty\
+    \ not in cast_groups for ty in lengths) or len(cast_groups)>1\n        if raw_needed:declarations.append((common,b'let\
+    \ '+common+b' = '+base+b'.len();',uses))\n        casts={}\n        for ty in\
+    \ cast_groups:\n            name=fresh(stem+b'_'+ty) if raw_needed else common\n\
+    \            casts[ty]=name;rhs=common if raw_needed else base+b'.len()'\n \
+    \           declarations.append((name,b'let '+name+b' = '+rhs+b' as '+ty+b';',lengths[ty]))\n\
+    \        edits=[]\n        for start,end,ty,_,a,b in uses:\n            if ty\
+    \ in casts:edits.append((start,end,casts[ty]))\n            else:edits.append((a,b,common))\n\
+    \        plans.append((at,declarations,edits))\n    return plans\n\n\ndef share_lengths(syntax,f,source,rows,items,declared,extent_indices):\n\
+    \    raw=source.encode()\n    if (b'.len()' not in raw or raw.count(b'.len()')<2\
+    \ and not extent_indices) or re.search(rb'\\b(?:line|column|file)\\s*!\\s*[(\\\
+    [{]',raw):return None\n    ast=syntax({'operation':'ast','source':source})\n\
+    \    if ast.get('parse_error'):return None\n    nodes=ast['nodes'];kids=defaultdict(list);by={n['handle']:n\
+    \ for n in nodes}\n    for n in nodes:kids[n['parent']].append(n)\n    used=set(re.findall(IDENT,raw));plans=[]\n\
+    \    target={(a,b) for _,_,k,a,b in items if k=='target'}\n    for n in nodes:\n\
+    \        if n['category']=='Item' and n['kind']=='Fn':\n            params=declared\
+    \ if (n['start'],n['end']) in target else {}\n            indices = extent_indices\
+    \ if (n['start'],n['end']) in target else set()\n            plans.extend(plans_for_fn(n,kids,by,raw,used,params,indices))\n\
+    \    if not plans:return None\n    additions=defaultdict(list);edits=[];existing={sid\
+    \ for _,sid,_,_ in rows}\n    for at,decs,reps in plans:\n        if decs:\n\
+    \            additions[at].extend(decs)\n        edits.extend(reps)\n    introduced=[]\n\
+    \    for at,decs in sorted(additions.items()):\n        line=raw[raw.rfind(b'\\\
+    n',0,at)+1:at]\n        indent=line if not line.strip() else b''\n        data=b''\n\
+    \        for _,decl,uses in decs:\n            ancestors=set()\n           \
+    \ for *_,a,b in uses:\n                rec=min(((hi-lo,sid) for _,sid,lo,hi\
+    \ in rows if lo<=a<=b<=hi),key=lambda rec:rec[0],default=None)\n           \
+    \     if rec is None:return None\n                ancestors.add(rec[1])\n  \
+    \          new_id='slice-length-'+str(len(introduced))\n            while new_id\
+    \ in existing:new_id+='-'\n            existing.add(new_id);introduced.append((at,len(data),len(data)+len(decl),new_id,ancestors))\n\
+    \            data+=decl+b'\\n'+indent\n        edits.append((at,at,data))\n\
+    \    edits.sort(key=lambda t:t[:2]);parts=[];pos=0;lo=[];hi=[];shifts=[0];insert={}\n\
+    \    for a,b,v in edits:\n        if a<pos:return None\n        parts.extend((raw[pos:a],v));pos=b\n\
+    \        if a==b:insert[a]=a+shifts[-1]\n        lo.append(a);hi.append(b);shifts.append(shifts[-1]+len(v)-(b-a))\n\
+    \    text=b''.join(parts+[raw[pos:]]).decode()\n    parsed=syntax({'operation':'parse','source':text})\n\
+    \    if parsed.get('parse_error'):return None\n    def point(p,ending=False):\n\
+    \        i=bisect.bisect_right(hi,p)\n        if i<len(lo) and lo[i]<p<hi[i]:return\
+    \ None\n        if ending and p in insert:return insert[p]\n        return p+shifts[i]\n\
+    \    mapped=[(f,i,point(a),point(b,True)) for _,i,a,b in rows]\n    lineage=[(f,i,i)\
+    \ for _,i,_,_ in rows]\n    for at,a,b,sid,old in introduced:\n        mapped.append((f,sid,insert[at]+a,insert[at]+b))\n\
+    \        lineage.extend((f,sid,parent) for parent in old)\n    spans={(a,b)\
+    \ for _,_,a,b in mapped}\n    if len(spans)!=len(mapped) or spans!={(n['start'],n['end'])\
+    \ for n in parsed['statements']}:return None\n    places=[(f,i,k,point(a),point(b,True))\
+    \ for _,i,k,a,b in items]\n    if {(a,b) for _,_,_,a,b in places}!={(n['start'],n['end'])\
+    \ for n in parsed['items']}:return None\n    return (text, mapped, lineage,\
+    \ places, sum(len(reps) for at, _, reps in plans if at is not None),\n     \
+    \       len(introduced), sum(len(reps) for at, _, reps in plans if at is None))\n\
+    \n\ndef optimize(snapshot,rust_syntax):\n    result={k:[] for k in ('slice_rust','slice_spans','slice_origins','slice_items','slice_notes')}\n\
+    \    for f,symbol,source in snapshot['view_rust']:\n        rows=[r for r in\
+    \ snapshot['view_spans'] if r[0]==f]\n        items=[r for r in snapshot['view_items']\
+    \ if r[0]==f]\n        types={t:name for t,_,name,_,_ in snapshot['declared_type']}\n\
+    \        declared={j:types.get(t) for ff,j,_,t,_ in snapshot['declared_param']\
+    \ if ff==f}\n        extent_indices = {index for ff, _, index, maximum in snapshot['machine_borrowed_extent']\n\
+    \                          if ff == f and 0 < maximum < (1 << 63)}\n       \
+    \ answer=share_lengths(rust_syntax,f,source,rows,items,declared,extent_indices)\n\
+    \        if answer is None:\n            origins=[(f,sid,sid) for _,sid,_,_\
+    \ in rows]\n        else:\n            source,rows,origins,items,count,locals_,signs=answer\n\
+    \            if signs:\n                result['slice_notes'].append((f,'borrowed\
+    \ extents',str(signs)+' sign tests use the nonnegative range of the declared\
+    \ reference metadata.'))\n            if count:\n                result['slice_notes'].append((f,'shared\
+    \ byte lengths',str(count)+' length reads use '+str(locals_)+' immutable length\
+    \ bindings.'))\n        result['slice_rust'].append((f,symbol,source));result['slice_spans'].extend(rows)\n\
+    \        result['slice_origins'].extend(origins);result['slice_items'].extend(items)\n\
+    \    return result\n"
+inputs:
+- declared_param
+- declared_type
+- machine_borrowed_extent
+- view_items
+- view_rust
+- view_spans
+outputs:
+- slice_items
+- slice_notes
+- slice_origins
+- slice_rust
+- slice_spans
+pass: reconstruction
+vocabulary: []

@@ -1,0 +1,350 @@
+control: fixpoint
+guideline: Recover a bounded byte view of a private MaybeUninit result from its
+  declared layout and all address uses. Preserve uninitialized padding, typed owner
+  writes and their provenance, and the final move. Rewrite fixed-range scalar and
+  byte-array stores only when the base and local aliases cannot escape.
+implementation:
+  inputs:
+    declared_result: relation
+    declared_type: relation
+    slice_items: rust_emit_item
+    slice_rust: rust_source
+    slice_spans: rust_emit_span
+  language: python
+  outputs:
+    output_view_items: rust_emit_item
+    output_view_notes: optimization_note
+    output_view_origins: rust_emit_origin
+    output_view_rust: rust_source
+    output_view_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Recover one bounded byte view of a private, partially initialized\
+    \ Rust return slot.\"\"\"\nimport bisect\nimport re\nfrom collections import\
+    \ defaultdict\n\nIDENT = rb'[A-Za-z_][A-Za-z_0-9]*'\nWORD = {b'u8': 1, b'i8':\
+    \ 1, b'u16': 2, b'i16': 2, b'u32': 4, b'i32': 4,\n        b'u64': 8, b'i64':\
+    \ 8, b'usize': 8, b'isize': 8, b'u128': 16, b'i128': 16}\nOWNER = re.compile(rb'let\\\
+    s+mut\\s+(' + IDENT + rb')\\s*=\\s*::core::mem::MaybeUninit::<(.+)>::uninit\\\
+    (\\);', re.S)\n\n\ndef compact(value):\n    return re.sub(rb'\\s+', b'', value)\n\
+    \n\ndef interval(node):\n    return node['start'], node['end']\n\n\ndef mentions(raw,\
+    \ name):\n    return {m.start() for m in re.finditer(rb'\\b' + re.escape(name)\
+    \ + rb'\\b', raw)}\n\n\nclass PrivateSlot:\n    def __init__(self, raw, nodes,\
+    \ result_type, size):\n        self.raw = raw\n        self.result_type = result_type\n\
+    \        self.size = size\n        self.nodes = nodes\n        self.by = {n['handle']:\
+    \ n for n in nodes}\n        self.kids = defaultdict(list)\n        for n in\
+    \ nodes:\n            self.kids[n['parent']].append(n)\n        self.edits =\
+    \ []\n        self.folds = {}\n        self.bounded = 0\n\n    def part(self,\
+    \ node):\n        return self.raw[node['start']:node['end']]\n\n    def children(self,\
+    \ node, category=None):\n        return [c for c in self.kids[node['handle']]\
+    \ if category is None or c['category'] == category]\n\n    def parent(self,\
+    \ node):\n        return self.by.get(node['parent'])\n\n    def core(self, node):\n\
+    \        while node['kind'] == 'Paren' and len(self.children(node, 'Expr'))\
+    \ == 1:\n            node = self.children(node, 'Expr')[0]\n        return node\n\
+    \n    def scalar_offset(self, node):\n        node = self.core(node)\n     \
+    \   exprs = self.children(node, 'Expr')\n        if node['kind'] == 'Path' and\
+    \ self.part(node) == self.addr:\n            return 0\n        if node['kind']\
+    \ == 'Cast' and len(exprs) == 1:\n            ts = self.children(node, 'Type')\n\
+    \            if len(ts) == 1 and self.part(ts[0]) in (b'usize', b'u64'):\n \
+    \               return self.scalar_offset(exprs[0])\n        if node.get('method')\
+    \ == 'wrapping_add' and len(exprs) == 2:\n            val = self.part(self.core(exprs[1]))\n\
+    \            m = re.fullmatch(rb'([0-9]+)(?:usize|u64)?', val)\n           \
+    \ base = self.scalar_offset(exprs[0])\n            if m and base is not None:\n\
+    \                return base + int(m[1])\n        return None\n\n    def cast_address(self,\
+    \ expr):\n        node = self.core(expr)\n        types = self.children(node,\
+    \ 'Type')\n        exprs = self.children(node, 'Expr')\n        if node['kind']\
+    \ != 'Cast' or len(types) != 1 or len(exprs) != 1:\n            return None\n\
+    \        ty = re.fullmatch(rb'\\*mut\\s+(.+)', self.part(types[0]))\n      \
+    \  off = self.scalar_offset(exprs[0])\n        if ty and off is not None and\
+    \ 0 <= off < self.size:\n            return off, ty[1]\n        return None\n\
+    \n    def discarded(self, value):\n        \"\"\"Follow the value of an address\
+    \ through tails and unlabelled loop breaks.\"\"\"\n        current = value\n\
+    \        while True:\n            p = self.parent(current)\n            if p\
+    \ is None:\n                return False\n            category, kind = p['category'],\
+    \ p['kind']\n            if category == 'Stmt':\n                if kind ==\
+    \ 'Local':\n                    return (re.match(rb'let\\s+_\\s*=', self.part(p))\
+    \ is not None\n                            or p['handle'] == self.ignored_result)\n\
+    \                if kind != 'Expr':\n                    return False\n    \
+    \            if self.part(p).rstrip().endswith(b';'):\n                    return\
+    \ True\n            elif category == 'Block':\n                if self.children(p)[-1]['handle']\
+    \ != current['handle']:\n                    return True\n            elif category\
+    \ == 'Expr':\n                if kind == 'Break':\n                    if self.raw[p['start']:current['start']].strip()\
+    \ != b'break':\n                        return False\n                    loop\
+    \ = self.parent(p)\n                    while loop is not None and loop['kind']\
+    \ not in ('Loop','While','ForLoop','Closure','Async') and loop['category'] !=\
+    \ 'Item':\n                        loop = self.parent(loop)\n              \
+    \      if loop is None or loop['kind'] != 'Loop':\n                        return\
+    \ False\n                    current = loop\n                    continue\n\
+    \                if kind == 'Cast':\n                    types = self.children(p,\
+    \ 'Type')\n                    if len(types) != 1 or self.part(types[0]) not\
+    \ in (b'usize',b'u64'):\n                        return False\n            \
+    \    elif kind == 'Call':\n                    cs = self.children(p, 'Expr')\n\
+    \                    if (len(cs) != 2 or cs[1]['handle'] != current['handle']\n\
+    \                            or self.part(cs[0]) != b'::core::result::Result::Ok'):\n\
+    \                        return False\n                elif kind not in ('Paren','Block','Unsafe'):\n\
+    \                    return False\n            else:\n                return\
+    \ False\n            current = p\n\n    def collect_bindings(self, fn, nodes):\n\
+    \        self.locals = defaultdict(list)\n        self.pattern_positions = defaultdict(set)\n\
+    \        for n in nodes:\n            if n['category'] == 'Pat':\n         \
+    \       for token in re.finditer(IDENT, self.part(n)):\n                   \
+    \ self.pattern_positions[token[0]].add(n['start'] + token.start())\n       \
+    \     if n['category'] != 'Stmt' or n['kind'] != 'Local':\n                continue\n\
+    \            pats, exprs = self.children(n,'Pat'), self.children(n,'Expr')\n\
+    \            if len(pats) != 1 or len(exprs) != 1:\n                continue\n\
+    \            pat = re.fullmatch(rb'(?:mut\\s+)?(' + IDENT + rb')(?:\\s*:\\s*(.+))?',\
+    \ self.part(pats[0]), re.S)\n            if not pat:\n                continue\n\
+    \            init = self.core(exprs[0])\n            if init['kind'] == 'Reference'\
+    \ and len(self.children(init,'Expr')) == 1:\n                init = self.core(self.children(init,'Expr')[0])\n\
+    \            name = pat[1]\n            kind = 'closure' if init['kind']=='Closure'\
+    \ and not self.part(pats[0]).startswith(b'mut ') else 'local'\n            if\
+    \ pat[2] and re.fullmatch(rb'::(?:core|std)::option::Option<(?:[ui](?:8|16|32|64|128|size))>',\n\
+    \                                       compact(pat[2])):\n                kind\
+    \ = 'integer_option'\n            self.locals[name].append((self.parent(n)['handle'],n['end'],kind))\n\
+    \        for pat in self.children(fn,'Pat'):\n            name = self.part(pat)\n\
+    \            if re.fullmatch(IDENT,name):\n                self.locals[name].append((fn['handle'],fn['start'],'local'))\n\
+    \n    def safe_value(self, node, scopes):\n        # Only remove an unsafe scope\
+    \ around the old store if its RHS is safe\n        # to evaluate outside that\
+    \ scope. In particular, arbitrary unsafe\n        # method calls in a value\
+    \ still require their original scope.\n        node = self.core(node)\n    \
+    \    cs = self.children(node,'Expr')\n        if node['kind']=='Lit':\n    \
+    \        return True\n        if node['kind']=='Path':\n            return any(scope\
+    \ in scopes and at<=node['start'] for scope,at,_ in self.locals.get(self.part(node),()))\n\
+    \        if node['kind']=='Cast':\n            ts=self.children(node,'Type')\n\
+    \            return len(cs)==len(ts)==1 and self.part(ts[0]) in WORD and self.safe_value(cs[0],scopes)\n\
+    \        if (node['kind']=='MethodCall' and node.get('method')=='expect' and\
+    \ len(cs)==2 and\n                cs[1]['kind']=='Lit' and cs[1].get('literal_kind')=='Str'):\n\
+    \            receiver = self.core(cs[0])\n            name = self.part(receiver)\n\
+    \            return (receiver['kind']=='Path' and len(self.pattern_positions[name])==1\
+    \ and\n                    any(k=='integer_option' and scope in scopes and at<=receiver['start']\n\
+    \                        for scope,at,k in self.locals.get(name, ())))\n   \
+    \     if node['kind']=='Call' and cs and cs[0]['kind']=='Path':\n          \
+    \  name=self.part(cs[0])\n            if len(self.pattern_positions[name])!=1:\n\
+    \                return False\n            callee=any(k=='closure' and scope\
+    \ in scopes and at<=node['start']\n                       for scope,at,k in\
+    \ self.locals.get(name,()))\n            return callee and all(self.safe_value(arg,scopes)\
+    \ for arg in cs[1:])\n        return False\n\n    def direct_store(self, stmt):\n\
+    \        \"\"\"An integer's native bytes are written without observing old bytes.\"\
+    \"\"\n        cs = self.children(stmt, 'Expr')\n        if len(cs) != 1 or cs[0]['kind']\
+    \ != 'Call' or not self.part(stmt).endswith(b';'):\n            return False\n\
+    \        call = cs[0]\n        args = self.children(call, 'Expr')\n        if\
+    \ len(args) != 3 or self.part(args[0]) != b'::core::ptr::write_unaligned':\n\
+    \            return False\n        address = self.cast_address(args[1])\n  \
+    \      if not address:\n            return False\n        off, ty = address\n\
+    \        count = WORD.get(ty)\n        if count is None or off + count > self.size\
+    \ or self.addr in set(re.findall(IDENT, self.part(args[2]))):\n            return\
+    \ False\n        # This form has one operation inside the unsafe block. Keep\
+    \ the original\n        # value expression and its nested statements at their\
+    \ exact edit boundaries.\n        block = self.parent(stmt)\n        outer =\
+    \ self.parent(block)\n        if (block['category'] != 'Block' or self.children(block)\
+    \ != [stmt]\n                or not outer or outer['kind'] != 'Unsafe'\n   \
+    \             or self.raw[outer['start']:block['start']].strip() != b'unsafe'):\n\
+    \            return False\n        before, end = self.byte_write(off, ty)\n\
+    \        scopes = set()\n        scope = outer\n        while scope:\n     \
+    \       scopes.add(scope['handle'])\n            scope = self.parent(scope)\n\
+    \        if self.safe_value(args[2],scopes):\n            self.edits.append((outer['start'],block['start'],b''))\n\
+    \        self.edits.extend([(call['start'], args[2]['start'], before),\n   \
+    \                        (args[2]['end'], call['end'], end)])\n        self.bounded\
+    \ += 1\n        return True\n\n    def packet_store(self, stmt):\n        \"\
+    \"\"Fold an alignment-one address, a vacuous alignment check and a packet store.\"\
+    \"\"\n        parent = self.parent(stmt)\n        block = self.children(parent)\n\
+    \        if len(block) != 4 or block[0] != stmt or not all(n['category'] ==\
+    \ 'Stmt' for n in block):\n            return False\n        ptr, check, packet,\
+    \ store = block\n        binding = re.fullmatch(rb'let(' + IDENT + rb')=\\(\\\
+    (' + re.escape(self.addr) +\n            rb'\\)as\\*mut\\[u8;([0-9]+)\\]\\)\\\
+    .cast::<u8>\\(\\)\\.wrapping_offset\\(([0-9]+)isize\\)\\.cast::<\\[u8;\\2\\\
+    ]>\\(\\);',\n            compact(self.part(ptr)))\n        if not binding:\n\
+    \            return False\n        name, width, at = binding.groups()\n    \
+    \    lo, count = int(at), int(width)\n        if count <= 0 or lo + count >\
+    \ self.size or compact(self.part(check)) != (\n                b'::core::assert_eq!(('\
+    \ + name + b'asusize)%1,0,\"vectoraccessalignment\");'):\n            return\
+    \ False\n        capture = re.match(rb'let\\s+(' + IDENT + rb')\\s*:\\s*\\[\\\
+    s*u8\\s*;\\s*'+width+rb'\\s*\\]\\s*=',self.part(packet))\n        if (not capture\
+    \ or compact(self.part(store)) != b'unsafe{*' + name + b'=' + capture[1] + b'};'\n\
+    \                or len(mentions(self.part(parent), name)) != 3):\n        \
+    \    return False\n        replacement = (self.view + b'[' + at + b'..' + str(lo+count).encode()\
+    \ +\n                       b'].write_copy_of_slice(&' + capture[1] + b');')\n\
+    \        self.edits.extend([(ptr['start'], ptr['end'], b''), (check['start'],\
+    \ check['end'], b''),\n                           (store['start'], store['end'],\
+    \ replacement)])\n        self.folds[interval(ptr)] = interval(store)\n    \
+    \    self.folds[interval(check)] = interval(store)\n        for row in self.children(self.children(self.children(store,'Expr')[0],'Block')[0],\
+    \ 'Stmt'):\n            self.folds[interval(row)] = interval(store)\n      \
+    \  self.bounded += 1\n        return True\n\n    def byte_write(self, off, ty):\n\
+    \        start = str(off).encode()\n        if ty == b'u8':\n            return\
+    \ self.view + b'[' + start + b'].write(', b')'\n        sl = start + b'..' +\
+    \ str(off + WORD[ty]).encode()\n        return (self.view + b'[' + sl + b'].write_copy_of_slice(&::core::primitive::'\
+    \ +\n                ty + b'::to_ne_bytes(', b'))')\n\n    def scoped_integer_store(self,\
+    \ alias_decl, scope, off, alias, write):\n        \"\"\"Use the proved private\
+    \ byte extent for a sole unaligned integer store.\"\"\"\n        args = self.children(write,\
+    \ 'Expr')\n        if len(args) != 2:\n            return False\n        target,\
+    \ value = args\n        route = re.fullmatch(re.escape(alias) + rb'(?:\\.add\\\
+    (0(?:usize)?\\))?\\.cast::<(' + IDENT + rb')>\\(\\)',\n                    \
+    \         compact(self.part(target)))\n        if not route or route[1] not\
+    \ in WORD or off < 0 or off + WORD[route[1]] > self.size:\n            return\
+    \ False\n        stmt = self.parent(write)\n        if (not stmt or stmt['category']\
+    \ != 'Stmt' or stmt['kind'] != 'Expr' or\n                self.children(stmt,'Expr')\
+    \ != [write] or not self.part(stmt).rstrip().endswith(b';')):\n            return\
+    \ False\n        block = self.parent(stmt)\n        outer = self.parent(block)\n\
+    \        if (not outer or outer['kind'] != 'Unsafe' or\n                self.raw[outer['start']:block['start']].strip()\
+    \ != b'unsafe'):\n            return False\n        before, end = self.byte_write(off,\
+    \ route[1])\n        self.edits.extend([(*interval(alias_decl), b''), (write['start'],\
+    \ value['start'], before),\n                           (value['end'], write['end'],\
+    \ end)])\n        self.folds[interval(alias_decl)] = interval(stmt)\n      \
+    \  self.bounded += 1\n\n        scopes = set()\n        ancestor = outer\n \
+    \       while ancestor:\n            scopes.add(ancestor['handle'])\n      \
+    \      ancestor = self.parent(ancestor)\n        if not self.safe_value(value,\
+    \ scopes):\n            return True\n        body = self.children(block)\n \
+    \       safe = body == [stmt]\n        if len(body) == 2 and body[1] == stmt:\n\
+    \            # An assignment through a freshly constructed &mut is safe even\n\
+    \            # when creating that reference had its own separate obligations.\n\
+    \            assignment = re.fullmatch(rb'\\*(' + IDENT + rb')=::core::option::Option::Some\\\
+    ((' +\n                                      IDENT + rb')\\);', compact(self.part(body[0])))\n\
+    \            siblings = self.children(scope, 'Stmt')\n            at = siblings.index(alias_decl)\n\
+    \            outer_stmt = self.parent(outer)\n            if (assignment and\
+    \ 0 < at < len(siblings)-1 and siblings[at+1] == outer_stmt and\n          \
+    \          re.fullmatch(rb'let' + re.escape(assignment[1]) + rb'=&mut\\*' +\
+    \ IDENT + rb';',\n                                 compact(self.part(siblings[at-1])))\
+    \ and any(\n                        bound == scope['handle'] and when <= siblings[at-1]['start']\n\
+    \                        for bound, when, _ in self.locals.get(assignment[2],\
+    \ ()))):\n                safe = True\n        if safe:\n            self.edits.append((outer['start'],block['start'],b''))\n\
+    \        return True\n\n    def scoped_pointer(self, stmt):\n        \"\"\"\
+    Keep a typed raw write carrying Rust pointer provenance as a typed write.\"\"\
+    \"\n        pat, exprs = self.children(stmt,'Pat'), self.children(stmt,'Expr')\n\
+    \        if len(pat) != 1 or len(exprs) != 1:\n            return False\n  \
+    \      alias = self.part(pat[0])\n        address = self.cast_address(exprs[0])\n\
+    \        if not re.fullmatch(IDENT, alias) or not address or not re.fullmatch(IDENT,\
+    \ address[1]):\n            return False\n        off, ty = address\n      \
+    \  block = self.parent(stmt)\n        if block['category'] != 'Block' or len(mentions(self.part(block),\
+    \ self.addr)) != 1:\n            return False\n        # Every use is either\
+    \ the immediate receiver of a constant-offset raw\n        # write or a discarded\
+    \ numeric echo. No other borrow of the slot is\n        # created inside the\
+    \ alias's block.\n        uses = {block['start'] + pos for pos in mentions(self.part(block),alias)}\n\
+    \        seen = {pat[0]['start']}\n        stores = []\n        for path in\
+    \ self.path_nodes.get(alias, ()):\n            if not stmt['end'] <= path['start']\
+    \ < block['end']:\n                continue\n            current = path\n  \
+    \          while True:\n                p = self.parent(current)\n         \
+    \       if not p or p['category'] != 'Expr' or p['kind'] != 'MethodCall':\n\
+    \                    break\n                method = p.get('method')\n     \
+    \           args = self.children(p,'Expr')\n                if not args or args[0]['handle']\
+    \ != current['handle']:\n                    break\n                if method\
+    \ == 'cast' and len(args) == 1:\n                    current = p\n         \
+    \           continue\n                if (method == 'add' and len(args) == 2\
+    \ and self.part(args[1]) in (b'0', b'0usize')):\n                    current\
+    \ = p\n                    continue\n                break\n            p =\
+    \ self.parent(current)\n            if p and p.get('method') == 'write_unaligned'\
+    \ and self.children(p,'Expr')[0] == current:\n                # Require unconditional,\
+    \ local execution in this block.\n                q = self.parent(p)\n     \
+    \           while q and q != block and q['kind'] in ('Expr','Block','Unsafe'):\n\
+    \                    q = self.parent(q)\n                if q != block:\n  \
+    \                  return False\n                stores.append(p)\n        \
+    \    elif current != path or not self.discarded(path):\n                return\
+    \ False\n            seen.add(path['start'])\n        if len(stores) != 1 or\
+    \ seen != uses:\n            return False\n        if ty == b'u8' and len(uses)\
+    \ == 2 and self.scoped_integer_store(stmt, block, off, alias, stores[0]):\n\
+    \            return True\n        place = self.view + (b'['+str(off).encode()+b'..]'\
+    \ if off else b'')\n        self.edits.append((*interval(exprs[0]),place + b'.as_mut_ptr().cast::<'\
+    \ + ty + b'>()'))\n        return True\n\n    def propose(self, fn):\n     \
+    \   roots = self.children(fn, 'Block')\n        if len(roots) != 1:\n      \
+    \      return False\n        top = self.children(roots[0], 'Stmt')\n       \
+    \ in_fn = [n for n in self.nodes if fn['start'] <= n['start'] and n['end'] <=\
+    \ fn['end']]\n        self.path_nodes = defaultdict(list)\n        for n in\
+    \ in_fn:\n            if n['category'] == 'Expr' and n['kind'] == 'Path':\n\
+    \                self.path_nodes[self.part(n)].append(n)\n            if n['kind']\
+    \ == 'Macro' and not re.match(rb'::(?:core|std)::(?:assert_eq|assert|panic|matches|unreachable)!\\\
+    s*[\\[({]',self.part(n)):\n                return False\n        self.collect_bindings(fn,\
+    \ in_fn)\n        owners = [(i,m) for i,n in enumerate(top) if n['kind']=='Local'\
+    \ for m in [OWNER.fullmatch(self.part(n))] if m]\n        if len(owners) !=\
+    \ 1:\n            return False\n        index, init = owners[0]\n        if\
+    \ index+1 >= len(top) or compact(init[2]) != compact(self.result_type):\n  \
+    \          return False\n        owner, ty = init[1], init[2]\n        address\
+    \ = top[index+1]\n        addr_decl = re.fullmatch(rb'let\\s+('+IDENT+rb')\\\
+    s*=\\s*\\(\\s*'+re.escape(owner)+\n                                 rb'\\.as_mut_ptr\\\
+    (\\)\\s+as\\s+usize\\s*\\)\\s*;',self.part(address))\n        if not addr_decl\
+    \ or compact(self.part(top[-1])) != b'unsafe{'+owner+b'.assume_init()}':\n \
+    \           return False\n        if len(mentions(self.part(fn),owner)) != 3:\n\
+    \            return False\n        self.addr = addr_decl[1]\n        self.view\
+    \ = b'return_bytes'\n        identifiers = set(re.findall(IDENT,self.part(fn)))\n\
+    \        while self.view in identifiers:\n            self.view += b'_'\n  \
+    \      self.ignored_result = None\n        if len(top) >= 3 and top[-3]['kind']\
+    \ == 'Local':\n            bindings = self.children(top[-3],'Pat')\n       \
+    \     if len(bindings)==1:\n                m = re.match(rb'(' + IDENT + rb')\\\
+    s*:\\s*::core::result::Result\\s*<\\s*usize\\s*,', self.part(bindings[0]))\n\
+    \                if m and compact(self.part(top[-2]))==b'let_='+m[1]+b'?;' and\
+    \ len(mentions(self.part(fn),m[1]))==2:\n                    self.ignored_result\
+    \ = top[-3]['handle']\n        accesses = self.path_nodes[self.addr]\n     \
+    \   if len(mentions(self.part(fn),self.addr)) != len(accesses)+1:\n        \
+    \    return False\n        for path in accesses:\n            scope = self.parent(path)\n\
+    \            while scope and scope != fn:\n                if scope['category']=='Item'\
+    \ or scope['kind'] in ('Closure','Async','Const'):\n                    return\
+    \ False\n                scope = self.parent(scope)\n            if not scope:\n\
+    \                return False\n            ancestor = path\n            while\
+    \ ancestor['category'] != 'Stmt':\n                ancestor = self.parent(ancestor)\n\
+    \                if not ancestor or ancestor['category'] == 'Item' or ancestor['kind']\
+    \ in ('Closure','Async','Const'):\n                    return False\n      \
+    \      if ancestor['kind']=='Expr' and self.direct_store(ancestor):\n      \
+    \          continue\n            if ancestor['kind']=='Local' and (self.packet_store(ancestor)\
+    \ or self.scoped_pointer(ancestor)):\n                continue\n           \
+    \ if not self.discarded(path):\n                return False\n        if self.bounded\
+    \ < 2:\n            return False\n        self.at = address['start']\n     \
+    \   self.address_span = interval(address)\n        exprs = self.children(address,'Expr')\n\
+    \        if len(exprs) != 1:\n            return False\n        self.edits.append((*interval(exprs[0]),self.view+b'.as_ptr()\
+    \ as usize'))\n        decl = (b'let '+self.view+b' = unsafe { ::core::slice::from_raw_parts_mut('+\n\
+    \                owner+b'.as_mut_ptr().cast::<::core::mem::MaybeUninit<u8>>(),\
+    \ ::core::mem::size_of::<'+ty+b'>()) };')\n        indent = self.raw[self.raw.rfind(b'\\\
+    n',0,self.at)+1:self.at]\n        self.insertion = decl+b'\\n'+(indent if not\
+    \ indent.strip() else b'')\n        self.edits.append((self.at,self.at,self.insertion))\n\
+    \        return True\n\n    def materialize(self,syntax,f,rows,items):\n   \
+    \     edits=sorted(self.edits,key=lambda v:v[:2])\n        begin=[];ends=[];shift=[0];parts=[];pos=0\n\
+    \        for a,b,v in edits:\n            if a<pos:\n                return\
+    \ None\n            begin.append(a);ends.append(b)\n            parts.extend((self.raw[pos:a],v));pos=b\n\
+    \            shift.append(shift[-1]+len(v)-(b-a))\n        new=b''.join(parts+[self.raw[pos:]]).decode()\n\
+    \        parsed=syntax(dict(operation='parse',source=new))\n        if parsed.get('parse_error'):\n\
+    \            return None\n\n        def point(p,end=False):\n            i=bisect.bisect_right(ends,p)\n\
+    \            if i<len(begin) and begin[i]<p<ends[i]:\n                return\
+    \ None\n            if end and p==self.at:\n                i=bisect.bisect_left(ends,p)\n\
+    \                # Any preceding edit ending at the insertion remains to its\
+    \ left.\n                while i<len(ends) and ends[i]==p and begin[i]!=p:i+=1\n\
+    \            return p+shift[i]\n\n        ids={(a,b):i for _,i,a,b in rows}\n\
+    \        if not self.folds.keys() <= ids.keys() or not set(self.folds.values())\
+    \ <= ids.keys():\n            return None\n        mapped=[];origins=[]\n  \
+    \      for _,i,a,b in rows:\n            if (a,b) in self.folds:\n         \
+    \       origins.append((f,ids[self.folds[a,b]],i))\n            else:\n    \
+    \            mapped.append((f,i,point(a),point(b,True)))\n                origins.append((f,i,i))\n\
+    \        start=point(self.at,True);used=set(ids.values())\n        actual={interval(n)\
+    \ for n in parsed['statements']}\n        for a,b in sorted(actual):\n     \
+    \       if start<=a<b<=start+len(self.insertion):\n                sid='return-view-'+str(a-start)\n\
+    \                while sid in used:sid+='-'\n                used.add(sid);mapped.append((f,sid,a,b))\n\
+    \                origins.append((f,sid,ids[self.address_span]))\n        if\
+    \ len(mapped)!=len(actual) or {(a,b) for _,_,a,b in mapped}!=actual:\n     \
+    \       return None\n        places=[(f,i,k,point(a),point(b,True)) for _,i,k,a,b\
+    \ in items]\n        if {interval(n) for n in parsed['items']}!={(a,b) for _,_,_,a,b\
+    \ in places}:\n            return None\n        return new,mapped,origins,places\n\
+    \n\ndef optimize(snapshot,rust_syntax):\n    result={k:[] for k in ('output_view_rust','output_view_spans','output_view_origins','output_view_items','output_view_notes')}\n\
+    \    sizes={t:size for t,_,_,size,_ in snapshot['declared_type']}\n    declared={f:(ty.encode(),sizes.get(t,-1))\
+    \ for f,t,ty in snapshot['declared_result']}\n    for f,symbol,source in snapshot['slice_rust']:\n\
+    \        rows=[r for r in snapshot['slice_spans'] if r[0]==f]\n        items=[r\
+    \ for r in snapshot['slice_items'] if r[0]==f]\n        origins=[(f,i,i) for\
+    \ _,i,_,_ in rows]\n        ty,size=declared.get(f,(b'',-1))\n        if size>0\
+    \ and '::core::mem::MaybeUninit::<' in source and 'write_unaligned' in source:\n\
+    \            ast=rust_syntax(dict(operation='ast',source=source))\n        \
+    \    target={(a,b) for _,_,k,a,b in items if k=='target'}\n            nodes=ast.get('nodes',[])\n\
+    \            fs=[n for n in nodes if (n['category'],n['kind'])==('Item','Fn')\
+    \ and interval(n) in target]\n            if len(fs)==1:\n                slot=PrivateSlot(source.encode(),nodes,ty,size)\n\
+    \                if slot.propose(fs[0]):\n                    updated=slot.materialize(rust_syntax,f,rows,items)\n\
+    \                    if updated:\n                        source,rows,origins,items=updated\n\
+    \                        result['output_view_notes'].append((f,'return storage',str(slot.bounded)+'\
+    \ scalar or byte-array stores in a bounded, partially initialized result place.'))\n\
+    \        result['output_view_rust'].append((f,symbol,source))\n        result['output_view_spans'].extend(rows)\n\
+    \        result['output_view_origins'].extend(origins)\n        result['output_view_items'].extend(items)\n\
+    \    return result\n"
+inputs:
+- declared_result
+- declared_type
+- slice_items
+- slice_rust
+- slice_spans
+outputs:
+- output_view_items
+- output_view_notes
+- output_view_origins
+- output_view_rust
+- output_view_spans
+pass: reconstruction
+vocabulary: []

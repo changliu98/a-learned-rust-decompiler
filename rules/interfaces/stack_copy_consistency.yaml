@@ -1,0 +1,251 @@
+control: imperative
+group: memory, ABI and types
+guideline: Preserve a prior scalar stack definition across a partial overwrite only
+  when single-entry full-register MOVs copy every intersecting byte back with identical
+  provenance. Cut the proof at jumps, alternate or unwind entries, unmodeled operations,
+  or frame changes. Byte identity proves no initialization or ownership.
+implementation:
+  inputs:
+    asm_edge:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: kind
+      type: str
+    - name: successor
+      type: scalar
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_has_memory_index:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_has_memory_segment:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_mem_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: role
+      type: str
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: shift
+      type: int
+    asm_op_imm:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: value
+      type: int
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    asm_stack_access:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: slot
+      type: scalar
+    - name: entry
+      type: scalar
+    - name: offset
+      type: int
+    - name: width
+      type: int
+    asm_stack_pointer:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: base
+      type: scalar
+    - name: delta
+      type: int
+    capstone_operand_register:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: register_id
+      type: int
+    - name: register
+      type: str
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+    unwind_entries_complete:
+    - name: function
+      type: scalar
+    unwind_landing_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+  language: python
+  outputs:
+    stack_partial_copy_preserves:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: slot
+      type: scalar
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Recognize partial stack overwrites that copy back the same incoming\
+    \ bytes.\n\nA region contains only adjacent, single-entry, full-register stack\
+    \ moves. Each\nunknown incoming register byte and stack byte has a distinct\
+    \ identity. Equality\npreserves the preceding scalar definition, including its\
+    \ initialization state.\n\"\"\"\nGPRS = set('rax rbx rcx rdx rsi rdi rbp r8\
+    \ r9 r10 r11 r12 r13 r14 r15'.split())\nXMM = {'xmm' + str(i) for i in range(16)}\n\
+    # Prefix vectors follow Capstone's four legacy-prefix groups.\nPREFIXES = {'mov':\
+    \ (0, 0, 0, 0), 'movups': (0, 0, 0, 0),\n            'movaps': (0, 0, 0, 0),\
+    \ 'movdqu': (243, 0, 0, 0),\n            'movdqa': (0, 0, 102, 0), 'movupd':\
+    \ (0, 0, 102, 0),\n            'movapd': (0, 0, 102, 0)}\n\n\ndef grouped(rows,\
+    \ index):\n    result = {}\n    for row in rows:\n        key = tuple(row[:index])\n\
+    \        result.setdefault(key, set()).add(tuple(row[index:]))\n    return result\n\
+    \n\ndef unique(values):\n    return next(iter(values)) if len(values) == 1 else\
+    \ None\n\n\ndef transform(snapshot):\n    out = {}\n    # The exact move window\
+    \ is also the fact's explanation. Facts unrelated\n    # to these instructions\
+    \ need not become parents of each preserved slot.\n    evidence = {}\n    for\
+    \ rel, key in (('asm_inst', 1), ('asm_edge', 3), ('asm_stack_pointer', 1),\n\
+    \                     ('asm_op_mem', 0), ('asm_mem_reg', 0), ('capstone_operand_register',\
+    \ 0),\n                     ('capstone_prefix', 0), ('capstone_x86', 0)):\n\
+    \        for row in snapshot[rel]:\n            if rel == 'capstone_x86' and\
+    \ row[1] not in ('addr_size', 'op_count'):\n                continue\n     \
+    \       evidence.setdefault(row[key], []).append((rel, tuple(row)))\n    instructions\
+    \ = grouped(snapshot['asm_inst'], 1)\n    immediate = {i for i, pos, _ in snapshot['asm_op_imm']\
+    \ if pos == 0}\n    complete = {f for f, in snapshot['unwind_entries_complete']}\n\
+    \    entries = set(snapshot['asm_entry']) | set(snapshot['unwind_landing_entry'])\n\
+    \    incoming = {}\n    for f, i, kind, j in snapshot['asm_edge']:\n       \
+    \ incoming.setdefault((f, j), set()).add((i, kind))\n    coordinates = grouped(snapshot['asm_stack_pointer'],\
+    \ 2)\n    slot_rows = {}\n    slots = {}\n    for f, _, _, slot, base, off,\
+    \ bits in snapshot['asm_stack_access']:\n        if bits in (8, 16, 32, 64)\
+    \ and off + bits // 8 <= 0:\n            slots.setdefault(f, {}).setdefault(slot,\
+    \ set()).add((base, off, bits // 8))\n    for row in snapshot['asm_stack_access']:\n\
+    \        slot_rows.setdefault((row[0], row[3]), tuple(row))\n    memory = grouped(snapshot['asm_op_mem'],\
+    \ 1)\n    regs = grouped(snapshot['capstone_operand_register'], 1)\n    bases\
+    \ = grouped(snapshot['asm_mem_reg'], 2)\n    complex_mem = set(snapshot['asm_has_memory_index'])\
+    \ | set(snapshot['asm_has_memory_segment'])\n    prefixes = grouped(snapshot['capstone_prefix'],\
+    \ 1)\n    settings = grouped(((i, k, v) for i, k, v in snapshot['capstone_x86']\n\
+    \                        if k in ('op_count', 'addr_size')), 1)\n\n    def transfer(f,\
+    \ i, mnemonic):\n        if mnemonic not in PREFIXES or settings.get((i,)) !=\
+    \ {('addr_size', 8), ('op_count', 2)}:\n            return None\n        if\
+    \ prefixes.get((i,)) != set(enumerate(PREFIXES[mnemonic])):\n            return\
+    \ None\n        mem = unique(memory.get((i,), ()))\n        reg = unique(regs.get((i,),\
+    \ ()))\n        sp = unique(coordinates.get((f, i), ()))\n        if mem is\
+    \ None or reg is None or sp is None:\n            return None\n        pos,\
+    \ scale, disp, bits = mem\n        if pos not in (0, 1) or reg[0] != 1 - pos\
+    \ or scale != 1 or (i, pos) in complex_mem:\n            return None\n     \
+    \   if bases.get((i, pos)) != {('base', 'rsp', 64, 0)}:\n            return\
+    \ None\n        name = reg[-1]\n        if mnemonic == 'mov':\n            if\
+    \ name not in GPRS or bits != 64:\n                return None\n        elif\
+    \ name not in XMM or bits != 128:\n            return None\n        width =\
+    \ bits // 8\n        offset = sp[1] + disp\n        if not sp[1] <= offset <\
+    \ offset + width <= 0:\n            return None\n        if mnemonic in ('movaps',\
+    \ 'movapd', 'movdqa') and (8 + offset) % 16:\n            return None\n    \
+    \    return sp, pos, name, offset, width\n\n    for (f,), body in instructions.items():\n\
+    \        if f not in complete or f not in slots:\n            continue\n   \
+    \     if any(m in ('ljmp', 'iret', 'iretd', 'iretq') or m == 'jmp' and i not\
+    \ in immediate\n               for i, _, _, m in body):\n            continue\n\
+    \        shapes = [unique(v) for v in slots[f].values()]\n        if None in\
+    \ shapes or len({r[0] for r in shapes}) != 1:\n            continue\n      \
+    \  by_byte = {}\n        for slot, shape in slots[f].items():\n            _,\
+    \ start, count = unique(shape)\n            for pos in range(start, start +\
+    \ count):\n                by_byte.setdefault(pos, []).append((slot, start,\
+    \ count))\n        jumps = {i for i, _, _, m in body if m == 'jmp'}\n      \
+    \  guards = {('unwind_entries_complete', (f,))}\n        guards.update(('asm_op_imm',\
+    \ tuple(row)) for row in snapshot['asm_op_imm'] if row[0] in jumps and row[1]\
+    \ == 0)\n        last = None\n        window, contents, registers = [], {},\
+    \ {}\n        for i, address, length, mnemonic in sorted(body, key=lambda row:\
+    \ row[1]):\n            move = transfer(f, i, mnemonic)\n            if move\
+    \ is None:\n                last = None\n                continue\n        \
+    \    sp, pos, reg, start, width = move\n            if (last is None or last[1:]\
+    \ != (address, sp) or (f, i) in entries\n                    or incoming.get((f,\
+    \ i)) != {(last[0], 'fallthrough')}):\n                window, contents, registers\
+    \ = [], {}, {}\n            window.append(i)\n            last = i, address\
+    \ + length, sp\n            def before(offset):\n                return contents.get(offset,\
+    \ ('stack', offset))\n            if pos == 1:\n                registers[reg]\
+    \ = tuple(before(x) for x in range(start, start + width))\n                continue\n\
+    \            value = registers.get(reg)\n            if value is None:\n   \
+    \             value = tuple(('register', reg, j) for j in range(width))\n  \
+    \          end = start + width\n            overlaps = {slot for x in range(start,\
+    \ end) for slot in by_byte.get(x, ())}\n            for slot, offset, count\
+    \ in overlaps:\n                lo, hi = max(offset, start), min(offset + count,\
+    \ end)\n                if hi - lo < count and all(before(x) == value[x - start]\
+    \ for x in range(lo, hi)):\n                    parents = guards | {('asm_stack_access',\
+    \ slot_rows[f, slot])}\n                    parents.update(fact for instruction\
+    \ in window for fact in evidence[instruction])\n                    out[f, i,\
+    \ slot] = parents\n            contents.update(enumerate(value, start))\n  \
+    \  relation = 'stack_partial_copy_preserves'\n    for row, parents in out.items():\n\
+    \        explain_output({'relation': relation, 'row': row,\n               \
+    \         'parents': [{'relation': k, 'row': r} for k, r in sorted(parents)],\n\
+    \                        'message': 'The overlapping bytes have identical incoming\
+    \ identities through this sequence of private stack moves.'})\n    return {relation:\
+    \ sorted(out)}\n"
+inputs:
+- asm_edge
+- asm_entry
+- asm_has_memory_index
+- asm_has_memory_segment
+- asm_inst
+- asm_mem_reg
+- asm_op_imm
+- asm_op_mem
+- asm_stack_access
+- asm_stack_pointer
+- capstone_operand_register
+- capstone_prefix
+- capstone_x86
+- unwind_entries_complete
+- unwind_landing_entry
+outputs:
+- stack_partial_copy_preserves
+phase: compute
+role: analysis
+vocabulary: []

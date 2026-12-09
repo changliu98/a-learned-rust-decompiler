@@ -1,0 +1,30 @@
+control: fixpoint
+group: machine and control flow
+guideline: Share static call linkage, conflicts, and full-register writes that precede
+  every read on a bounded straight-line normal call continuation. Include memory
+  addresses among the reads. Witness positions let an instruction consumer enforce
+  its own exact encoding, validity, and path-dependent cut guards before using a
+  write as a register kill. These are machine facts, never target instruction coverage
+  or proof of safe Rust.
+inputs:
+- asm_call_library
+- asm_call_library_conflict
+- asm_call_symbol
+- asm_call_symbol_conflict
+- asm_edge
+- asm_inst
+- asm_mem_reg
+- asm_op_mem
+- asm_op_reg
+outputs:
+- cflow_kill
+- cflow_link_conflict
+- cflow_linked_site
+- cflow_scan
+- cflow_unambiguous_library
+phase: compute
+role: analysis
+vocabulary:
+- cflow_address_operand
+- cflow_copy_opcode
+- cflow_full_width

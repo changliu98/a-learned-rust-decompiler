@@ -1,0 +1,172 @@
+control: imperative
+group: recovery candidates
+guideline: Compute the exact unsigned word spelling of scalar immediates and prove
+  when physical-width unsigned addition, subtraction and multiplication cannot wrap.
+  Use bounds from constants, scalar unsigned captures, truncations, bitwise operators
+  and both arms of a select. Evaluate the actual operand residues. A cyclic expression
+  supplies no induction assumption. A range only describes a normal value, never
+  a successful load or a source type. Use Rust's allocation bound only for a resolved
+  length word of a nonzero-sized typed slice or str. Prove shift-count bounds and
+  propagate unsigned ranges through x86 masked shifts.
+implementation:
+  inputs:
+    range_binary_operands:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: operation
+      type: str
+    - name: width
+      type: int
+    - name: left
+      type: scalar
+    - name: right
+      type: scalar
+    range_flag:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    range_immediate:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: value
+      type: scalar
+    range_parameter_limit:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: maximum
+      type: int
+    range_seed_width:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: width
+      type: int
+    range_select_operands:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: then
+      type: scalar
+    - name: else
+      type: scalar
+    range_trunc_operand:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: width
+      type: int
+    - name: argument
+      type: scalar
+  language: python
+  outputs:
+    machine_exact_arithmetic:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: operation
+      type: str
+    - name: width
+      type: int
+    machine_word_literal:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: digits
+      type: str
+    range_shift_count_class:
+    - name: function
+      type: scalar
+    - name: node
+      type: scalar
+    - name: width
+      type: int
+    - name: upper_capped_at_64
+      type: int
+  protocol: rlcrafter.relations.v1
+  source: "\"\"\"Unsigned machine values and overflow proofs on the recovered scalar\
+    \ expression graph.\"\"\"\nfrom collections import defaultdict, deque\n\nWORD_MASK\
+    \ = (1 << 64) - 1\n\n\ndef unsigned_interval(bounds, width):\n    \"\"\"Range\
+    \ after the same cast as an unsigned machine operand.\"\"\"\n    modulus = 1\
+    \ << width\n    if bounds is not None:\n        low, high = bounds\n       \
+    \ if low // modulus == high // modulus:\n            return low % modulus, high\
+    \ % modulus\n    return 0, modulus - 1\n\n\ndef transform(snapshot):\n    out\
+    \ = {\"machine_word_literal\": [], \"machine_exact_arithmetic\": [], \"range_shift_count_class\"\
+    : []}\n    ranges = {(f, n): (0, (1 << width) - 1) for f, n, width in snapshot[\"\
+    range_seed_width\"]}\n    ranges.update({(f, n): (0, upper) for f, n, upper\
+    \ in snapshot[\"range_parameter_limit\"]})\n    ranges.update({(f, n): (0, 1)\
+    \ for f, n in snapshot[\"range_flag\"]})\n    for f, n, value in snapshot[\"\
+    range_immediate\"]:\n        if type(value) is int:\n            word = value\
+    \ & WORD_MASK\n            ranges[f, n] = word, word\n            out[\"machine_word_literal\"\
+    ].append((f, n, str(word)))\n\n    # Pending forms are disjoint and carry unique,\
+    \ zero-indexed operand roles.\n    # Only acyclic dependencies are evaluated;\
+    \ a loop gives no induction assumption.\n    pending = {}\n    for f, n, a,\
+    \ b in snapshot[\"range_select_operands\"]:\n        pending[f, n] = \"select\"\
+    , None, None, ((f, a), (f, b))\n    for f, n, width, a in snapshot[\"range_trunc_operand\"\
+    ]:\n        pending[f, n] = \"unary\", width, \"trunc\", ((f, a),)\n    for\
+    \ f, n, op, width, left, right in snapshot[\"range_binary_operands\"]:\n   \
+    \     pending[f, n] = \"binary\", width, op, ((f, left), (f, right))\n\n   \
+    \ users = defaultdict(list)\n    dependencies = {}\n    ready = deque()\n  \
+    \  for key, (_, _, _, children) in pending.items():\n        missing = {child\
+    \ for child in children if child in pending}\n        dependencies[key] = len(missing)\n\
+    \        if not missing:\n            ready.append(key)\n        for child in\
+    \ missing:\n            users[child].append(key)\n\n    while ready:\n     \
+    \   key = ready.popleft()\n        kind, width, op, children = pending[key]\n\
+    \        args = [ranges.get(child) for child in children]\n        bounds =\
+    \ None\n        if kind == \"select\":\n            if all(a is not None for\
+    \ a in args):\n                bounds = min(a[0] for a in args), max(a[1] for\
+    \ a in args)\n        elif kind == \"unary\":\n            bounds = unsigned_interval(args[0],\
+    \ width)\n        else:\n            (al, ah), (bl, bh) = (unsigned_interval(a,\
+    \ width) for a in args)\n            maximum = (1 << width) - 1\n          \
+    \  if op in {\"add\", \"sub\", \"mul\"}:\n                if op == \"add\":\n\
+    \                    low, high = al + bl, ah + bh\n                elif op ==\
+    \ \"sub\":\n                    low, high = al - bh, ah - bl\n             \
+    \   else:\n                    low, high = al * bl, ah * bh\n              \
+    \  if 0 <= low <= high <= maximum:\n                    out[\"machine_exact_arithmetic\"\
+    ].append((*key, op, width))\n                bounds = unsigned_interval((low,\
+    \ high), width)\n            elif op in {\"shl\", \"shr\"}:\n              \
+    \  execution = 64 if width == 64 else 32\n                raw = args[1]\n  \
+    \              if raw is not None and 0 <= raw[0] <= raw[1]:\n             \
+    \       out[\"range_shift_count_class\"].append((*key, width, min(raw[1], 64)))\n\
+    \                cl, ch = unsigned_interval(raw, 6 if execution == 64 else 5)\n\
+    \                if op == \"shr\":\n                    bounds = al >> ch, ah\
+    \ >> cl\n                else:\n                    spans = [unsigned_interval((al\
+    \ << c, ah << c), width)\n                             for c in range(cl, ch\
+    \ + 1)]\n                    bounds = min(lo for lo, _ in spans), max(hi for\
+    \ _, hi in spans)\n            elif op == \"and\":\n                bounds =\
+    \ 0, min(ah, bh)\n            else:\n                bounds = 0, (1 << max(ah,\
+    \ bh).bit_length()) - 1\n            if al == ah and bl == bh and op in {\"\
+    and\", \"or\", \"xor\"}:\n                value = {\"and\": al & bl, \"or\"\
+    : al | bl, \"xor\": al ^ bl}[op]\n                bounds = value, value\n  \
+    \      if bounds is not None:\n            # The independent bit-width pass\
+    \ can have a tighter upper bound.\n            old = ranges.get(key, (0, WORD_MASK))\n\
+    \            ranges[key] = max(old[0], bounds[0]), min(old[1], bounds[1])\n\
+    \        for parent in users.get(key, ()):\n            dependencies[parent]\
+    \ -= 1\n            if not dependencies[parent]:\n                ready.append(parent)\n\
+    \    return out\n"
+inputs:
+- range_binary_operands
+- range_flag
+- range_immediate
+- range_parameter_limit
+- range_seed_width
+- range_select_operands
+- range_trunc_operand
+outputs:
+- machine_exact_arithmetic
+- machine_word_literal
+- range_shift_count_class
+phase: compute
+role: analysis
+vocabulary: []

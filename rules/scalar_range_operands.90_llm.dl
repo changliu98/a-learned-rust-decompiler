@@ -1,0 +1,189 @@
+# The expressions accepted by the published interval transfer.
+mri_kind("param").
+
+mri_kind("const").
+
+mri_kind("select").
+
+mri_kind("unary").
+
+mri_kind("binary").
+
+mri_attr_role("op").
+
+mri_attr_role("width").
+
+mri_attr_role("value").
+
+mri_attr_role("register").
+
+mri_edge_role("then").
+
+mri_edge_role("else").
+
+mri_edge_role("arg").
+
+mri_edge_role("lhs").
+
+mri_edge_role("rhs").
+
+mri_boolean_op("eq").
+
+mri_boolean_op("ne").
+
+mri_boolean_op("ult").
+
+mri_boolean_op("ule").
+
+mri_boolean_op("ugt").
+
+mri_boolean_op("uge").
+
+mri_boolean_op("slt").
+
+mri_boolean_op("sle").
+
+mri_boolean_op("sgt").
+
+mri_boolean_op("sge").
+
+mri_boolean_op("land").
+
+mri_boolean_op("lor").
+
+mri_boolean_op("add_carry").
+
+mri_binary_op("add").
+
+mri_binary_op("sub").
+
+mri_binary_op("mul").
+
+mri_binary_op("and").
+
+mri_binary_op("or").
+
+mri_binary_op("xor").
+
+mri_binary_op("shl").
+
+mri_binary_op("shr").
+
+mri_width(8).
+
+mri_width(16).
+
+mri_width(32).
+
+mri_width(64).
+
+# Slice lengths count elements. An allocation spans at most isize::MAX bytes.
+mri_slice_spelling("&str", 1).
+
+mri_isize_limit(1, 9223372036854775807).
+
+mri_slice_spelling("&[u8]", 1).
+
+mri_slice_spelling("&mut [u8]", 1).
+
+mri_slice_spelling("&[i8]", 1).
+
+mri_slice_spelling("&mut [i8]", 1).
+
+mri_isize_limit(2, 4611686018427387903).
+
+mri_slice_spelling("&[u16]", 2).
+
+mri_slice_spelling("&mut [u16]", 2).
+
+mri_slice_spelling("&[i16]", 2).
+
+mri_slice_spelling("&mut [i16]", 2).
+
+mri_isize_limit(4, 2305843009213693951).
+
+mri_slice_spelling("&[u32]", 4).
+
+mri_slice_spelling("&mut [u32]", 4).
+
+mri_slice_spelling("&[i32]", 4).
+
+mri_slice_spelling("&mut [i32]", 4).
+
+mri_isize_limit(8, 1152921504606846975).
+
+mri_slice_spelling("&[u64]", 8).
+
+mri_slice_spelling("&mut [u64]", 8).
+
+mri_slice_spelling("&[i64]", 8).
+
+mri_slice_spelling("&mut [i64]", 8).
+
+mri_adjacent_abi("rdi", "rsi").
+
+mri_adjacent_abi("rsi", "rdx").
+
+mri_adjacent_abi("rdx", "rcx").
+
+mri_adjacent_abi("rcx", "r8").
+
+mri_adjacent_abi("r8", "r9").
+
+mri_slice_kind("&[]").
+
+mri_slice_kind("&mut []").
+
+mri_kind_conflict(F, N) :- rec_node(F, N, K), mri_kind(K), rec_node(F, N, Other), K != Other.
+
+mri_node(F, N, K) :- rec_node(F, N, K), mri_kind(K), not mri_kind_conflict(F, N), not rec_unknown_node(F, N).
+
+mri_attr_conflict(F, N, R) :- mri_node(F, N, _), rec_value(F, N, R, A), mri_attr_role(R), rec_value(F, N, R, B), A != B.
+
+mri_attr(F, N, R, V) :- mri_node(F, N, _), rec_value(F, N, R, V), mri_attr_role(R), not mri_attr_conflict(F, N, R).
+
+mri_operand_conflict(F, N, R) :- mri_node(F, N, _), rec_edge(F, N, R, P, _), mri_edge_role(R), P != 0.
+
+mri_operand_conflict(F, N, R) :- mri_node(F, N, _), rec_edge(F, N, R, 0, A), mri_edge_role(R), rec_edge(F, N, R, 0, B), A != B.
+
+mri_operand(F, N, R, C) :- mri_node(F, N, _), rec_edge(F, N, R, 0, C), mri_edge_role(R), not mri_operand_conflict(F, N, R).
+
+range_seed_width(F, N, min(W)) :- scalar_unsigned_bound(F, N, W), mri_width(W), not rec_unknown_node(F, N).
+
+range_immediate(F, N, V) :- mri_node(F, N, "const"), mri_attr(F, N, "value", V).
+
+range_flag(F, N) :- mri_node(F, N, "binary"), mri_attr(F, N, "width", W), mri_width(W), mri_attr(F, N, "op", Op), mri_boolean_op(Op).
+
+range_select_operands(F, N, A, B) :- mri_node(F, N, "select"), mri_operand(F, N, "then", A), mri_operand(F, N, "else", B).
+
+range_trunc_operand(F, N, W, A) :- mri_node(F, N, "unary"), mri_attr(F, N, "op", "trunc"), mri_attr(F, N, "width", W), mri_width(W), mri_operand(F, N, "arg", A).
+
+range_binary_operands(F, N, Op, W, L, R) :- mri_node(F, N, "binary"), mri_attr(F, N, "op", Op), mri_binary_op(Op), mri_attr(F, N, "width", W), mri_width(W), mri_operand(F, N, "lhs", L), mri_operand(F, N, "rhs", R).
+
+mri_decl_argument_conflict(T) :- declared_type_arg(T, P, _), P != 0.
+
+mri_decl_argument_conflict(T) :- declared_type_arg(T, 0, A), declared_type_arg(T, 0, B), A != B.
+
+mri_decl_size(F, I, 1) :- declared_param(F, I, _, T, _), declared_type(T, "&str", "&str", 16, 8).
+
+mri_decl_size(F, I, S) :- declared_param(F, I, _, T, _), declared_type(T, K, _, 16, 8), mri_slice_kind(K), declared_type_arg(T, 0, E), not mri_decl_argument_conflict(T), declared_type(E, "primitive", _, S, _), S > 0.
+
+mri_decl_size_conflict(F, I) :- mri_decl_size(F, I, S), mri_decl_size(F, I, T), S != T.
+
+mri_register_conflict(F, R) :- recovered_abi(F, I, R, _), recovered_abi(F, J, R, _), I != J.
+
+mri_register_conflict(F, R) :- recovered_abi(F, _, R, A), recovered_abi(F, _, R, B), A != B.
+
+mri_type_conflict(F, I) :- recovered_param(F, I, _, A), recovered_param(F, I, _, B), A != B.
+
+mri_len(F, N, I, R, S, Max) :- mri_node(F, N, "param"), mri_attr(F, N, "register", R), recovered_abi(F, I, R, "len"), not mri_register_conflict(F, R), recovered_param(F, I, _, T), not mri_type_conflict(F, I), mri_slice_spelling(T, S), mri_isize_limit(S, Max).
+
+range_parameter_limit(F, N, Max) :- mri_len(F, N, _, _, _, Max).
+
+mri_pair(F, I, Ptr, Len) :- recovered_abi(F, I, Ptr, "ptr"), recovered_abi(F, I, Len, "len"), mri_adjacent_abi(Ptr, Len), not mri_register_conflict(F, Ptr), not mri_register_conflict(F, Len).
+
+mri_pair_conflict(F, I, Ptr, Len) :- mri_pair(F, I, Ptr, Len), recovered_abi(F, I, R, _), R != Ptr, R != Len.
+
+mri_start_conflict(F, I, Ptr) :- mri_pair(F, I, Ptr, _), recovered_param(F, I, R, _), R != Ptr.
+
+machine_borrowed_extent(F, N, I, Max) :- mri_len(F, N, I, Len, S, Max), mri_decl_size(F, I, S), not mri_decl_size_conflict(F, I), mri_pair(F, I, Ptr, Len), not mri_pair_conflict(F, I, Ptr, Len), recovered_param(F, I, Ptr, _), not mri_start_conflict(F, I, Ptr).

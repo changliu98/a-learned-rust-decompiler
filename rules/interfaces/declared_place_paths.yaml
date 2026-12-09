@@ -1,0 +1,429 @@
+control: imperative
+group: source type hypotheses
+guideline: Transport visible named fields as address paths whose intermediate coordinates
+  are explicit declared thin-reference dereferences. Transport a common enum payload
+  only when every declared variant has the same sole payload type, offset and size,
+  separate from a completely known discriminant. Retain named field paths, visibility
+  constraints, mutability, exact layouts and lifetime-only receiver spelling. No
+  operation, call, binary access, alias relation, behavior or instruction origin
+  is inferred. An eventual consumer must audit all actual accesses and borrow scopes.
+  Consume rust_safety_ownership for intrinsic Copy/no-Drop and reborrow capabilities;
+  these do not discharge body aliasing, initialization, lifetime or Drop obligations.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+    place_checked_record:
+    - name: profile
+      type: str
+    - name: node
+      type: scalar
+    place_field_alignment:
+    - name: profile
+      type: str
+    - name: node
+      type: scalar
+    - name: align
+      type: int
+    place_one_type_arg:
+    - name: node
+      type: scalar
+    - name: argument
+      type: scalar
+    place_thin_referent:
+    - name: node
+      type: scalar
+    - name: kind
+      type: str
+    - name: referent
+      type: scalar
+    rust_ownership_type:
+    - name: type
+      type: scalar
+    - name: property
+      type: str
+    rust_reborrow_capability:
+    - name: type
+      type: scalar
+    - name: mode
+      type: str
+  language: python
+  outputs:
+    dpp_record:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+    dpp_scalar_fields:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Unpublished declared-place analysis draft; no operation or origin\
+    \ is inferred.\n\nAn address is a sequence of byte displacements. Every component\
+    \ except the last\nends with a declared thin-reference dereference, so a referent's\
+    \ field offset\ncan never be mistaken for an offset into the enclosing record.\
+    \ Rust field names\nand enum variant names are output data, never function selectors.\n\
+    \"\"\"\nimport re\n\nIDENT = r\"[A-Za-z_][A-Za-z_0-9]*\"\nPATH = IDENT + r\"\
+    (?:::\" + IDENT + r\")*\"\nLIFETIME = r\"'(?:_|[A-Za-z][A-Za-z_0-9]*)\"\nLIFETIMES\
+    \ = r\"<\\s*\" + LIFETIME + r\"(?:\\s*,\\s*\" + LIFETIME + r\")*\\s*>\"\nKEYWORDS\
+    \ = set(\"abstract as async await become box break const continue crate do dyn\
+    \ else enum extern false final fn for gen if impl in let loop macro match mod\
+    \ move mut override priv pub ref return self Self static struct super trait\
+    \ true try type typeof union unsafe unsized use virtual where while yield\"\
+    .split())\nPRIMITIVES = {\"bool\": 1, \"u8\": 1, \"i8\": 1, \"u16\": 2, \"i16\"\
+    : 2,\n              \"u32\": 4, \"i32\": 4, \"char\": 4, \"f32\": 4, \"u64\"\
+    : 8,\n              \"i64\": 8, \"usize\": 8, \"isize\": 8, \"f64\": 8}\n\n\n\
+    def identifier(name):\n    if (re.fullmatch(IDENT, name) is None or re.fullmatch(r\"\
+    __[0-9]+\", name)\n            or name in (\"self\", \"Self\", \"super\", \"\
+    crate\")):\n        return None\n    return (\"r#\" if name in KEYWORDS else\
+    \ \"\") + name\n\n\ndef transform(snapshot, binary=None):\n    # Ownership traits\
+    \ and reborrow capabilities are inferred by the shared Datalog stage.\n    ownership\
+    \ = {}\n    for node, property in snapshot.get(\"rust_ownership_type\", ()):\n\
+    \        ownership.setdefault(node, set()).add(property)\n    reborrows = set(snapshot.get(\"\
+    rust_reborrow_capability\", ()))\n    output = {\"dpp_record\": [], \"dpp_scalar_fields\"\
+    : []}\n    types = {r[0]: tuple(r[1:]) for r in snapshot.get(\"declared_type\"\
+    , ())}\n    def grouped(relation):\n        rows = {}\n        for owner, *tail\
+    \ in snapshot.get(relation, ()):\n            rows.setdefault(owner, []).append(tuple(tail))\n\
+    \        return rows\n    arguments = grouped(\"declared_type_arg\")\n    fields\
+    \ = grouped(\"declared_field\")\n    variants = grouped(\"declared_variant\"\
+    )\n    tags = grouped(\"declared_tag\")\n    discriminants = grouped(\"declared_discriminant\"\
+    )\n    implementations = grouped(\"declared_impl\")\n    parameters = grouped(\"\
+    declared_param\")\n    results = grouped(\"declared_result\")\n\n    single_args\
+    \ = dict(snapshot['place_one_type_arg'])\n    alignments = {n: a for profile,n,a\
+    \ in snapshot['place_field_alignment'] if profile == 'place'}\n    checked =\
+    \ {n for profile,n in snapshot['place_checked_record'] if profile == 'place'}\n\
+    \    referents = {n: target for n,kind,target in snapshot['place_thin_referent']}\n\
+    \    one_argument = single_args.get\n\n    def alignment(node):\n        return\
+    \ alignments.get(node, -1)\n\n    def simple_type(node):\n        ty = types.get(node)\n\
+    \        if ty is None:\n            return None\n        kind, name, size,\
+    \ align = ty\n        if (kind == \"primitive\" and PRIMITIVES.get(name) ==\
+    \ size\n                and {\"copy\", \"no_drop\"} <= ownership.get(node, set())):\n\
+    \            return name\n        if kind in (\"&[]\", \"&mut []\") and (size,\
+    \ align) == (16, 8):\n            child = types.get(one_argument(node))\n  \
+    \          if child is not None and child[:3] == (\"primitive\", \"u8\", 1):\n\
+    \                return \"&[u8]\" if kind == \"&[]\" else \"&mut [u8]\"\n  \
+    \      if (kind, name) == (\"enum\", \"core::result::Result<usize, core::io::error::Error>\"\
+    ):\n            values = sorted(arguments.get(node, ()))\n            if [i\
+    \ for i, _ in values] == [0, 1]:\n                ok, error = (types.get(n)\
+    \ for _, n in values)\n                if (ok is not None and ok[:3] == (\"\
+    primitive\", \"usize\", 8)\n                        and error is not None and\
+    \ error[:2] == (\"struct\", \"core::io::error::Error\")):\n                \
+    \    return \"::std::io::Result<usize>\"\n        return None\n\n    def owned_option(node):\n\
+    \        payload = one_argument(node)\n        ty = types.get(payload)\n   \
+    \     if ty == ('struct', 'alloc::string::String', 24, 8):\n            tag\
+    \ = 'option_string'\n        elif ty == ('struct', 'alloc::vec::Vec<u8, alloc::alloc::Global>',\
+    \ 24, 8):\n            args = sorted(arguments.get(payload, ()))\n         \
+    \   if ([i for i, _ in args] != [0, 1] or\n                    types.get(args[0][1],\
+    \ ())[:3] != ('primitive', 'u8', 1) or\n                    types.get(args[1][1])\
+    \ != ('struct', 'alloc::alloc::Global', 0, 1)):\n                return None\n\
+    \            tag = 'option_bytes'\n        else:\n            return None\n\
+    \        if types.get(node) != ('enum', 'core::option::Option<' + ty[1] + '>',\
+    \ 24, 8):\n            return None\n        options = sorted(variants.get(node,\
+    \ ()))\n        if [v[:2] for v in options] != [(0, 'None'), (1, 'Some')]:\n\
+    \            return None\n        members = fields.get(options[1][2], ())\n\
+    \        if (fields.get(options[0][2]) or len(members) != 1 or\n           \
+    \     members[0][0] != 0 or members[0][2:5] != (payload, 0, 24)):\n        \
+    \    return None\n        return tag\n\n    def scalar_option(node):\n     \
+    \   \"\"\"The target layout of an explicitly tagged Option<integer>.\"\"\"\n\
+    \        payload = one_argument(node)\n        integer = simple_type(payload)\n\
+    \        if not integer or not re.fullmatch(r'[iu](?:8|16|32|64|size)', integer):\n\
+    \            return None\n        options = sorted(variants.get(node, ()))\n\
+    \        tag = tags.get(node, ())\n        codes = dict(discriminants.get(node,\
+    \ ()))\n        ty = types.get(node, ())\n        if (len(ty) != 4 or ty[:2]\
+    \ != ('enum', 'core::option::Option<' + integer + '>') or\n                len(options)\
+    \ != 2 or [row[:2] for row in options] != [(0, 'None'), (1, 'Some')] or\n  \
+    \              set(codes) != {0, 1} or len(discriminants[node]) != 2 or codes[0]\
+    \ == codes[1] or len(tag) != 1):\n            return None\n        offset, width\
+    \ = tag[0]\n        members = fields.get(options[1][2], ())\n        if (fields.get(options[0][2])\
+    \ or len(members) != 1 or len(members[0]) != 6 or\n                members[0][0]\
+    \ != 0 or members[0][2] != payload or members[0][4] != PRIMITIVES[integer] or\n\
+    \                width not in (1, 2, 4, 8) or min(codes.values()) < 0 or max(codes.values())\
+    \ >= 1 << (8 * width)):\n            return None\n        at, size = members[0][3:5]\n\
+    \        if not (0 <= offset < offset + width <= ty[2] and 0 <= at < at + size\
+    \ <= ty[2] and\n                (offset + width <= at or at + size <= offset)):\n\
+    \            return None\n        return 'scalar_option:' + ':'.join(map(str,\
+    \ (integer, offset, width, codes[1], at)))\n\n    def byte_enum(node, namespace):\n\
+    \        \"\"\"Named unit variants with explicit byte values, optionally using\
+    \ an Option niche.\"\"\"\n        wrapped = one_argument(node)\n        ty =\
+    \ types.get(node)\n        if not ty or ty[0] != 'enum' or ty[2:] != (1, 1)\
+    \ or tags.get(node) != [(0, 1)]:\n            return None\n        none = None\n\
+    \        enum = node\n        if wrapped is not None:\n            elem = types.get(wrapped)\n\
+    \            if not elem or ty[1] != 'core::option::Option<' + elem[1] + '>':\n\
+    \                return None\n            choices = sorted(variants.get(node,\
+    \ ()))\n            if [v[:2] for v in choices] != [(0, 'None'), (1, 'Some')]:\n\
+    \                return None\n            empty, present = (choice[2] for choice\
+    \ in choices)\n            shape = fields.get(present, ())\n            codes\
+    \ = discriminants.get(node, ())\n            if (fields.get(empty) or len(shape)\
+    \ != 1 or shape[0][:5] != (0, '__0', wrapped, 0, 1)\n                    or\
+    \ len(codes) != 1 or codes[0][0] != 0):\n                return None\n     \
+    \       none = codes[0][1]\n            if type(none) is not int or not 0 <=\
+    \ none < 256:\n                return None\n            enum = wrapped\n   \
+    \     elem = types.get(enum)\n        if (not elem or elem[0] != 'enum' or elem[2:]\
+    \ != (1, 1)\n                or enum in arguments or tags.get(enum) != [(0,\
+    \ 1)]):\n            return None\n        pieces = elem[1].split('::')\n   \
+    \     owner = namespace.split('::')\n        if len(pieces) < 2 or not owner\
+    \ or owner[0] != pieces[0]:\n            return None\n        common = 0\n \
+    \       for a, b in zip(owner, pieces[:-1]):\n            if a != b:\n     \
+    \           break\n            common += 1\n        # Intermediate modules must\
+    \ be visible ancestors or an immediate\n        # child of one. An arbitrary\
+    \ private nested module may hide its enum\n        # behind a re-export spelling\
+    \ absent from the declared interface.\n        path = [identifier(part) for\
+    \ part in pieces[1:]]\n        if len(pieces) - 1 - common > 1 or not all(path):\n\
+    \            return None\n        choices = variants.get(enum, ())\n       \
+    \ values = discriminants.get(enum, ())\n        numeric = dict(values)\n   \
+    \     if not choices or len(numeric) != len(values) or len(choices) != len(numeric):\n\
+    \            return None\n        by_code = {}\n        labels = set()\n   \
+    \     for index, label, payload in choices:\n            code, name = numeric.get(index),\
+    \ identifier(label)\n            if (payload != 0 or not name or name in labels\
+    \ or type(code) is not int\n                    or not 0 <= code < 256 or code\
+    \ in by_code or none == code):\n                return None\n            labels.add(name)\n\
+    \            by_code[code] = name\n        constructors = ','.join(str(code)\
+    \ + '=' + name for code, name in sorted(by_code.items()))\n        ownership_flag\
+    \ = 'no_drop' if 'no_drop' in ownership.get(node, ()) else 'unknown'\n     \
+    \   return 'byte_enum:' + '|'.join(('crate::' + '::'.join(path), ownership_flag,\n\
+    \                                       '' if none is None else str(none), constructors))\n\
+    \n    def valid_fields(node):\n        return sorted(fields.get(node, ())) if\
+    \ node in checked else None\n\n    for function, declared_params in parameters.items():\n\
+    \        ordered = sorted(declared_params)\n        if (not ordered or [p[0]\
+    \ for p in ordered] != list(range(len(ordered)))\n                or len(implementations.get(function,\
+    \ ())) != 1\n                or len(results.get(function, ())) > 1):\n     \
+    \       continue\n        receiver = types.get(ordered[0][2])\n        if receiver\
+    \ is None or receiver[0] not in (\"&\", \"&mut\") or receiver[2:] != (8, 8):\n\
+    \            continue\n        root = one_argument(ordered[0][2])\n        root_type\
+    \ = types.get(root)\n        if (root_type is None or root_type[0] != \"struct\"\
+    \ or root in arguments\n                or re.fullmatch(PATH, root_type[1])\
+    \ is None or valid_fields(root) is None):\n            continue\n        kind,\
+    \ header = implementations[function][0]\n        prefix = r\"impl(?:\\s*\" +\
+    \ LIFETIMES + r\")?\\s+\"\n        if kind == \"trait\":\n            prefix\
+    \ += PATH + r\"\\s+for\\s+\"\n        elif kind != \"inherent\":\n         \
+    \   continue\n        match = re.fullmatch(prefix + r\"(\" + IDENT + r\")(\"\
+    \ + LIFETIMES + r\")?\", header.strip())\n        if (match is None or root_type[1].split(\"\
+    ::\")[-1] != match[1]\n                or identifier(match[1]) != match[1]):\n\
+    \            continue\n        lifetime_count = len(re.findall(LIFETIME, match[2]\
+    \ or \"\"))\n        spelling = match[1] + (\"<\" + \", \".join([\"'_\"] * lifetime_count)\
+    \ + \">\" if lifetime_count else \"\")\n        # A direct scalar is safe to\
+    \ borrow only after the consumer has proved\n        # that every access through\
+    \ the machine alias is fixed and disjoint\n        # from it, apart from the\
+    \ accesses replaced by that one borrow.\n        if (receiver[0] == '&mut' and\
+    \ (ordered[0][2], 'exclusive') in reborrows and\n                ordered[0][1]\
+    \ == 'self' and not lifetime_count):\n            pieces = []\n            #\
+    \ Enumerate inline records only. Passing through a reference,\n            #\
+    \ enum, packed field or inaccessible member changes the place.\n           \
+    \ pending=[(root,(),0,frozenset())]\n            namespace=root_type[1].rsplit('::',1)[0]\n\
+    \            field_rows=0\n            while pending and field_rows<512:\n \
+    \               node,path,base,seen=pending.pop()\n                if node in\
+    \ seen or len(path)>12:\n                    continue\n                children=valid_fields(node)\n\
+    \                if children is None or types[node][0]!='struct':\n        \
+    \            continue\n                local=types[node][1].rsplit('::',1)[0]==namespace\n\
+    \                for _,name,child,offset,size,access in children:\n        \
+    \            field=identifier(name)\n                    if not field or not\
+    \ size or (not local and access!='public'):\n                        continue\n\
+    \                    hops=path+(field,)\n                    at=base+offset\n\
+    \                    ty=simple_type(child)\n                    if ty is not\
+    \ None and (ty=='bool' or re.fullmatch(r'[iu](?:8|16|32|64|size)',ty)) and size==PRIMITIVES.get(ty):\n\
+    \                        pieces.append('\\t'.join(('.'.join(hops),str(at),str(size),ty)))\n\
+    \                    elif (option:=scalar_option(child)) is not None:\n    \
+    \                    pieces.append('\\t'.join(('.'.join(hops),str(at),str(size),option)))\n\
+    \                    elif (owner:=owned_option(child)) is not None:\n      \
+    \                  pieces.append('\\t'.join(('.'.join(hops),str(at),str(size),owner)))\n\
+    \                    elif size == 1 and local and (enum := byte_enum(child,\
+    \ namespace)) is not None:\n                        pieces.append('\\t'.join(('.'.join(hops),\
+    \ str(at), str(size), enum)))\n                    elif types[child][0]=='struct':\n\
+    \                        pieces.append('\\t'.join(('.'.join(hops),str(at),str(size),'inline_record')))\n\
+    \                        pending.append((child,hops,at,seen|{node}))\n     \
+    \               field_rows+=1\n            if pieces:\n                head\
+    \ = 'direct-scalar-fields-v1\\t' + spelling + '\\t' + str(root_type[2])\n  \
+    \              output['dpp_scalar_fields'].append((function, '\\n'.join([head]\
+    \ + pieces)))\n        tail_types = [simple_type(p[2]) for p in ordered[1:]]\n\
+    \        return_type = simple_type(results[function][0][0]) if results.get(function)\
+    \ else \"()\"\n        if any(t is None for t in tail_types) or return_type\
+    \ is None:\n            continue\n        root_module = root_type[1].rsplit(\"\
+    ::\", 1)[0]\n        pending = [(root, (), (), 0, frozenset())]\n        places\
+    \ = []\n        visits = 0\n        while pending and visits < 512:\n      \
+    \      node, path, hops, base, ancestors = pending.pop()\n            visits\
+    \ += 1\n            ty = types.get(node)\n            if ty is None or node\
+    \ in ancestors or len(path) >= 16 or len(hops) >= 8:\n                continue\n\
+    \            rows = valid_fields(node)\n            if rows is None or ty[0]\
+    \ != \"struct\":\n                continue\n            same_module = ty[1].rsplit(\"\
+    ::\", 1)[0] == root_module\n            for index, name, child, offset, size,\
+    \ access in rows:\n                part = identifier(name)\n               \
+    \ if part is None or size == 0 or (not same_module and access != \"public\"\
+    ):\n                    continue\n                child_type = types[child]\n\
+    \                child_path = path + (part,)\n                address = hops\
+    \ + (base + offset,)\n                entry = {\"path\": list(child_path), \"\
+    address\": list(address),\n                         \"type\": child_type[1],\
+    \ \"size\": size, \"align\": alignment(child)}\n                if child_type[0]\
+    \ == \"primitive\" and simple_type(child) is not None:\n                   \
+    \ places.append(dict(entry, kind=\"scalar\"))\n                elif child_type[0]\
+    \ in (\"&\", \"&mut\") and child_type[2:] == (8, 8):\n                    target\
+    \ = referents.get(child)\n                    target_type = types.get(target)\n\
+    \                    if target_type is not None and target_type[0] == \"struct\"\
+    \ and min(target_type[2:]) > 0:\n                        places.append(dict(entry,\
+    \ kind=\"reference\", mutable=(child, \"exclusive\") in reborrows,\n       \
+    \                                    referent=target_type[1]))\n           \
+    \             pending.append((target, child_path, address, 0, ancestors | {node}))\n\
+    \                elif child_type[0] == \"struct\":\n                    places.append(dict(entry,\
+    \ kind=\"record\"))\n                    pending.append((child, child_path,\
+    \ hops, base + offset, ancestors | {node}))\n                elif child_type[0]\
+    \ == \"enum\" and child not in arguments:\n                    name_parts =\
+    \ child_type[1].split(\"::\")\n                    if (\"::\".join(name_parts[:-1])\
+    \ != root_module\n                            or identifier(name_parts[-1])\
+    \ != name_parts[-1]\n                            or len(tags.get(child, ()))\
+    \ != 1):\n                        continue\n                    tag_offset,\
+    \ tag_size = tags[child][0]\n                    variant_rows = sorted(variants.get(child,\
+    \ ()))\n                    values = sorted(discriminants.get(child, ()))\n\
+    \                    if (not variant_rows or [v[0] for v in variant_rows] !=\
+    \ list(range(len(variant_rows)))\n                            or [v[0] for v\
+    \ in values] != [v[0] for v in variant_rows]\n                            or\
+    \ len({v[1] for v in values}) != len(values)\n                            or\
+    \ tag_size not in (1, 2, 4, 8)\n                            or not 0 <= tag_offset\
+    \ < tag_offset + tag_size <= size\n                            or any(not 0\
+    \ <= v[1] < 1 << (8 * tag_size) for v in values)):\n                       \
+    \ continue\n                    payloads, selectors = [], []\n             \
+    \       for ordinal, variant_name, payload in variant_rows:\n              \
+    \          variant_ident = identifier(variant_name)\n                      \
+    \  payload_fields = valid_fields(payload)\n                        if (variant_ident\
+    \ is None or payload_fields is None or len(payload_fields) != 1\n          \
+    \                      or types[payload][0] != \"variant\" or types[payload][2:]\
+    \ != child_type[2:]):\n                            break\n                 \
+    \       field_index, field_name, field_type, field_offset, field_size, field_access\
+    \ = payload_fields[0]\n                        field_ident = identifier(field_name)\n\
+    \                        if (field_index != 0 or field_size <= 0\n         \
+    \                       or field_name != \"__0\" and field_ident is None\n \
+    \                               or not (field_offset + field_size <= tag_offset\
+    \ or tag_offset + tag_size <= field_offset)):\n                            break\n\
+    \                        payloads.append((field_type, field_offset, field_size))\n\
+    \                        selectors.append([variant_ident, None if field_name\
+    \ == \"__0\" else field_ident])\n                    if len(payloads) != len(variant_rows)\
+    \ or len(set(payloads)) != 1:\n                        continue\n          \
+    \          payload_type, payload_offset, payload_size = payloads[0]\n      \
+    \              places.append(dict(entry, kind=\"common_enum_payload\", enum=name_parts[-1],\n\
+    \                                       variants=selectors, payload_type=types[payload_type][1],\n\
+    \                                       payload_size=payload_size, payload_align=alignment(payload_type),\n\
+    \                                       payload_address=list(hops + (base +\
+    \ offset + payload_offset,)),\n                                       tag_address=list(hops\
+    \ + (base + offset + tag_offset,)), tag_size=tag_size))\n        if pending\
+    \ or not places:\n            continue\n        # A narrow line grammar crosses\
+    \ the optimizer's pure-helper boundary;\n        # no JSON/interpreter import\
+    \ or embedded Rust body is required.\n        document = ['declared-place-paths-v2',\
+    \ 'spelling\\t' + spelling,\n                    'receiver\\t' + receiver[0],\
+    \ 'result\\t' + return_type,\n                    'size\\t' + str(root_type[2]),\
+    \ 'align\\t' + str(root_type[3])]\n        document += ['parameter\\t' + ty\
+    \ for ty in tail_types]\n        for place in places:\n            cells = ['place',\
+    \ place['kind'], '.'.join(place['path']),\n                     ','.join(map(str,\
+    \ place['address'])), place['type'],\n                     str(place['size']),\
+    \ str(place['align'])]\n            if place['kind'] == 'reference':\n     \
+    \           cells += [str(int(place['mutable'])), place['referent']]\n     \
+    \       elif place['kind'] == 'common_enum_payload':\n                cells\
+    \ += [place['enum'], '|'.join(name + ':' + (field or '') for name, field in\
+    \ place['variants']),\n                          place['payload_type'], str(place['payload_size']),\
+    \ str(place['payload_align']),\n                          ','.join(map(str,\
+    \ place['payload_address'])),\n                          ','.join(map(str, place['tag_address'])),\
+    \ str(place['tag_size'])]\n            if any('\\t' in value or '\\n' in value\
+    \ for value in cells):\n                raise ValueError('declared place contains\
+    \ a transport separator')\n            document.append('\\t'.join(cells))\n\
+    \        output['dpp_record'].append((function, '\\n'.join(document)))\n   \
+    \ return output\n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+- place_checked_record
+- place_field_alignment
+- place_one_type_arg
+- place_thin_referent
+- rust_ownership_type
+- rust_reborrow_capability
+outputs:
+- dpp_record
+- dpp_scalar_fields
+phase: compute
+role: analysis
+vocabulary: []

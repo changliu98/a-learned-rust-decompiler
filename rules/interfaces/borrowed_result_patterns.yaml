@@ -1,0 +1,151 @@
+control: fixpoint
+guideline: Bind a proven Result or Option payload by reference in its dominating
+  variant arm, carrying the owner and its drop to their original scopes.
+implementation:
+  inputs:
+    output_view_items: rust_emit_item
+    output_view_rust: rust_source
+    output_view_spans: rust_emit_span
+  language: python
+  outputs:
+    pattern_items: rust_emit_item
+    pattern_notes: optimization_note
+    pattern_origins: rust_emit_origin
+    pattern_rust: rust_source
+    pattern_spans: rust_emit_span
+  protocol: rlcrafter.optimization.rust.v2
+  source: "\"\"\"Carry a borrowed Result or Option payload through the branch checking\
+    \ its variant.\"\"\"\nimport bisect\nimport re\nfrom collections import defaultdict\n\
+    \nIDENT = rb'[A-Za-z_][A-Za-z_0-9]*'\nSTD_RESULT = rb'::(?:std|core)::result::Result'\n\
+    STD_OPTION = rb'::(?:std|core)::option::Option'\nRESULT_CONSTRUCTORS = {\n \
+    \   b'::std::ffi::CString::new', b'::std::ffi::CString::from_vec_with_nul',\n\
+    \    b'::core::ffi::CStr::from_bytes_with_nul', b'::core::ffi::CStr::from_bytes_until_nul',\n\
+    \    b'::std::ffi::CStr::from_bytes_with_nul', b'::std::ffi::CStr::from_bytes_until_nul',\n\
+    \    b'::core::str::from_utf8', b'::std::str::from_utf8',\n}\n\ndef range_of(node):\n\
+    \    return node['start'], node['end']\n\nclass BorrowedVariants:\n    def __init__(self,\
+    \ raw, nodes):\n        self.raw = raw\n        self.by = {n['handle']:n for\
+    \ n in nodes}\n        self.children = defaultdict(list)\n        self.bindings\
+    \ = defaultdict(set)\n        self.paths = defaultdict(set)\n        self.used_names\
+    \ = set(re.findall(IDENT, raw))\n        for n in nodes:\n            self.children[n['parent']].append(n)\n\
+    \            if n['category']=='Pat':\n                for m in re.finditer(IDENT,self.part(n)):\n\
+    \                    self.bindings[m[0]].add(n['start']+m.start())\n       \
+    \     if (n['category'],n['kind'])==('Expr','Path') and re.fullmatch(IDENT,self.part(n)):\n\
+    \                self.paths[self.part(n)].add(n['start'])\n        self.locals\
+    \ = self.containers(nodes)\n        self.projections = defaultdict(list)\n \
+    \       for n in nodes:\n            if n['category']=='Expr' and n.get('method')\
+    \ in ('expect','expect_err'):\n                self.observe_projection(n)\n\n\
+    \    def part(self,n):\n        return self.raw[n['start']:n['end']]\n\n   \
+    \ def kids(self,n,category):\n        return [c for c in self.children[n['handle']]\
+    \ if c['category']==category]\n\n    def core(self,n):\n        while n['kind']=='Paren':\n\
+    \            kids=self.kids(n,'Expr')\n            if len(kids)!=1:break\n \
+    \           n=kids[0]\n        return n\n\n    def in_scope(self,n,scope):\n\
+    \        while n['handle']!=scope:\n            if n['category']=='Item' or\
+    \ n['kind'] in ('Closure','Async','Const'):return False\n            n=self.by.get(n['parent'])\n\
+    \            if n is None:return False\n        return True\n\n    def containers(self,nodes):\n\
+    \        out={}\n        for n in nodes:\n            if (n['category'],n['kind'])!=('Stmt','Local'):continue\n\
+    \            pats=self.kids(n,'Pat'); exprs=self.kids(n,'Expr')\n          \
+    \  if len(pats)!=1 or len(exprs)!=1:continue\n            left=self.part(pats[0]).strip();type_kind=None\n\
+    \            typed=re.fullmatch(rb'('+IDENT+rb')\\s*:\\s*(.+)',left,re.S)\n\
+    \            if typed:\n                name=typed[1];ty=re.sub(rb'\\s+',b'',typed[2])\n\
+    \                if re.fullmatch(STD_RESULT+rb'<.+>',ty,re.S):type_kind='Result'\n\
+    \                elif re.fullmatch(STD_OPTION+rb'<.+>',ty,re.S):type_kind='Option'\n\
+    \            elif re.fullmatch(IDENT,left):name=left\n            else:continue\n\
+    \            if len(self.bindings[name])!=1:continue\n            mentions={m.start()\
+    \ for m in re.finditer(rb'\\b'+re.escape(name)+rb'\\b',self.raw)}\n        \
+    \    if mentions!=self.bindings[name]|self.paths[name]:continue\n          \
+    \  expr=self.core(exprs[0]);args=self.kids(expr,'Expr')\n            path=re.sub(rb'\\\
+    s+',b'',self.part(args[0])) if expr['kind']=='Call' and args and args[0]['kind']=='Path'\
+    \ else b''\n            if path in RESULT_CONSTRUCTORS or re.fullmatch(STD_RESULT+rb'::(?:Ok|Err)',path):type_kind='Result'\n\
+    \            elif re.fullmatch(STD_OPTION+rb'::Some',path):type_kind='Option'\n\
+    \            if type_kind:\n                out[name]=(type_kind,n['parent'],n['end'],b'c_path'\
+    \ if b'CStr' in path else b'value')\n        return out\n\n    def observe_projection(self,n):\n\
+    \        args=self.kids(n,'Expr')\n        if len(args)!=2:return\n        message=self.core(args[1])\n\
+    \        if message['kind']!='Lit' or not re.fullmatch(rb'\"(?:[^\"\\\\]|\\\\\
+    .)*\"|r(#*)\".*?\"\\1',self.part(message),re.S):return\n        borrow=self.core(args[0])\n\
+    \        if borrow.get('method')!='as_ref':return\n        args=self.kids(borrow,'Expr')\n\
+    \        if len(args)!=1:return\n        src=self.core(args[0]);name=self.part(src)\n\
+    \        if src['kind']!='Path' or name not in self.locals:return\n        positive=n['method']=='expect'\n\
+    \        if not positive and self.locals[name][0]!='Result':return\n       \
+    \ self.projections[name].append((n,positive))\n\n    def fresh(self,base):\n\
+    \        name=base;i=0\n        while name in self.used_names:\n           \
+    \ i+=1;name=base+b'_'+str(i).encode()\n        self.used_names.add(name)\n \
+    \       return name\n\n    def guard(self,n):\n        exprs=self.kids(n,'Expr');\
+    \ blocks=self.kids(n,'Block')\n        if len(exprs) not in (1,2) or len(blocks)!=1:return\n\
+    \        test,yes=exprs[0],blocks[0];no=exprs[1] if len(exprs)==2 else None\n\
+    \        if no is not None and (no['kind']!='Block' or self.raw[yes['end']:no['start']].strip()!=b'else'):return\n\
+    \        if (self.raw[n['start']:test['start']].strip()!=b'if' or\n        \
+    \        self.raw[test['end']:yes['start']].strip() or self.part(yes)[:1]!=b'{'):return\n\
+    \        test=self.core(test);invert=False\n        while test['kind']=='Unary'\
+    \ and test.get('operator')=='!':\n            args=self.kids(test,'Expr')\n\
+    \            if len(args)!=1:return\n            invert=not invert;test=self.core(args[0])\n\
+    \        method=test.get('method')\n        if method not in ('is_ok','is_err','is_some','is_none'):return\n\
+    \        args=self.kids(test,'Expr')\n        if len(args)!=1:return\n     \
+    \   src=self.core(args[0]);name=self.part(src)\n        if src['kind']!='Path'\
+    \ or not self.projections.get(name):return\n        kind,scope,defined,base=self.locals[name]\n\
+    \        if ((method in ('is_ok','is_err'))!=(kind=='Result') or not defined<=n['start']\n\
+    \                or not self.in_scope(n,scope)):return\n        yes_is_value=(method\
+    \ in ('is_ok','is_some'))!=invert\n        return name,kind,base,yes,no,yes_is_value\n\
+    \n    def rewrite(self):\n        edits=[];claimed=set();count=0\n        guards=sorted((n\
+    \ for n in self.by.values() if (n['category'],n['kind'])==('Expr','If')),key=lambda\
+    \ n:n['start'])\n        for node in guards:\n            candidate=self.guard(node)\n\
+    \            if not candidate:continue\n            name,kind,base,yes,no,positive=candidate\n\
+    \            if no is not None and (self.part(no)[:1]!=b'{' or self.part(no)[-1:]!=b'}'\
+    \ or no['end']!=node['end']):continue\n            arms=[(yes,positive)]+([(no,not\
+    \ positive)] if no is not None else [])\n            names={};uses=[]\n    \
+    \        for arm,is_value in arms:\n                for expr,expected in self.projections[name]:\n\
+    \                    if expected!=is_value or expr['handle'] in claimed or not\
+    \ arm['start']<=expr['start']<expr['end']<=arm['end']:continue\n           \
+    \         if not self.in_scope(expr,arm['handle']):continue\n              \
+    \      if is_value not in names:names[is_value]=self.fresh(base if is_value\
+    \ else b'error')\n                    uses.append((expr,names[is_value]))\n\
+    \            if not uses:continue\n            def pattern(is_value):\n    \
+    \            if kind=='Option' and not is_value:return b'::core::option::Option::None'\n\
+    \                ctor=((b'::core::result::Result::Ok' if is_value else b'::core::result::Result::Err')\n\
+    \                      if kind=='Result' else b'::core::option::Option::Some')\n\
+    \                return ctor+b'('+names.get(is_value,b'_')+b')'\n          \
+    \  if no is None or len(names)==1 and positive in names:\n                edits.append((node['start'],yes['start'],b'if\
+    \ let '+pattern(positive)+b' = &'+name+b' '))\n            else:\n         \
+    \       edits.append((node['start'],yes['start'],b'match &'+name+b' { '+pattern(positive)+b'\
+    \ => '))\n                edits.append((yes['end'],no['start'],b', '+pattern(not\
+    \ positive)+b' => '))\n                edits.append((no['end']-1,no['end'],b'}\
+    \ }'))\n            for expr,replacement in uses:\n                edits.append((*range_of(expr),replacement));claimed.add(expr['handle'])\n\
+    \            count+=1\n        return edits,count\n\ndef remap(source,edits,rows,items,syntax):\n\
+    \    edits=sorted(edits)\n    parts=[];ends=[];deltas=[0];last=0\n    for lo,hi,new\
+    \ in edits:\n        if not 0<=last<=lo<hi<=len(source):return None\n      \
+    \  parts.extend((source[last:lo],new));last=hi\n        ends.append(hi);deltas.append(deltas[-1]+len(new)-(hi-lo))\n\
+    \    parts.append(source[last:]);new=b''.join(parts).decode()\n    def point(x):\n\
+    \        index=bisect.bisect_right(ends,x)\n        if index<len(edits) and\
+    \ edits[index][0]<x<edits[index][1]:raise ValueError()\n        return x+deltas[index]\n\
+    \    try:\n        updated=[(f,k,point(a),point(b)) for f,k,a,b in rows]\n \
+    \       places=[(f,k,s,point(a),point(b)) for f,k,s,a,b in items]\n    except\
+    \ ValueError:return None\n    parsed=syntax(dict(operation='parse',source=new))\n\
+    \    if (parsed.get('parse_error') or len(updated)!=len(parsed.get('statements',[]))\
+    \ or\n            {(a,b) for _,_,a,b in updated}!={range_of(n) for n in parsed['statements']}\
+    \ or\n            {(a,b) for _,_,_,a,b in places}!={range_of(n) for n in parsed['items']}):return\
+    \ None\n    return new,updated,places\n\ndef optimize(snapshot,rust_syntax):\n\
+    \    result={k:[] for k in ('pattern_rust','pattern_spans','pattern_origins','pattern_items','pattern_notes')}\n\
+    \    for f,symbol,source in snapshot['output_view_rust']:\n        rows=[r for\
+    \ r in snapshot['output_view_spans'] if r[0]==f]\n        items=[r for r in\
+    \ snapshot['output_view_items'] if r[0]==f]\n        if '.as_ref().expect' in\
+    \ source and re.search(r'\\.is_(?:ok|err|some|none)\\s*\\(',source):\n     \
+    \       ast=rust_syntax(dict(operation='ast',source=source))\n            if\
+    \ not ast.get('parse_error'):\n                edits,count=BorrowedVariants(source.encode(),ast['nodes']).rewrite()\n\
+    \                if edits:\n                    update=remap(source.encode(),edits,rows,items,rust_syntax)\n\
+    \                    if update:\n                        source,rows,items=update\n\
+    \                        result['pattern_notes'].append((f,'borrowed variants',str(count)+'\
+    \ checked branches bind the borrowed payload in its selected arm.'))\n     \
+    \   result['pattern_rust'].append((f,symbol,source))\n        result['pattern_spans'].extend(rows);result['pattern_items'].extend(items)\n\
+    \        result['pattern_origins'].extend((f,k,k) for _,k,_,_ in rows)\n   \
+    \ return result\n"
+inputs:
+- output_view_items
+- output_view_rust
+- output_view_spans
+outputs:
+- pattern_items
+- pattern_notes
+- pattern_origins
+- pattern_rust
+- pattern_spans
+pass: reconstruction
+vocabulary: []

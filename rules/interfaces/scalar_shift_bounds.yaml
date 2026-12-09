@@ -1,0 +1,12 @@
+control: fixpoint
+group: recovery candidates
+guideline: On a completed acyclic shift proof, the nonnegative upper count saturated
+  at 64 suffices for all allowed result/execution width comparisons.
+inputs:
+- range_shift_count_class
+outputs:
+- machine_shift_below
+phase: compute
+role: analysis
+vocabulary:
+- msr_shift_threshold

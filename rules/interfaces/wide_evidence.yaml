@@ -1,0 +1,54 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: 'Predict adjacent ABI words as u128 or i128 from consecutive full64 CMP-low/SBB-high
+  chains consumed by carry or signed-overflow conditions. Exact incoming-word provenance
+  is demand restricted but retains every predecessor, full64 MOV dependency, proved
+  stack reload and explicit entry/clobber unknown. Alternative incoming edges into
+  the SBB or flag consumer reject the chain; partial writes, arithmetic and caller-save
+  clobbers invalidate origins. The evidence is a source-type prior, not unique spelling
+  or recovered arithmetic semantics. All computation is Datalog over stripped assembly
+  and existing exact stack provenance. No source identities, reference answers or
+  anonymous callee names are used. Source types selects only nonconflicting, nonoverlapping
+  candidates; renderer must extract each physical low/high word from the selected
+  wide parameter. The identical ordinary CFG is consumed directly from linker_evidence
+  as asm_ordinary_edge and, where needed, asm_ordinary_reachable. Private edge,
+  divergence and reachability aliases are removed. Edges include disconnected instructions
+  and cycles, so cycle guards and predecessor conflicts keep the same domain; ordinary
+  reachability alone starts at asm_entry. This changes no origin, copy, clobber,
+  source-type or instruction-semantics rule. The low-word operation may also be
+  full64 SUB, as pinned rustc O0 comparison probes show. Consecutive full64 SBB
+  and supported signed/carry consumers, no bypass entrances and exact incoming low/high
+  origins remain required; no arithmetic value recovery is implied. Private incoming-word
+  demands and origins now propagate directly across each ordinary CFG edge. Eliminating
+  wide_need_out and wide_out only fuses their successor-demand and transfer projections.
+  Every predecessor, copy, proved reload, known-write exclusion, reachable clobber
+  unknown, entry unknown, conflict and comparison-chain guard is preserved. Public
+  evidence and candidates are unchanged; new private consumers must extend demand.
+  Consecutive comparison-chain guards use shared asm_ordinary_multi_predecessor
+  and asm_entry directly. Existing fallthrough edges prove the expected predecessor,
+  making the old edge-specific other-predecessor relation redundant. All width,
+  signedness, reachability, copy, reload, clobber and conflict guards remain unchanged.
+  Consume shared evidence with the same existential and boundary semantics as the
+  previous private definitions: asm_full_register_move, borrow_abi_register. All
+  additional admission and safety guards remain in their consumers.'
+inputs:
+- asm_entry
+- asm_full_register_move
+- asm_inst
+- asm_op_reg
+- asm_ordinary_edge
+- asm_ordinary_multi_predecessor
+- asm_ordinary_reachable
+- asm_stack_reload_origin
+- be_abi
+- be_clobber
+- borrow_abi_register
+outputs:
+- wide_param_candidate
+- wide_param_evidence
+phase: compute
+role: analysis
+vocabulary:
+- wide_condition
+- wide_low_op
+- wide_side

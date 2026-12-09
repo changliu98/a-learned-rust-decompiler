@@ -1,0 +1,38 @@
+version: 1
+summary: Selective input loading and inspection of the target's complete stripped binary.
+prose: |
+  The target's function bounds and capstone_instruction coverage IDs stay fixed.
+  Context from other functions and global data is additional evidence.
+
+  read_binary is the agent's interactive inspection interface. Its operations are
+  read, decode, sections, section, symbols, relocations and metadata. Inspection
+  replies do not become pipeline facts.
+
+  edit_reader publishes an independent input loader with no substep:
+  a Python read(image, cs) clause
+  declares RELATIONS and emits image.row(Relation, ...). Before any pipeline stage
+  executes, the loader reads the bound stripped ELF and supplies only the rows it
+  selects as ordinary Datalog input facts. The learner chooses the data and its
+  relation schemas; no global analysis or whole-image fact set is loaded by default.
+  Datalog and imperative compute/resolve stages declare the loader relations
+  they consume. Only the loader owns those relations; stages cannot publish them.
+  load_input returns the frozen target facts together with these loaded rows,
+  their relation schemas, reader identities and the published revision.
+
+  image.entry, image.end (exclusive) and image.ranges (address, size) describe the
+  target. image.sections, section(name), section_at(address), read(address, size),
+  decode(address, size), symbols() and relocations() expose raw stripped-image data.
+  Reader clauses may select context anywhere in that image. They run in isolation
+  with no source, debug twin, static symbol table or another input. Their declared
+  relations are input evidence for compute and resolve; contracts/reader.yaml
+  documents the reader interface. Loading context never changes target coverage.
+
+  Imperative Python relation passes may separately use
+  rlcrafter.relations.v2 or v3 for synchronous binary queries inside their isolated
+  process, including in emit stages. This capability is independent of the
+  phase rules for relation inputs. Protocol rlcrafter.binary-context.v1 uses ELF
+  virtual addresses and byte lengths; ranges must fit in an initialized allocated
+  section, and decode requires executable bytes. section queries may inspect
+  stripped metadata such as unwind sections. Missing sections and invalid ranges
+  are named errors. The complete request/reply transcript is retained with the
+  pass receipt. No response is a recovered type, function or Rust implementation.

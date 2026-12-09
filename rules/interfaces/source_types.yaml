@@ -1,0 +1,1339 @@
+control: fixpoint
+group: memory, ABI and types
+guideline: 'Assembly-only ABI use and borrow grouping are provided by borrow_evidence
+  before scalar recovery; this stage consumes those predictions to construct source
+  signatures. Predict source function signatures from entry live-in ABI register
+  use and result definitions. All recovery is Datalog: read-before-redefinition
+  paths infer parameter widths; reaching return definitions infer Boolean normalization
+  or primitive width. These are source type predictions, not uniquely identified
+  spelling. Nominal aggregates and omitted parameters remain ambiguous. No source
+  label or oracle signature is read. Adjacent incoming pointer and length words
+  used in indexed memory and an index comparison predict one slice parameter, with
+  mutability from memory write evidence. The structural type tree and physical ptr/len
+  components stay separate; later source positions are reindexed. No source type
+  spelling is read from the training record. ASCII arithmetic propagated through
+  register copies and non-overwritten stack bytes to a byte-widening return supports
+  a char prior when every reaching result is byte-widened. The observationally compatible
+  u32 alternative is recorded as type_ambiguity; this is a source prior, not unique
+  identification. Identified pinned core string slicing and f64 FromStr calls constrain
+  their pointer/length arguments to str. Adjacent incoming ABI words reaching those
+  actual call arguments predict a shared or mutable string borrow, retaining the
+  observational byte-slice alternative in type_ambiguity (numeric parameter position;
+  return remains text). Call propagation preserves callee-saved register origins
+  and kills the complete SysV caller-save set. String evidence supersedes byte-indexing
+  slice evidence only for the same pair; overlapping or conflicting-width pair candidates
+  remain scalar. Exported type_string(F,AbiSlot,PointerReg,LengthReg,Mutability)
+  and type_string_evidence(F,Instruction,AbiSlot,PointerReg,LengthReg,LibraryName)
+  expose the witness. Nominal aggregate source identity remains ambiguous. Boolean
+  return priors also use both zero and one reaching terminal definitions, or a recovered
+  scalar-expression proof: comparisons, zero-or-one masks, truncations, Boolean
+  bitwise combinations and conditional joins. Unknown nodes are not given a Boolean
+  range. An entry path reaching a normal return with no low-bit rax definition blocks
+  the prior. A constant-only function does not gain a Boolean type. type_boolean_expr
+  and type_boolean_evidence expose these proofs, and type_ambiguity retains the
+  observationally compatible primitive integer result. The predicted Boolean reaches
+  the existing renderer; this is neither uniqueness of source spelling nor a behavioral
+  correctness proof. A byte-valued Boolean combination with a comparison-derived
+  Boolean, used by a zero test, supports Boolean parameter priors through copies
+  and Boolean expression trees. All bytes of candidate incoming registers are tracked
+  through the full ordinary assembly CFG to reject unsupported uses, escaping memory
+  stores, arithmetic, unknown call arguments and unconverted returns, including
+  uses beyond a partial recovered graph. Partial-register overwrites kill only their
+  bytes; 32-bit writes zero-extend. Candidates must have a maximum live-in read
+  width of at most 32 bits. type_boolean_param(F,AbiSlot,Register), type_boolean_param_evidence(F,AbiSlot,Register,Node,Reason),
+  and type_boolean_param_escape(F,Register,Instruction,Reason) expose the evidence.
+  Ambiguous source integers are retained in type_ambiguity. Stack-spilled or unknown
+  consumers conservatively remain primitive; predicate-only use by itself is insufficient.
+  The normal Boolean value of a read_scope follows its body; source signatures otherwise
+  remain unchanged. Byte normalization followed by a private stack spill, together
+  with a low-bit conditional test of the same incoming byte, supports an additional
+  Boolean parameter prior. Carry byte dependency through exact private byte MOV
+  spills and MOV/MOVZX reloads and reject wider/unsupported overlapping consumers,
+  stack-address escape, unknown stack indexing, and nonterminal stack-base mutation.
+  This extension currently requires a single fixed rsp layout; normalized coordinates
+  in rec_stack_access are used only as private-access evidence, never as raw offsets.
+  Raw physical offsets track spill dependencies within that fixed layout. Caller-save
+  registers are killed; red-zone bytes crossing calls are rejected. Positive frame
+  spills are treated as local storage in this source-type prior, not proof of an
+  unknown callee stack-argument signature. Type ambiguity retains u8. A mask alone
+  or predicate alone is insufficient; inference is a source prior and does not certify
+  the source spelling or behavior. Fixed-byte grouping retains the observational
+  &str alternative to the selected &[u8] prior. Source identity never selects between
+  them. Consume the whole-function type_return_storage String proof as a source-boundary
+  prior. Only physical SysV slot zero/rdi and the supported String kind are selected;
+  differing storage proofs or an overlapping slice/string pair reject the selection.
+  recovered_return_storage(Function,AbiSlot,Register,Type) names the accepted hidden
+  slot. Remove that slot from explicit source parameters, count it together with
+  borrowed length slots when renumbering later arguments, and predict String instead
+  of the return register primitive. Keep the explicit *mut String alternative in
+  type_ambiguity. This predicts neither an owning construction expression nor a
+  unique source signature; scalar body recovery can remain partial. No source label,
+  test answer or nominal training type is read. Private ty_stack_slot and ty_stack_kill
+  materialization is restricted to syntactically possible ASCII byte MOV spill coordinates,
+  the only coordinates the ty_ascii_stack consumer can carry. The seed uses the
+  complete store operand shape independently of recursively recovered ASCII values;
+  all overlapping writes and base-register invalidations remain unchanged at those
+  coordinates. New consumers or new ASCII store forms must extend this seed before
+  using the private kill relation. This changes no source-type prediction or memory-safety
+  claim. Adjacent exact incoming words participating in a full64 low-CMP/high-SBB
+  comparison support i128 or u128 source priors according to the consuming signed
+  or carry condition. Consume wide_param_candidate/evidence, reject overlapping
+  wide pairs, signedness conflicts, and overlap with borrow or selected hidden storage.
+  Remove the high word from the source parameter sequence and export distinct low64/high64
+  physical components at one source index. type_wide_param and type_wide_param_evidence
+  expose selection and witnesses. Retain the compatible tuple-of-u64 spelling in
+  type_ambiguity; this is not uniqueness or a whole-body semantic proof. No training
+  identities are used. Consume borrow_bool_ref as a write-only mutable bool-reference
+  prior; reject existing hidden, wide and borrowed slots, retain the physical bool_ref
+  address component, reindex source parameters and emit the &mut/bool structural
+  signature tree. Keep &mut u8 and *mut u8 alternatives. No return type inference
+  is changed; a source unit return may remain unresolved. A checked return_pair
+  root selects a two-element primitive tuple and exports recovered_pair_result(Function,Spelling,FirstType,SecondType).
+  Derive both widths from the graph, suppress competing scalar result spellings
+  and emit a structural tuple signature tree. Nominal aggregate and full-width u128/i128
+  alternatives remain type_ambiguity. Physical 32-bit copies do not uniquely identify
+  narrower source fields, and no nominal name or original source identity is inferred.
+  Support low8/16 pair component widths as u8/u16 tuple elements from the restricted
+  copy-only result graph. The written low component alone determines this prior;
+  untouched high register bits are unobserved under the selected source signature.
+  Nominal identity and alternate source spellings remain ambiguous. No original
+  target signature is read. Record the first component scalar type as another compatible
+  return spelling: a copied RDX may still be scratch under a scalar source signature.
+  Consume borrow_array as a single-word shared structural array reference. recovered_param
+  uses the internal fixed_array_ref marker; recovered_array_param(Function,SourceIndex,Register,Element,Length)
+  supplies its constructor arguments to both signature measurement and rendering.
+  No length ABI word is invented or removed. The signature tree is shared reference
+  to fixed array with primitive element and observed prefix length. Nominal references,
+  larger arrays and raw pointers remain explicit alternatives. Every reachable normal
+  return preceded on every incoming path by a store of AL through an already selected
+  write-only mutable bool reference supports a unit-return source prior when all
+  reaching RAX results independently satisfy the Boolean proof. The store may immediately
+  precede RET or a fallthrough-only epilogue of 64-bit POP restores of SysV callee-saved
+  GPRs and positive eight-byte-aligned ADD RSP deallocation. Neither operation may
+  define RAX. A backward tail relation checks every predecessor of every epilogue
+  instruction and RET; entry inside that tail, a bypass edge, unsupported instruction,
+  intervening result definition or another unmatched reachable return blocks selection.
+  Calls, arbitrary jumps and other memory effects are not crossed. This is still
+  a source-boundary prior; an indistinguishable function can return the stored Boolean.
+  Selected hidden return storage and pair results remain excluded. type_unit_return_evidence(Function,ReturnInstruction,StoreInstruction,AbiSlot,PointerRegister)
+  exports the terminal witnesses. The compatible bool and primitive-width result
+  spellings remain type_ambiguity. This is a probabilistic assignment-only source
+  boundary, not proof that the caller ignores RAX: a function returning the stored
+  Boolean can be indistinguishable. The renderer still evaluates the complete recovered
+  body and discards only its scalar result, preserving executed stores and unresolved
+  effects. No source identity, literal token set, function size or target signature
+  selects this prior. Byte-slice priors from identified core search-call signatures
+  retain an observational &str alternative, since str.as_bytes() shares those arguments.
+  No string spelling is selected from byte search alone. Compose private Boolean-byte
+  register and stack transfer definitions directly with their sole ordinary-edge
+  propagation consumers, eliminating ty_flag_out and ty_flag_stack_out materialization.
+  Entry seeds, all predecessor alternatives and cycles, transfer widths, partial/full
+  register kills, caller-save clobbers, private byte spill/reload shapes, overlapping
+  stack writes, red-zone call kills, terminal frame adjustments and escape checks
+  are unchanged. This is algebraic relation fusion with the same least fixed point
+  on every retained relation; it adds no type prior, source signature, emitted meaning
+  or safety claim. Any future after-state consumer must define the needed semantics
+  explicitly. Repeated equality comparisons of one exact length-guarded shared byte
+  range against distinct fully printable ASCII constants support a probabilistic
+  &str source prior. Every byte of the 16/32/64-bit comparison is checked against
+  the printable ASCII class; single-byte values, one distinct constant, zero/control/high-bit/padding
+  bytes, mutable borrows and unmatched ranges do not establish this prior. Export
+  type_string_text_evidence(Function,AbiSlot,Pointer,Length,Compare,LengthCompare,ByteOffset,Bits,Constant)
+  with the concrete stripped witnesses. Replace only the selected source-level byte-slice
+  spelling, retain the physical ptr/len components and the compatible &[u8] alternative,
+  and use existing checked as_bytes rendering. The upstream borrow representation
+  is unchanged. This is neither proof of UTF-8 input nor unique source spelling;
+  byte-slice token parsers can be indistinguishable. No target identity, exact token
+  set, training signature or oracle result selects the prior. A full64 stack LEA
+  into a non-return SysV caller-save GPR, optionally followed by one immediate ADD,
+  may feed a full64 private stack spill without blocking the existing Boolean normalization
+  prior when the spill is never read and the address register is never read before
+  a full64 replacement along any successor path. The proof is restricted to a small
+  call-free instruction grammar with only normalized unindexed unsegmented RSP memory;
+  unknown effects, indirect/external jumps, alternate chain entrances or exits,
+  and overlapping spill reads reject it. Existing fixed-stack-layout, spill overlap,
+  register-use and return guards still apply. type_boolean_dead_address(Function,LeaInstruction,SpillInstruction)
+  records the checked exemption. The address computation and store are not deleted
+  or newly covered; this enables the existing Boolean source prior while retaining
+  the u8 alternative, and adds no nominal type or source identity. A bounded printable
+  ASCII character-set bitmap, with at least two members and a separate printable
+  equality at an earlier fixed byte of the same immutable borrowed range, supports
+  a probabilistic string prior. Require an existing shared byte-slice grouping and
+  length witness for its MOVZX byte load, an unambiguous linear normalization/range/mask/use
+  chain, an unsigned range below 64 covering only printable ASCII, and no set mask
+  bits outside that range. Admit byte ADD/SUB or full-address LEA into a 32-bit
+  index, then JA, a literal 64-bit mask, and register BT with immediate carry use
+  or SHR CL with immediate low-byte AND 1. NOP and unrelated zeroing XOR may precede
+  normalization; other intervening effects and alternate entrances are rejected.
+  Export type_string_bitmap_evidence(Function,AbiSlot,Pointer,Length,Load,LengthCompare,RangeCompare,Lookup,PrefixCompare,ByteOffset,Base,Limit,Mask)
+  and type_string_bitmap_member(Function,Lookup,Character). A bitmap alone, singleton,
+  control/high-bit range, binary prefix or mutable range does not select str. This
+  extends text-choice evidence to bitmap lowering; it neither establishes UTF-8
+  nor uniquely distinguishes string parsing from an identical byte-slice parser.
+  Retain &[u8] ambiguity and existing checked as_bytes rendering. No target identity,
+  literal token set, source signature or oracle outcome selects the prior. Restrict
+  private ty_reaching instruction-entry definitions to backward demand from every
+  decoded RET, crossing exactly the existing raw asm_edge predecessors that do not
+  satisfy ty_rax_write. Retain the original asm_reachable seed, every RAX width
+  and call clobber, all predecessors and cycles, and the unchanged type_return_def
+  projection. All exported return evidence and source-type decisions are preserved;
+  raw CFG semantics, unset-return evidence and unsupported continuations are unchanged.
+  ty_reaching is no longer a complete arbitrary-point reaching-definition relation:
+  any future private consumer must extend its demand. This removes unused intermediate
+  states only; no new recovery, coverage, source type or safety claim is added.
+  Consume borrow_mut_array as a structural mutable fixed-array reference. Export
+  recovered_mut_array_param with primitive element and observed prefix length; its
+  fixed_mut_array_ref marker renders &mut [Element;Length] and an identical measured
+  signature tree. Keep the physical ptr component and one source argument, with
+  nominal/larger-array/raw-pointer alternatives explicit. No return prior or ownership
+  conversion is introduced. Select an owning fixed byte-array return prior only
+  from the closed computed-output witness and the independent exact entry-rdi return-region
+  alias. Hide that physical argument and reindex explicit inputs through the existing
+  return-storage mechanism. Source signature constructors and rendered array lengths
+  agree. Nominal aggregate and explicit output-pointer alternatives remain recorded.
+  This is an ambiguous source prediction, not recovery of a supervised type name.
+  Dense stores alone, raw copies, padding, partial output or unknown arithmetic
+  never establish this witness. A return-root short-circuit select with one constant
+  Boolean arm and a nonconstant continuation supports a further probabilistic Boolean
+  input prior when its zero-test is a pure logical tree over at least two distinct
+  incoming parameters of 8 to 32 live bits and the result independently has Boolean
+  evidence. The tree admits only parameters, truncations and AND/OR/XOR; single-input
+  predicates, two constant arms, arithmetic, masks, unknown leaves and wider inputs
+  do not establish this witness. Seed every input byte into the existing complete
+  CFG transfer and escape analysis before selection; unsupported uses, stores, calls,
+  tails and unconverted returns retain their vetoes. Export the logical short-circuit
+  Boolean return reason through type_boolean_param_evidence and retain the corresponding
+  primitive integer ambiguity. This does not uniquely identify bool: an integer
+  flag API may have identical machine behavior. No source identity, call-body inference
+  or recovered instruction semantics is added. A closed in-place array-update routine
+  whose final adjacent full32/64 load into RAX is consumed by the terminal selected
+  mutable-array update supports a unit-return source prior. Require the existing
+  closed borrow-array evidence, no alternate entrance to the update, a unique matching
+  reaching RAX definition, and an all-predecessor update-to-RET tail through only
+  the existing non-result-writing restore epilogue. Every reachable return must
+  qualify; bypasses, other result definitions, hidden result storage and pair results
+  veto selection. Export type_unit_update_evidence(Function,Return,Load,Update,AbiSlot,Pointer,Width).
+  Retain the compatible primitive return in type_ambiguity because returning the
+  loaded word is observationally indistinguishable. The existing unit renderer evaluates
+  the complete recovered body and discards only the selected scalar result. No instruction
+  semantics, nominal identity, ownership conversion or origin coverage is added.
+  A closed computed-output array proof plus an exact returned output alias may select
+  u64 arrays when every member region is nonempty, has a byte length divisible by
+  eight, and every witnessed read/write is a full64 access at an aligned in-bounds
+  byte offset. Select all participating source and output regions together. Reject
+  conflicting region/slot evidence, missing access witnesses, read of output, mutable
+  sources, nonpacked or vector forms, array read-modify-write, any recovered unknown
+  and any emitted slice read without the same constant aligned full64 proof. Preserve
+  the upstream all-path initialized-output proof; maximum observed extent alone
+  is insufficient. type_computed_word_array(Function,AbiSlot,Pointer,ElementCount)
+  and type_computed_word_array_evidence(Function,Instruction,AbiSlot,Pointer,ByteOffset,Bits,Mode)
+  expose the choice. Source indices and hidden output selection stay consistent
+  with existing rules. Retain compatible byte-array, signed-word, wide-field, tuple/nominal
+  and explicit-output alternatives; this is a probabilistic source prior and does
+  not uniquely identify a type, nominal layout, ABI, ownership or caller signature.
+  Recovery is Datalog and no source identity is read. A closed recovered scalar
+  graph with adjacent full64 tag/payload words, exact tag equality tests at zero
+  and two, payload evaluation in states zero and one, and no possible payload evaluation
+  in state two supports a structural Option<Result<u64,u64>> source prior. Pinned
+  rustc 1.99 compiler probes establish this discriminant convention. Substitute
+  each valid tag and follow lazy select/land/lor evaluation; unknown conditions
+  explore both branches. Reject unsupported graph kinds, unknown regions, non-test
+  tag consumers, conflicting constant evaluations, overlapping pairs and existing
+  borrow/array/wide/hidden/Boolean groups. Remove the payload ABI word from the
+  source parameter count, expose optional_tag and optional_payload components and
+  a structural Option/Result signature tree. The renderer binds the tag and checked
+  optional payload once; it does not fabricate a payload for None. This is a source
+  prior over the valid three-tag domain, not identification of nominal names or
+  proof that arbitrary integers are valid enum discriminants. Optional nominal enums,
+  three-variant nominal enums and independent integer tag/payload parameters remain
+  recorded alternatives. No training identity or oracle answer selects the prior.
+  A closed scalar graph in which an eight-bit incoming low-bit tag controls different
+  expressions over the adjacent full64 payload supports a Result<u64,u64> source
+  prior. Require payload dependence in both select arms; reject unknown, unsupported
+  or conflicting graph nodes, tag escape and every existing borrow, Boolean, optional,
+  wide or hidden-storage overlap. Raw tag comparisons or masks other than low-bit
+  normalization do not supply the witness. This is a probabilistic structural grouping:
+  an independent flag and word, tagged tuple, nominal two-variant enum or signed
+  payload remain explicit alternatives. Export type_tagged_word_param/evidence/rejection
+  and recovered_tagged_word_param; remove only the grouped payload slot, renumber
+  later source parameters and keep tagged_tag/tagged_payload physical components.
+  Predict the structural Result and two u64 children consistently with emitted code.
+  No source identity or reference answer is used. Compose an admitted pair shape
+  through read_scope body, sequence next and select arms of identical component
+  widths. A supported never-valued panic or explicit unknown may accompany the pair
+  in the other arm; the unknown remains unresolved in the plan. Do not infer a result
+  from effect/declaration/condition edges or scalar operators. Every return root
+  must establish the same pair widths. Cycles without a finite shape proof and scalar
+  or conflicting-width alternatives cannot supply the prior. No new pair is admitted
+  by source_types itself. Select a structural u8 array for a return_region_constructor
+  only without overlapping slice, string, array or wide input groups. The upstream
+  candidate independently establishes noescape and dense initialization on every
+  normal return; this does not recover nominal aggregate/reference fields, larger
+  allocation extent or original spelling. Explicit type ambiguity remains. Reuse
+  existing hidden output slot numbering, result signature and byte-array renderer.
+  A closed entry-to-RET byte-packed immediate selector supports a u8 result prior:
+  full-address LEA of an incoming ABI index times eight into ECX, MOV immediate
+  into EAX, SHR EAX by CL, and ordinary zero-operand RET. The two independent definitions
+  may appear in either order. At least two different nonzero bytes of the immediate
+  support packing. Require every raw edge to belong to that chain, no other reachable
+  instruction or entry, no legacy prefix or external flow, an exact unique 32-bit
+  reaching shift result, and no unresolved graph or competing result prior. Export
+  type_packed_byte_return(Function,Entry,Lea,Move,Shift,Return,IndexRegister,Constant).
+  Source input spelling and hardware shift semantics are unchanged; existing result
+  rendering selects only the low byte. A full u32 shift and byte-sized nominal result
+  remain type_ambiguity: pinned compiler experiments produce identical instructions
+  for a byte enum lookup and an explicit wide shift. This is a probabilistic source-result
+  prediction, not an index-domain proof, nominal enum recovery, or machine-wide
+  return equivalence. No source identity, particular literal table, test result
+  or function address selects the prior. A closed pure full64 pair-transform graph
+  with an adjacent copied payload, low-bit tag discrimination, incoming-tag leaves
+  and zero/one constant tag leaves supports a coupled Result<u64,u64> input/output
+  prior. The tag value tree admits only copies, truncations and conditional joins;
+  independent controls keep their scalar types. Reject unknowns, conflicting or
+  unsupported graph shapes, extra return roots, narrowed payloads and overlapping
+  source representations. Feed existing tagged-word slot grouping and reindexing.
+  Nominal enums, independent tag/payload tuples and scalar results with scratch
+  RDX remain ambiguous; source spelling and source ABI are not established. No label
+  or source answer is read. A terminal sixteen-byte pointer/length field in a noescape,
+  fully initialized return region supports a structural static-str result prior
+  only when every overlapping raw store is an exact captured vector store and every
+  reaching capture binding has a complete proved copied-table domain. Every domain
+  entry must have an initialized readonly unrelocated descriptor and complete valid
+  UTF-8 text; missing entries, error rows, mixed scalar/vector captures, conflicting
+  values and partial overwrites reject selection. The physical byte execution remains
+  unchanged. A zero-, eight- or sixteen-byte prefix predicts respectively str alone
+  or an unsigned numeric/str tuple, with byte-slice/raw-field, signed/multiple-prefix-field,
+  nominal and explicit-output-pointer alternatives. Emit a structural tuple/reference/str
+  signature tree, never a nominal source name. The evidence is a source prior and
+  does not certify the full body or unique layout. Repeated printable-byte searches
+  in both directions over one selected immutable byte borrow support an additional
+  str source prior. Require distinct constant needles through closed const/trunc
+  chains with unique node kinds, properties and edges. Unknown, malformed or nonprintable
+  needles in any recovered search on that borrow veto this prior. Search ranges
+  may be different subranges; existing checked byte execution, offsets, length guards
+  and origins are unchanged and str renders through as_bytes. type_string_search_evidence
+  records both search nodes and actual byte constants. This is not UTF-8 validation
+  or unique source spelling: the compatible byte-slice alternative remains type_ambiguity.
+  No particular needle, token, target identity or reference answer is used. Extend
+  the terminal static-str result prior to two adjacent full64 scalar output stores
+  only from the same proven rec_stack_table_pair. Each scalar value is an exact
+  single read capture through full64 truncation copies, with unique well-formed
+  binding, load origin and cell writer. The complete low-read descriptor domain
+  must pass the existing immutable UTF-8 checks. Require a forward, single-entry,
+  single-successor fallthrough chain from the paired high load through only full64
+  output MOV stores to the adjacent low/high descriptor stores. Extra overlapping
+  output writes, mixed captures, narrowing, unknowns, malformed graph nodes, partial
+  stores, alternate entrances and mismatched raw store coordinates reject the selection.
+  Preserve byte execution, instruction origins, hidden-slot numbering, structural
+  signature rendering and all existing ambiguity alternatives. type_static_string_scalar_store(Function,PointerStoreNode,LengthStoreNode,PointerReadNode,LengthReadNode)
+  exposes the paired witness. This is a structural source-type prior, not nominal
+  type identification or a behavior/ABI proof. Shared register clobbers are consumed
+  directly from borrow_evidence.be_clobber: every decoded register write plus the
+  pinned SysV caller-saved registers at CALL. Remove the redundant private ty_clobber
+  table; existing instruction/function, enabled, copy, demand and CFG consumer guards
+  remain. This is relational deduplication, not new recovery, type, alias or effect
+  evidence. A closed full-word tag/payload-preserving transform supports a Boolean
+  prior for an independent at-most-32-bit control whose zero predicate chooses an
+  incoming discriminant or a 0/1 constructor. The complete root must also test its
+  original tag, contain both a copied-tag and constant-tag leaf, and retain the
+  identical incoming payload. Reuse the existing expression grammar and reject open
+  graphs, unknown nodes, alternate roots and conflicting kinds/properties/edges.
+  Predicate propagation admits only incoming controls, truncation nodes within 8..32
+  bits, and self-AND copies of the same control as produced by TEST x,x. A predicate
+  alone, arbitrary bit mask, arithmetic condition or payload change does not supply
+  this prior. Structural closure is computed independently of Boolean selection,
+  preserving the existing tag/payload Boolean vetoes and their rejection diagnostics.
+  Seed every byte of each control into the existing full assembly CFG use/escape
+  analysis; unsupported uses, calls, escaping stores and unconverted returns still
+  reject it. type_boolean_param_evidence records the selection witness, and type_ambiguity
+  retains the physical integer type. This is a probabilistic source-boundary prediction:
+  an integer zero test can be observationally identical, and neither nominal enum
+  identity nor generalization nor source-context correctness is established. No
+  source identity, training signature, address or test answer is read. Rendering
+  and structural signatures consume the existing Boolean interface. Closed heterogeneous
+  primitive update regions may select structural shared or mutable tuple references.
+  Require the existing complete borrow/update evidence, two primitive field widths,
+  aligned disjoint fields spanning the exact observed region, and matching original
+  instructions for every emitted read/update. Reject unknowns, vectors, other effects,
+  graph conflicts, pointer-valued nodes, hidden outputs, overlapping source groups
+  and unsupported access shapes. Field order follows increasing byte offsets but
+  generated code never relies on Rust tuple memory layout. Source signatures and
+  the renderer share field widths and order. Unsigned primitive tuples are a prior;
+  byte-array, signed-field, nominal, by-value and raw-pointer alternatives remain
+  explicit. Original read bindings, arithmetic width, update order, instruction
+  origins and result priors remain unchanged. No source identity, field names, training
+  answers or target addresses select the prior. Certified dense mixed-width readonly
+  entry prefixes support an abstract primitive tuple-reference prior. Consume borrow_entry_mixed_read_evidence
+  and require aligned adjacent nonoverlapping 8/16/32/64-bit fields, a mixed width
+  set, consistent slot/extent/cut, no competing representation, and exact instruction-backed
+  constant-coordinate checked reads for every selected pointer use and every witnessed
+  prefix access. Raw address uses, incompatible nodes, extra origins, conflicting
+  graph metadata, missing reads and overlapping borrow/storage priors veto selection.
+  Emit safe tuple field selection, never a reinterpretation of Rust tuple memory
+  layout. The prefix cutoff and unresolved continuation remain explicit; this representation
+  licenses no later memory or call and does not require unrelated unknowns to disappear.
+  Field order is increasing observed byte coordinate; nominal identity, signedness,
+  larger layouts and by-value alternatives remain ambiguous. Export type_entry_product_ref(Function,AbiSlot,PointerRegister,CutInstruction)
+  and type_entry_product_rejection(Function,AbiSlot,PointerRegister,Reason), alongside
+  existing product fields and evidence. A closed read-only graph over shared byte
+  regions with dense mixed full32/full64 field reads may select the existing structural
+  tuple-reference prior across conditional reads. Seed from observed mixed packed
+  accesses, reject all mutable/output/storage evidence, retain the dense aligned
+  nonoverlapping field walk, exact emitted read and instruction witnesses, shape/property/edge
+  uniqueness, unsupported operations and unknown-node vetoes. Permit only the existing
+  pure scalar binary vocabulary and selects in addition to the prior read/update
+  grammar; non-copy unary operations remain refused. type_read_product_ref(Function,AbiSlot,Register)
+  distinguishes this read-only witness. This changes source representation only:
+  conditional read bindings, expression semantics and instruction origins remain,
+  and existing renderer selects tuple fields safely without reinterpreting bytes
+  as Rust tuple layout. Keep byte-array, nominal aggregate, field-order, signed-field
+  and by-value alternatives explicit. The observed conditional fields need not be
+  initialized under every original enum variant; the structural tuple is an alternative
+  source domain, not proof of original nominal identity or a compatible caller signature.
+  No label, exact discriminator value, source identity or oracle outcome selects
+  this prior. Whole-input printable ASCII equality tokens may be compared at different
+  widths or by an identified constant bcmp. A memory/register CMP constant is admitted
+  only from a same-width immediate MOV/MOVABS on a unique fallthrough chain through
+  NOP or unrelated self-XOR; entry, alternate predecessors, outside flow, prefixes
+  and other effects reject the chain. Cross-width word tokens require byte offset
+  zero, an exact word-length equality branch, and no reachability from the unequal
+  branch. A byte_range_inequality token requires a full64-copy count of the same
+  immutable input length, a dense complete list of printable ASCII bytes, and unique
+  supported graph nodes with no unknowns. Two distinct whole-input tokens select
+  str while keeping the byte-slice alternative. type_text_token and type_text_token_byte
+  expose literal evidence; type_string_token_evidence exposes the source prior.
+  A single token, repeated identical token, control/high-bit byte, mutable region,
+  narrowed or constant-only bcmp count and unmatched range do not supply this prior.
+  Existing older independent priors remain unchanged. This is not UTF-8 validation
+  or unique source identification, and it does not resolve unknown function continuations.
+  No particular token spelling, source identity, address or reference answer selects
+  the prior. Printable-word validation consumes exact low-eight-byte decompositions
+  from literal_text instead of applying native integer arithmetic to possible wide
+  opaque cells. Datalog still checks every byte against the complete printable ASCII
+  class and enforces the same widths and comparison witnesses. This repairs a wide-cell
+  evaluation refusal; no literal class, source identity or effect evidence is added
+  by the decomposition pass. A closed checked byte-region projection can select
+  region_window_ref and region_slice_ref: the structural parameter is an outer shared
+  reference to (an actual borrowed byte slice, start, count), with an explicit lifetime
+  on the emitted returned slice. All recovery is Datalog over the full recovered
+  value/effect tree. Full64 field loads, returned pointer+start/count, matching
+  slice-index failure arguments, and all-normal-path nonoverflow and upper-bound
+  guards are required; only immutable field captures and declarations may intervene.
+  Conflicting candidates, other input uses, unknowns or incompatible aggregate alternatives
+  reject it. The source field indexes and every folded graph node are exported in
+  type_region_projection(function, source_index, register, pointer_field, length_field,
+  start_field, count_field) and type_region_projection_node(function,node). No integer-to-reference
+  construction, invented allocation, nominal identity or exclusive borrow is granted;
+  integer-pair, owning and mutable alternatives remain explicit. The physical pair
+  result no longer renders as integers when this safe region-valued boundary is
+  selected. A borrow_prefix_stop_evidence certificate also permits structural primitive-field
+  priors for shared or mutable byte-array prefixes. Require dense mixed 32/64-bit
+  observed fields, matching width and memory instruction origins for every recovered
+  read/store, no gaps, overlaps, raw address uses, unknown pointer operations or
+  conflicting representations. Represent each selected region independently; unproved
+  regions keep their prior spelling. Preserve the original unresolved widened stack
+  reload, every panic/effect and the result signature. type_prefix_product_ref(Function,AbiSlot,Register,Mutability,StopInstruction)
+  and type_prefix_product_rejection expose selection and vetoes. No padded word,
+  missing store, source nominal identity, ownership or continuation is recovered.
+  Tuples express value fields and are never treated as having the original byte
+  layout. A selected structural tagged-word payload anchors homogeneous u64 boundary
+  propagation through complete pure recovered graphs. Full64 arithmetic and bitwise
+  value edges, full64 copy/truncation edges, and conditional then/else edges may
+  carry the existing payload type to connected full64 primitive parameters and a
+  scalar result. Comparisons and conditional predicates do not carry their result
+  type; narrow conversions block propagation, and constant leaves never connect
+  unrelated expressions. Existing borrow, hidden-storage, wide, Boolean, char, pair,
+  and unit selections retain precedence. type_word_scalar_param(Function,SourceIndex,Register),
+  type_word_scalar_result(Function), and type_word_scalar_evidence(Function,Node,PayloadRegister)
+  expose this source prior and its anchor. Renderer and structural signatures consume
+  the same existing recovered_param/recovered_result values. The original numeric
+  operations and instruction origins are unchanged. This is probabilistic type consistency,
+  not a proof of the original spelling: pinned experiments produce identical instructions
+  for u64 and usize signatures with explicit casts, so usize and signed-word cast
+  alternatives remain type_ambiguity. No source identity, label, nominal name or
+  oracle outcome selects the prior. A proved byte_quantifier node is a Boolean expression
+  and hint; its SETcc and verified empty branch establish a normalized result, without
+  inferring original source spelling. Repeated immediate packed comparisons at a
+  shared byte borrow''s dynamic cursor support the existing str source prior when
+  two different fully printable ASCII words use the identical borrow pair, offset-definition
+  identity, nonnegative byte displacement and width. Consume borrow_offset_packed_read
+  only with no extra index register, a two-operand CMP followed by an equality predicate,
+  no legacy prefixes, and an already recovered checked packed slice_read carrying
+  the instruction origin. Require 16/32/64-bit reads, reuse literal_integer_byte
+  for exact bytewise ASCII proof, and reject conflicting borrow lengths, element
+  widths or mutability. type_string_offset_evidence(Function,AbiSlot,Pointer,Length,Compare,Predicate,OffsetDefinition,ByteOffset,Bits,Constant,ReadNode)
+  exposes every selected witness. This is a source prediction, not UTF-8 validation,
+  whole-token matching, dynamic-range proof or original type identity; &[u8] remains
+  type_ambiguity. Existing str rendering must retain byte accesses through as_bytes
+  and unchanged checked-read effects, including byte positions inside UTF-8 characters.
+  No token, address, source name or training label is a rule constant. Recovery
+  remains Datalog. A proved quotient_loop has a boolean result, supported by its
+  complete SETE and literal-one return paths; parameter types continue to follow
+  the existing stripped-evidence predictions. For an unconflicted return_region_sparse_constructor,
+  expose the witnessed partial result as [core::mem::MaybeUninit<u8>; ExtentBytes]
+  through recovered_output_array. This is an explicit structural incomplete-type
+  representation that preserves initialized bytes; it is not a claim that the original
+  source declared this type. Preserve ambiguity about source enums, padding, inactive
+  payloads, reference-bearing fields, full allocation extent and explicit output-pointer
+  APIs. Exclude competing borrowed/slice/string/wide parameter groupings. Hide the
+  output alias only under the independent noescape constructor proof; no byte is
+  assumed initialized or converted to a nominal source type. Bit-mask paths, unit-update
+  returns and static descriptor store paths use shared raw asm_multi_predecessor.
+  Each consumer already proves the relevant incoming fallthrough edge, so absence
+  of another predecessor is equivalent. Existing entry, successor, order and witness
+  guards remain unchanged; no signature or type inference is broadened. Consume
+  shared assembly/linker guard projections instead of duplicate private predicates.
+  Nonzero raw segment IDs, presence of any normalized index, any nonzero legacy
+  prefix byte, and distinct call-library/call-symbol identities keep their exact
+  original domains wherever used here. Other prefix policies, zero-sentinel requirements,
+  wrong-library/address conflicts, reachability guards and semantic checks remain
+  unchanged. Allocator identity acceptance, where used, requires absence of both
+  independent call conflict predicates. This is a syntactic factoring only; it adds
+  no instruction, call, source-type, safety or origin claim. Extend the optional
+  tagged-word input prior to closed noescape output constructors. Require an independent
+  dense or sparse return-region certificate and exact instruction-backed bounded
+  8/16/32/64-bit stores through the output slot, together with a finite complete
+  graph of primitive leaves, truncations, supported binary operators, selects and
+  sequences. Reject conflicting kinds/properties/children, unexpected metadata or
+  edge roles, missing store witnesses, cycles, unknowns and incompatible extents.
+  The existing three-state path-sensitive visit proof still requires payload use
+  in states zero and one and forbids every possible payload evaluation in state
+  two, including store values; unknown conditions explore both arms. All discriminant
+  escape and parameter overlap vetoes remain. type_optional_constructor_evidence
+  and type_optional_constructor_rejection expose the extension. The original structural
+  Option<Result<u64,u64>> parameter rendering, checked optional payload extraction,
+  source-slot numbering and signature tree are reused; output storage initialization,
+  operation order and instruction origins are unchanged. No nominal enum, pointer
+  lifetime, source attribute, source name or reference answer is inferred. The compatible
+  nominal and independent integer alternatives remain explicit; this is a probabilistic
+  source boundary, not an ABI or whole-body behavior proof. Shared evidence definitions:
+  type_has_static_string_result: Existence of a recovered static string result.
+  Share selection between type guards and rendering without changing any candidate.
+  Consume shared evidence with the same existential and boundary semantics as the
+  previous private definitions: asm_has_successor, asm_plain_ret, rec_unknown_node.
+  All additional admission and safety guards remain in their consumers. A closed
+  computed-word constructor may select structural u128 fields only from a recovered
+  full64 ADD/ADC pair with common low carry operands, immediate flag-preserving
+  fallthrough, adjacent input limbs and paired adjacent output stores. Require instruction-backed
+  bounded reads/stores; additional memory-node origins must be exact address-origin
+  evidence for that same matched access. Require unique graph metadata and cell
+  bindings, dense field partitions, no unknowns, input address escapes or overlapping
+  wide pairs. Emit safe shared tuple field projections and reassemble a typed value
+  tuple from initialized output words without assuming Rust tuple layout. Retain
+  all original operations, read order, stores, instruction origins and carry behavior.
+  Unsigned wide fields are a source prior; signed wide fields, independent limbs,
+  nominal aggregates, source field order and ownership remain uncertain. No training
+  identity, literal address, source name or oracle result selects it. Read the original
+  evidence relations directly in place of private whole-row identity aliases. Only
+  predicates with one unconditional, same-arity, same-column-order identity producer
+  and no exported or imperative use are eliminated; every positive and negative
+  Datalog consumer is redirected to that producer. All inputs, exports, guards,
+  recovery decisions and FunctionPlan semantics are unchanged. Extend computed u64
+  arrays to closed qword SIMD arithmetic only: exact aligned, bounded 128-bit input
+  loads feed unique captured cells and paddq/psubq lane graphs which supply output
+  vector stores. Reject conflicting graph metadata, foreign origins or cell writers,
+  unsupported consumers, missing instruction-backed accesses and missing qword arithmetic.
+  Keep byte-array, signed/wide-field and nominal alternatives. All selection is
+  Datalog over stripped evidence; no source identity is used. type_vector_word_read/store/evidence/rejection
+  expose the witnesses. This does not prove source spelling or by-value ownership.
+  Carry-linked aggregate evidence follows a unique fallthrough corridor from ADD
+  to ADC through only decoded two-operand MOV instructions without nonzero prefixes,
+  segments or any CF effect. Reject external exits, alternate successors, alternate
+  predecessors and entry bypasses. Every ADD/ADC value, carry expression, adjacent
+  limb and output-store witness is still required. Certified closed qword SIMD accesses
+  may supply two independent u64 fields beside u128 fields; their loads and stores
+  must match consecutive u64 fields and cannot overlap any carry-linked field. No
+  nominal type, ownership transfer, layout spelling or source field order is inferred.
+  Fold certificates type_carry_product_operation(Function,Node,Kind,LeftPointer,LeftByteOffset,RightPointer,RightByteOffset)
+  identify the high u64 limb or unsigned overflow bit of a proved carry-linked u128
+  sum. Exact pure erased-subtree grammar rejects extra roles/metadata. Every original
+  captured read must have its unique initialization on every recovered evaluation
+  path to the folded node; bypass paths veto substitution. Shared references to
+  primitive u128 fields are stable and nontrapping under the recovered source signature,
+  so their values may be read at the existing arithmetic site while keeping all
+  original captures, stores, and control/panic order. The overflow identity recognizes
+  both outgoing ADC carry and (wrapped high sum < high addend + incoming low carry),
+  using widened comparison semantics. Conflicting source mappings and rejected carry-product
+  evidence veto the fold. No source identities, nominal types, ownership or attributes
+  are inferred. Rejection facts remain diagnostic. Nested read scopes reseed uninitialized
+  paths at their bodies for each declared capture, preventing an outer initialization
+  from satisfying a reset inner cell. Closed static-descriptor flow certificates
+  preserve the existing complete immutable UTF-8 descriptor and return-storage proofs
+  while requiring vector stack reads, exact capture declarations/bindings, and output-only
+  uses. All conflicting metadata, roles, ordinals, missing declarations, scalar
+  descriptor stores, unknowns and numerical escapes reject the whole conversion.
+  This selects an internal static str representation, not an original nominal type.
+  The renderer must retain the same checked raw reads, capture timing, branch/loop
+  effects and numeric prefix stores; only descriptor representation changes. The
+  input table bytes remain until an independent alias proof supports typed table
+  replacement. Shared primitive fixed-array captures may be read directly after
+  a Datalog definite-initialization proof. type_shared_array_capture(Function,Cell,ReadNode)
+  and type_shared_array_capture_node(Function,Node,Kind,ReadNode) select only exact
+  checked scalar reads of a constant in-bounds index under a shared fixed-array
+  signature. Copy primitive element widths must agree; conflicting types, indexes,
+  lengths, ABI roles, node fields, child roles, unknown recovery, missing or multiple
+  declarations/bindings and foreign cell uses reject. Every root-to-value path must
+  cross the unique binding as the preceding effect of an exact sequence; each declaring
+  read_scope resets this proof. The original checked load remains evaluated at its
+  binding. Direct later rereads rely on the selected shared reference to primitive
+  data, which cannot mutate in a valid safe Rust calling context. This neither proves
+  a unique source signature nor permits mutable, packed, dynamic-index, volatile,
+  atomic or interior-mutable reads. Evidence and rejection outputs expose the decision;
+  recovered signatures and graph origins remain unchanged. Consume scalar_recovery.sr_used(Function,Node)
+  for return-root membership across optional-word, immutable capture, carry-product
+  and computed-vector analyses. The producer establishes that this is exactly every
+  rec_return root plus all rec_edge-reachable endpoints, including cycles, unknowns
+  and endpoints without rec_node metadata. Do not rebuild that closure locally.
+  Per-analysis seed predicates, including ty_cp_seed and ty_cwv_seed, remain independent
+  and mandatory on their original consumers. This change shares an existing graph
+  membership computation; it changes no type, initialization, rendering, origin,
+  unknown or source-semantic decision. The payload-root ty_tp_graph and renderer-specific
+  filtered traversal remain distinct. Extend the same capture initialization and
+  scope proof to total field projections under an already-selected shared primitive
+  tuple signature. type_shared_tuple_capture(Function,Cell,ReadNode) and type_shared_tuple_capture_node(Function,Node,Kind,ReadNode)
+  admit u8/u16/u32/u64/usize fields at exact constant byte coordinates and, only
+  under type_carry_product_ref, the low/high u64 projections of a u128 field. Dense
+  field ordinals, primitive Copy fields, nonoverlapping coordinates and consistent
+  type/ABI metadata are required. The packed_bytes marker denotes the existing byte-coordinate
+  recovery representation, never packed Rust layout; it is allowed only on the tuple
+  load and must be true. Every original checked load remains at its binding and
+  every value use must pass the unchanged definite-initialization proof, including
+  nested scope resets. No new source signature, nominal identity, pointer reinterpretation,
+  ownership, attribute or memory semantics is inferred. Mutable, interior-mutable,
+  volatile, atomic, dynamic-coordinate, unsupported and unknown reads keep capture
+  storage. Array certificates and their diagnostics remain restricted to array candidates.
+  Signed IDIV scalar hints predict i32/i64 for an exact-width divisor parameter,
+  a low-word parameter paired with its own CDQ/CQO sign fill, and a directly returned
+  quotient/remainder through width-preserving truncations or sequencing. Wider argument
+  uses, arbitrary high-low pairs, aggregates, loops and non-preserving transformations
+  do not inherit these hints. These are predictions, with explicit unsigned-cast
+  and i64/isize spelling ambiguity; machine carriers remain unsigned. Extend this
+  proof to exact 128-bit vector_load nodes over already selected shared fixed arrays
+  of u8 (16 in-bounds bytes), certified u64 word arrays (two aligned in-bounds words),
+  or certified carry-product shared tuples (two consecutive u64 fields at exact
+  byte coordinates). type_shared_vector_capture(Function,Cell,ReadNode), _node(Function,Node,Kind,ReadNode),
+  _evidence(Function,Cell,Binding,ReadNode,Parameter,Pointer,ByteOffset,Representation)
+  and _rejection(Function,Cell,Reason) report the choice. Reuse the same per-cell
+  root/binding reachability and declaration-reset proof, reject mixed scalar/vector
+  consumers, multiple bindings, unexpected metadata/edges, unknowns and conflicting
+  type/ABI/mutable metadata. Tuple field validation is shared with scalar projections.
+  This is representation substitution only: retain the original typed checked vector
+  load at its binding and carry all instruction origins. No reference casts, new
+  ownership inference, memory ordering assumption, dynamic offset, interior mutability
+  or mutable capture substitution. Vector byte offsets are conservatively bounded
+  to nonnegative signed 32-bit x86 displacements; larger coordinates keep captures.
+  Export type_shared_vector_word_operation(Function,Node,Op) and type_shared_vector_word_operand(Function,Node,Side,ValueNode,LoadNode,Parameter,Representation,LowIndex,HighIndex)
+  only for unique width-64 add/sub nodes whose two operands are certified initialized
+  shared vector captures of in-bounds u64 arrays or consecutive validated u64 tuple
+  fields. Reject missing certificates, conflicting metadata, unexpected roles/ordinals
+  and unknown operations. type_shared_vector_word_rejection records reasons. The
+  existing capture certificate proves primitive types, immutability, scope and initialization;
+  bytes, mutable captures and uncertified arithmetic retain their current representation.
+  No nominal identity, ownership or source spelling is inferred. For fully selected
+  atomic_leaf functions, publish their physical raw-pointer and unsigned primitive
+  signature with explicit source-type ambiguity. Never infer a nominal receiver
+  or safe generic reference from pointer chasing. Other signature selection is unchanged.
+  Partial output constructors use the same explicitly ambiguous MaybeUninit byte-array
+  structural representation as sparse constructors and the same conflicting ABI/grouping
+  vetoes. This predicts a hidden output slot only as an incomplete physical prior;
+  it does not identify a source result or establish an owning type. Stronger closed-constructor
+  analyses are unchanged.
+
+  For selected tail_dispatch prefixes use their unsafe raw-pointer physical parameters
+  and explicit-stop never result. These are emission types, with original nominal
+  parameter/result identity, full forwarded inputs, ownership and safety unresolved
+  in FunctionPlan. Never is not a prediction of source divergence. Suppress competing
+  top-level signatures only for selected prefixes.
+
+  Typed File-call prefix integration: select only the file_call_prefix declared
+  graph and physical signature when fc_selected holds; keep source uncertainty explicit
+  and use its exact Rust templates. Decompose a Path reference grouped by the pinned
+  OpenOptions call summary into shared-reference and std::path::Path type nodes;
+  do not infer enclosing user nominal types or the original result signature. For
+  recovered borrowed-byte compatibility boundaries, predict the observed &[u8] view
+  and unsigned conversion width with structural signature rows, retaining explicit
+  source nominal/Boolean/integer ambiguity. The emitted impl Trait syntax is not
+  a signature constructor and stays separate from this physical-shape prior; no
+  source/header selection is used. Represent the proved fresh byte factory return
+  as a structural shared reference to a fixed u8 array, using the count carried
+  by its closed binary certificate. The chosen leaking API has valid lifetime but
+  does not identify original ownership, source nominal type or lifetime. A complete
+  unsigned128-to-f64 context-body observation contributes a wide-input source prior
+  only for unique adjacent incoming full64 word origins. Reuse all existing wide
+  overlap exclusions and source-index grouping. An independent word pair or nominal
+  wrapper remains ambiguous, and observed linkage is not a call-effect proof.'
+inputs:
+- ae_param
+- ae_result
+- ae_selected
+- asm_edge
+- asm_entry
+- asm_flow_outside
+- asm_has_memory_segment
+- asm_has_successor
+- asm_inst
+- asm_mem_reg
+- asm_multi_predecessor
+- asm_nonzero_prefix
+- asm_op_imm
+- asm_op_mem
+- asm_op_reg
+- asm_plain_ret
+- asm_reachable
+- asm_read
+- asm_target
+- asm_write
+- be_abi
+- be_arg_width
+- be_call
+- be_caller_saved
+- be_clobber
+- be_ignored
+- be_string_candidate
+- be_zero
+- borrow_array
+- borrow_array_address_origin
+- borrow_array_store
+- borrow_array_update
+- borrow_array_update_evidence
+- borrow_bool_ref
+- borrow_bool_write
+- borrow_entry_mixed_read_evidence
+- borrow_fixed_group_evidence
+- borrow_fixed_read
+- borrow_live_read
+- borrow_mut_array
+- borrow_offset_packed_read
+- borrow_output_array
+- borrow_packed_group_evidence
+- borrow_packed_read
+- borrow_prefix_stop_evidence
+- borrow_slice
+- borrow_slice_call_evidence
+- borrow_string
+- borrow_string_evidence
+- borrow_vector_store
+- capstone_flag_effect
+- capstone_operand
+- capstone_operand_memory_register
+- capstone_prefix
+- capstone_x86
+- fc_param
+- fc_result
+- fc_selected
+- literal_integer_byte
+- literal_static_error
+- literal_static_text
+- rec_edge
+- rec_node
+- rec_origin
+- rec_return
+- rec_stack_access
+- rec_stack_table_entry
+- rec_stack_table_pair
+- rec_stack_table_read
+- rec_unknown
+- rec_unknown_node
+- rec_value
+- return_region_candidate
+- return_region_constructor
+- return_region_partial_constructor
+- return_region_sparse_constructor
+- return_region_store
+- sr_used
+- static_text_descriptor
+- static_text_rejected
+- td_param
+- td_selected
+- type_return_storage
+- wf_input_pair
+- wide_param_candidate
+- wide_param_evidence
+outputs:
+- recovered_abi
+- recovered_array_param
+- recovered_mut_array_param
+- recovered_optional_word_param
+- recovered_output_array
+- recovered_pair_result
+- recovered_param
+- recovered_result
+- recovered_return_storage
+- recovered_tagged_word_param
+- recovered_tuple_field
+- recovered_tuple_param
+- signature_param
+- signature_result
+- signature_type
+- signature_type_arg
+- signature_type_length
+- type_ambiguity
+- type_boolean_dead_address
+- type_boolean_evidence
+- type_boolean_expr
+- type_boolean_param
+- type_boolean_param_escape
+- type_boolean_param_evidence
+- type_carry_product_evidence
+- type_carry_product_field
+- type_carry_product_operation
+- type_carry_product_operation_rejection
+- type_carry_product_ref
+- type_carry_product_rejection
+- type_carry_product_result
+- type_character_evidence
+- type_computed_word_array
+- type_computed_word_array_evidence
+- type_entry_product_ref
+- type_entry_product_rejection
+- type_has_static_string_result
+- type_live_read
+- type_optional_constructor_evidence
+- type_optional_constructor_rejection
+- type_optional_word_evidence
+- type_optional_word_param
+- type_packed_byte_return
+- type_prefix_product_ref
+- type_prefix_product_rejection
+- type_product_evidence
+- type_product_field
+- type_product_ref
+- type_product_rejection
+- type_read_product_ref
+- type_region_projection
+- type_region_projection_node
+- type_return_def
+- type_shared_array_capture
+- type_shared_array_capture_evidence
+- type_shared_array_capture_node
+- type_shared_array_capture_rejection
+- type_shared_tuple_capture
+- type_shared_tuple_capture_evidence
+- type_shared_tuple_capture_node
+- type_shared_tuple_capture_rejection
+- type_shared_vector_capture
+- type_shared_vector_capture_evidence
+- type_shared_vector_capture_node
+- type_shared_vector_capture_rejection
+- type_shared_vector_word_operand
+- type_shared_vector_word_operation
+- type_shared_vector_word_rejection
+- type_slice
+- type_static_string_case
+- type_static_string_flow
+- type_static_string_flow_cell
+- type_static_string_flow_read
+- type_static_string_flow_rejection
+- type_static_string_flow_store
+- type_static_string_result
+- type_static_string_scalar_store
+- type_static_string_store
+- type_string
+- type_string_bitmap_evidence
+- type_string_bitmap_member
+- type_string_evidence
+- type_string_offset_evidence
+- type_string_search_evidence
+- type_string_text_evidence
+- type_string_token_evidence
+- type_tagged_pair_rejection
+- type_tagged_pair_transform
+- type_tagged_word_evidence
+- type_tagged_word_param
+- type_tagged_word_rejection
+- type_text_token
+- type_text_token_byte
+- type_unit_return_evidence
+- type_unit_update_evidence
+- type_vector_word_evidence
+- type_vector_word_read
+- type_vector_word_rejection
+- type_vector_word_store
+- type_wide_param
+- type_wide_param_evidence
+- type_word_scalar_evidence
+- type_word_scalar_param
+- type_word_scalar_result
+phase: compute
+role: analysis
+vocabulary:
+- ty_arg_has_width
+- ty_array_slot
+- ty_ascii_base
+- ty_ascii_in
+- ty_ascii_op
+- ty_ascii_out
+- ty_ascii_stack
+- ty_ascii_store
+- ty_bm_bits
+- ty_bm_byte_at
+- ty_bm_carry
+- ty_bm_choices
+- ty_bm_extra_address
+- ty_bm_linear
+- ty_bm_lookup
+- ty_bm_mask
+- ty_bm_member
+- ty_bm_move
+- ty_bm_normal
+- ty_bm_prefix
+- ty_bm_range
+- ty_bool_binary
+- ty_bool_compare
+- ty_bool_def
+- ty_bool_expr_hint
+- ty_bool_hint
+- ty_bool_ref
+- ty_bool_ref_text
+- ty_bool_return_constant
+- ty_bool_strong
+- ty_byte_widen
+- ty_ca_bad
+- ty_ca_bound_next
+- ty_ca_candidate
+- ty_ca_carry
+- ty_ca_cell
+- ty_ca_desc
+- ty_ca_high
+- ty_ca_key
+- ty_ca_need
+- ty_ca_prop
+- ty_ca_rejected
+- ty_ca_role
+- ty_ca_shape
+- ty_ca_without
+- ty_copy_op
+- ty_cp_access
+- ty_cp_alias
+- ty_cp_bad
+- ty_cp_carry
+- ty_cp_cell
+- ty_cp_cell_bad
+- ty_cp_cf_bad_out
+- ty_cp_cf_edge
+- ty_cp_cf_move
+- ty_cp_cf_move_bad
+- ty_cp_cf_path
+- ty_cp_complete
+- ty_cp_field
+- ty_cp_high
+- ty_cp_index
+- ty_cp_layout
+- ty_cp_low
+- ty_cp_member
+- ty_cp_pair
+- ty_cp_read
+- ty_cp_read_node
+- ty_cp_read_origin
+- ty_cp_region
+- ty_cp_rejected
+- ty_cp_seed
+- ty_cp_selected
+- ty_cp_source
+- ty_cp_store
+- ty_cp_store_node
+- ty_cp_store_origin
+- ty_cp_tail
+- ty_cp_vector_access
+- ty_cp_vector_fits
+- ty_cp_vector_layout
+- ty_cp_wide
+- ty_cp_word
+- ty_cwa_access
+- ty_cwa_bad
+- ty_cwa_enabled
+- ty_cwa_has_access
+- ty_cwa_has_region
+- ty_cwa_read
+- ty_cwa_region
+- ty_cwa_rejected
+- ty_cwa_seed
+- ty_cwv_access_ok
+- ty_cwv_bad
+- ty_cwv_bad_prefix
+- ty_cwv_binding
+- ty_cwv_bits
+- ty_cwv_cell
+- ty_cwv_lane
+- ty_cwv_lane_node
+- ty_cwv_load
+- ty_cwv_load_arithmetic
+- ty_cwv_load_node
+- ty_cwv_load_origin
+- ty_cwv_opcode
+- ty_cwv_seed
+- ty_cwv_sensitive
+- ty_cwv_store
+- ty_cwv_store_node
+- ty_cwv_store_origin
+- ty_cwv_use
+- ty_cwv_value
+- ty_cwv_value_node
+- ty_dead_addr_bad
+- ty_dead_addr_function_bad
+- ty_dead_addr_live
+- ty_dead_addr_local
+- ty_dead_addr_mem
+- ty_dead_addr_plain
+- ty_dead_addr_replace
+- ty_dead_addr_safe
+- ty_dead_addr_seed
+- ty_dead_addr_segment
+- ty_dead_addr_shape
+- ty_dead_addr_store
+- ty_er_access
+- ty_er_bad
+- ty_er_check
+- ty_er_complete
+- ty_er_field
+- ty_er_form
+- ty_er_mixed
+- ty_er_node
+- ty_er_node_bad
+- ty_er_range
+- ty_er_read
+- ty_er_read_access
+- ty_er_read_node
+- ty_er_read_origin
+- ty_er_region
+- ty_er_rejected
+- ty_er_selected
+- ty_er_width
+- ty_fc_byte_view_text
+- ty_fc_unsigned_conversion
+- ty_flag_allowed
+- ty_flag_bad
+- ty_flag_bit_branch
+- ty_flag_byte
+- ty_flag_candidate
+- ty_flag_cond_branch
+- ty_flag_context
+- ty_flag_full_kill
+- ty_flag_in
+- ty_flag_kill
+- ty_flag_logic
+- ty_flag_mix
+- ty_flag_normalized_candidate
+- ty_flag_normalized_spill
+- ty_flag_private_byte
+- ty_flag_reload
+- ty_flag_shape
+- ty_flag_sp_allowed
+- ty_flag_spill
+- ty_flag_stack_end
+- ty_flag_stack_in
+- ty_flag_stack_kill
+- ty_flag_stack_layout_bad
+- ty_flag_stack_load_ok
+- ty_flag_stack_read
+- ty_flag_stack_slot
+- ty_flag_subparam
+- ty_flag_transfer
+- ty_graph_nonbool_return
+- ty_has_pair_result
+- ty_has_return_def
+- ty_has_skip
+- ty_has_storage
+- ty_hidden_slot
+- ty_io_result
+- ty_io_result_text
+- ty_is_borrow_text
+- ty_is_slice_text
+- ty_is_wide_text
+- ty_last_slot
+- ty_mem_has_index
+- ty_nonbool_return
+- ty_nonbyte_return
+- ty_op_bad
+- ty_op_binary_width
+- ty_op_candidate
+- ty_op_const
+- ty_op_enabled
+- ty_op_equality
+- ty_op_kind
+- ty_op_known
+- ty_op_lazy
+- ty_op_nonzero
+- ty_op_overlap
+- ty_op_pair
+- ty_op_payload_use
+- ty_op_slot
+- ty_op_state
+- ty_op_tag
+- ty_op_test
+- ty_op_test_node
+- ty_op_unclosed
+- ty_op_visit
+- ty_opc_bad
+- ty_opc_closed
+- ty_opc_finite
+- ty_opc_property
+- ty_opc_region
+- ty_opc_rejected
+- ty_opc_role
+- ty_opc_seed
+- ty_opc_shape
+- ty_opc_store
+- ty_opc_store_origin
+- ty_optional_text
+- ty_ot_bad
+- ty_ot_choices
+- ty_ot_compare
+- ty_ot_prefix
+- ty_ot_read
+- ty_ot_token
+- ty_pair_has_shape
+- ty_pair_never
+- ty_pair_result_bad
+- ty_pair_shape
+- ty_pair_text
+- ty_pair_vocab
+- ty_param_bool
+- ty_pbr_bad
+- ty_pbr_byte
+- ty_pbr_chain
+- ty_pbr_edge
+- ty_pbr_lane
+- ty_pbr_lea
+- ty_pbr_load
+- ty_pbr_member
+- ty_pbr_prefix
+- ty_pbr_result
+- ty_pbr_shift
+- ty_pbr_table
+- ty_pf_access
+- ty_pf_access_ok
+- ty_pf_bad
+- ty_pf_check
+- ty_pf_complete
+- ty_pf_field
+- ty_pf_mixed
+- ty_pf_node
+- ty_pf_node_bad
+- ty_pf_node_ok
+- ty_pf_range
+- ty_pf_read
+- ty_pf_region
+- ty_pf_rejected
+- ty_pf_selected
+- ty_pf_store
+- ty_pr_access
+- ty_pr_bad
+- ty_pr_complete
+- ty_pr_enabled
+- ty_pr_field
+- ty_pr_has_mutation
+- ty_pr_kind
+- ty_pr_member
+- ty_pr_mixed
+- ty_pr_node_kind
+- ty_pr_op
+- ty_pr_pair
+- ty_pr_range
+- ty_pr_read
+- ty_pr_read_inst
+- ty_pr_read_ok
+- ty_pr_readonly
+- ty_pr_region
+- ty_pr_rejected
+- ty_pr_ro_binary
+- ty_pr_seed
+- ty_pr_update
+- ty_pr_update_inst
+- ty_pr_update_ok
+- ty_pr_width
+- ty_primitive
+- ty_raw_param
+- ty_rax_def
+- ty_rax_unset
+- ty_rax_write
+- ty_rc_overlap
+- ty_reaching
+- ty_result_bool
+- ty_result_char
+- ty_ret_width
+- ty_return_need
+- ty_sa_allowed_key
+- ty_sa_bad
+- ty_sa_bound_next
+- ty_sa_cell
+- ty_sa_decl
+- ty_sa_element
+- ty_sa_has_body
+- ty_sa_has_decl
+- ty_sa_key
+- ty_sa_member
+- ty_sa_owned
+- ty_sa_read
+- ty_sa_rejected
+- ty_sa_role
+- ty_sa_scope
+- ty_sa_scope_body
+- ty_sa_seed
+- ty_sa_seq_bad
+- ty_sa_sequence
+- ty_sa_shape
+- ty_sa_tuple_at
+- ty_sa_tuple_bad
+- ty_sa_tuple_element
+- ty_sa_tuple_form
+- ty_sa_tuple_member
+- ty_sa_tuple_prefix
+- ty_sa_tuple_read
+- ty_sa_without
+- ty_sc_candidate
+- ty_sc_const
+- ty_sc_guard
+- ty_sc_is_const
+- ty_sc_return
+- ty_sc_tree
+- ty_sc_zero
+- ty_sd_arg
+- ty_sd_enabled
+- ty_sd_high
+- ty_sd_param
+- ty_sd_param_conflict
+- ty_sd_param_hint
+- ty_sd_result
+- ty_sd_result_node
+- ty_sd_width
+- ty_set
+- ty_skip_before
+- ty_skip_count
+- ty_slice_head
+- ty_slice_spelling
+- ty_slice_tail
+- ty_slice_vocab
+- ty_slot
+- ty_source_index
+- ty_sparse_overlap
+- ty_sparse_region
+- ty_st_bad
+- ty_st_binding
+- ty_st_binding_bad
+- ty_st_binding_good
+- ty_st_candidate_case
+- ty_st_cell_bad
+- ty_st_covered
+- ty_st_descriptor_error
+- ty_st_entry
+- ty_st_entry_good
+- ty_st_has_entry
+- ty_st_has_value
+- ty_st_overlap
+- ty_st_read
+- ty_st_read_bad
+- ty_st_seed
+- ty_st_store
+- ty_st_store_bad
+- ty_st_store_good
+- ty_st_text
+- ty_st_text_error
+- ty_st_value
+- ty_st_value_bad
+- ty_st_vocab
+- ty_stack_base
+- ty_stack_kill
+- ty_stack_operand
+- ty_stack_slot
+- ty_stack_store
+- ty_stf_cell_kind
+- ty_stf_key
+- ty_storage_conflict
+- ty_storage_overlap
+- ty_str_vocab
+- ty_sv_array
+- ty_sv_cell
+- ty_sv_load
+- ty_sv_read
+- ty_sv_seed
+- ty_sv_tuple
+- ty_sva_bad
+- ty_sva_has_operand
+- ty_sva_key
+- ty_sva_op
+- ty_sva_operand
+- ty_sva_projection
+- ty_sva_rejected
+- ty_sva_role
+- ty_sva_seed
+- ty_tc_length_branch
+- ty_tc_move
+- ty_text_ascii
+- ty_text_choices
+- ty_text_compare
+- ty_text_equality
+- ty_text_remaining
+- ty_text_string
+- ty_text_token
+- ty_tp_bad
+- ty_tp_bit
+- ty_tp_candidate
+- ty_tp_cond
+- ty_tp_const
+- ty_tp_constant_leaf
+- ty_tp_copy_leaf
+- ty_tp_edge_ok
+- ty_tp_graph
+- ty_tp_ok
+- ty_tp_path
+- ty_tp_payload
+- ty_tp_rejected
+- ty_tp_result
+- ty_tp_role
+- ty_tp_scalar
+- ty_tp_seed
+- ty_tp_structure_bad
+- ty_tp_structure_rejected
+- ty_tp_tag
+- ty_tp_tag_cond
+- ty_tp_value
+- ty_tp_witness
+- ty_tpf_context
+- ty_tpf_input
+- ty_tpf_predicate
+- ty_tpf_witness
+- ty_tw_allowed
+- ty_tw_bad
+- ty_tw_binary
+- ty_tw_bit
+- ty_tw_candidate
+- ty_tw_condition
+- ty_tw_const
+- ty_tw_dependency
+- ty_tw_derived
+- ty_tw_enabled
+- ty_tw_function
+- ty_tw_node_ok
+- ty_tw_overlap
+- ty_tw_pair
+- ty_tw_raw
+- ty_tw_rejected
+- ty_tw_slot
+- ty_tw_text
+- ty_tw_witness
+- ty_unit_epilogue
+- ty_unit_restore_reg
+- ty_unit_store_bad
+- ty_unit_store_predecessor
+- ty_unit_store_result
+- ty_unit_store_return
+- ty_unit_store_witness
+- ty_unit_tail
+- ty_unit_update_bad
+- ty_unit_update_entry
+- ty_unit_update_predecessor
+- ty_unit_update_result
+- ty_unit_update_return
+- ty_unit_update_witness
+- ty_unset_return
+- ty_used
+- ty_uw_branch
+- ty_uw_enabled
+- ty_uw_link
+- ty_uw_op
+- ty_uw_primitive
+- ty_uw_role
+- ty_uw_value
+- ty_wide_conflict
+- ty_wide_slot

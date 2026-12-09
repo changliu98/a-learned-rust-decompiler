@@ -1,0 +1,127 @@
+# Match all eight little-endian bytes to a decoded in-function target. No copied
+# address or training identity appears in the learned code.
+# Materialize requested byte addresses before touching the large data_byte table.
+# Keep the binary key on every lane; all eight bytes still belong to one slot.
+jt_byte_offset(0).
+
+jt_byte_offset(1).
+
+jt_byte_offset(2).
+
+jt_byte_offset(3).
+
+jt_byte_offset(4).
+
+jt_byte_offset(5).
+
+jt_byte_offset(6).
+
+jt_byte_offset(7).
+
+# Recover the bounded absolute-address form only. The guard and operand decode,
+# not the scanner's over-approximated target set, establish the index domain.
+jt_form(F,I,R,Base) :- asm_inst(F,I,_,_,"jmp"), capstone_operand_memory(I,0,0,0,Idx,8,Base), Idx != 0, asm_op_mem(I,0,8,Base,64), asm_mem_reg(I,0,"index",R,64,0), capstone_x86(I,"addr_size",8).
+
+jt_guard(F,I,C,B,R,Base,Max) :- jt_form(F,I,R,Base), asm_edge(F,C,"fallthrough",B), asm_inst(F,C,_,_,"cmp"), asm_op_reg(C,0,R,64,0), asm_op_imm(C,1,Max), Max >= 0, asm_inst(F,B,_,_,"ja"), asm_edge(F,B,"fallthrough",I), asm_edge(F,B,"jump",Out), Out != I.
+
+jt_bad_guard(F,I) :- jt_guard(F,I,_,B,_,_,_), asm_entry(F,B).
+
+jt_bad_guard(F,I) :- jt_form(F,I,_,_), asm_entry(F,I).
+
+jt_bad_guard(F,I) :- jt_form(F,I,_,_), asm_edge(F,I,K,_), K != "table".
+
+# The complete declared table lies in one initialized read-only byte span.
+jt_bound(F,I,R,Base,Max,Bin) :- jt_guard(F,I,_,_,R,Base,Max), not jt_bad_guard(F,I), capstone_entry(Bin,F), data_span(Bin,_,Lo,Size,false,true), Base >= Lo, Base + (Max + 1) * 8 <= Lo + Size.
+
+jt_slot(F,I,0,Base,Bin) :- jt_bound(F,I,_,Base,_,Bin).
+
+jt_slot(F,I,N + 1,Base + (N + 1) * 8,Bin) :- jt_slot(F,I,N,_,Bin), jt_bound(F,I,_,Base,Max,Bin), N < Max.
+
+jt_has_case(F,I,N) :- jt_case(F,I,N,_).
+
+jt_incomplete(F,I) :- jt_slot(F,I,N,_,_), not jt_has_case(F,I,N).
+
+# Detect cycles through dispatch independently of scalar recovery. A switch
+# inside a repeated region requires captured edge conditions.
+jt_reach(F,I,J) :- jt_bound(F,I,_,_,_,_), asm_edge(F,I,_,J).
+
+jt_reach(F,I,K) :- jt_reach(F,I,J), asm_edge(F,J,_,K), J != I.
+
+jt_cyclic(F,I) :- jt_reach(F,I,I).
+
+asm_jump_table(F,I,R,Max) :- jt_bound(F,I,R,_,Max,_), not jt_incomplete(F,I), not jt_cyclic(F,I).
+
+asm_jump_case(F,I,N,J) :- asm_jump_table(F,I,_,_), jt_case(F,I,N,J).
+
+asm_jump_repeated(F,I) :- asm_jump_table(F,I,_,_), jt_cyclic(F,I).
+
+jt_byte_request(F,I,N,Bin,L,A + L) :- jt_slot(F,I,N,A,Bin), jt_byte_offset(L).
+
+
+
+jt_target_bytes(F,I,J,band(T,255),band(lshr(T,8,64),255),band(lshr(T,16,64),255),band(lshr(T,24,64),255),band(lshr(T,32,64),255),band(lshr(T,40,64),255),band(lshr(T,48,64),255),band(lshr(T,56,64),255)) :- asm_edge(F,I,"table",J), asm_inst(F,J,T,_,_).
+
+jt_case(F,I,N,J) :- jt_target_bytes(F,I,J,B0,B1,B2,B3,B4,B5,B6,B7), jt_slot_byte(F,I,N,Bin,0,B0), jt_slot_byte(F,I,N,Bin,1,B1), jt_slot_byte(F,I,N,Bin,2,B2), jt_slot_byte(F,I,N,Bin,3,B3), jt_slot_byte(F,I,N,Bin,4,B4), jt_slot_byte(F,I,N,Bin,5,B5), jt_slot_byte(F,I,N,Bin,6,B6), jt_slot_byte(F,I,N,Bin,7,B7).
+
+asm_jump_table(F,I,R,Max) :- jt_bound(F,I,R,_,Max,_), not jt_incomplete(F,I), jt_cyclic(F,I).
+
+jt_bad_guard(F,I) :- jt_guard(F,I,_,B,_,_,_), asm_multi_predecessor(F,B).
+
+jt_bad_guard(F,I) :- jt_guard(F,I,_,_,_,_,_), asm_multi_predecessor(F,I).
+
+jt_slot_byte(F,I,N,Bin,L,V) :- jt_byte_request(F,I,N,Bin,L,At), jt_immutable_byte(F,I,At,V).
+
+# An unguarded byte-tag dispatch still has exact, independently readable arms.
+# A direct MOVZX to a 32-bit register bounds the full x86-64 index to 0..255.
+# Each credited arm must match all eight immutable bytes to its actual decoded
+# target. Other index values remain an explicit unresolved transfer downstream.
+jt_has_bound(F,I) :- jt_bound(F,I,_,_,_,_).
+
+jt_partial_domain(F,I,R,Base,Bin) :- jt_form(F,I,R,Base), asm_edge(F,P,"fallthrough",I), asm_inst(F,P,_,_,"movzx"), asm_op_reg(P,0,R,32,0), asm_op_mem(P,1,_,_,8), not asm_multi_predecessor(F,I), not asm_entry(F,I), capstone_entry(Bin,F), not jt_has_bound(F,I).
+
+jt_partial_slot(F,I,0,Base,Bin) :- jt_partial_domain(F,I,_,Base,Bin), data_span(Bin,_,Lo,Size,false,true), Base >= Lo, Base + 8 <= Lo + Size.
+
+jt_partial_slot(F,I,N + 1,Base + (N + 1) * 8,Bin) :- jt_partial_slot(F,I,N,_,Bin), jt_case(F,I,N,_), N < 255, jt_partial_domain(F,I,_,Base,Bin), data_span(Bin,_,Lo,Size,false,true), Base >= Lo, Base + (N + 2) * 8 <= Lo + Size.
+
+jt_slot(F,I,N,At,Bin) :- jt_partial_slot(F,I,N,At,Bin).
+
+asm_jump_table(F,I,R,255) :- jt_partial_domain(F,I,R,_,_), jt_case(F,I,0,_).
+
+asm_jump_partial(F,I) :- jt_partial_domain(F,I,_,_,_), jt_case(F,I,0,_).
+
+jt_reach(F,I,J) :- asm_jump_partial(F,I), asm_edge(F,I,_,J).
+
+# Register dispatch compares exact target-address bits from the preceding load.
+asm_jump_table(F,I,R,M) :- jtr_transfer(F,I,R,M).
+
+asm_jump_case(F,I,A,J) :- jtr_case(F,I,A,J).
+
+asm_jump_partial(F,I) :- jtr_transfer(F,I,_,_).
+
+# Individual targets need no exhaustive source discriminant proof. The native
+# decoded target and every readonly table byte still agree independently.
+jtd_existing(F,I) :- jt_bound(F,I,_,_,_,_), not jt_incomplete(F,I).
+
+jtd_existing(F,I) :- jt_partial_domain(F,I,_,_,_), jt_case(F,I,0,_).
+
+
+
+asm_jump_case(F,I,N,J) :- jtd_selected(F,I,_), jtd_case(F,I,N,J).
+
+asm_jump_partial(F,I) :- jtd_selected(F,I,_).
+
+asm_jump_repeated(F,I) :- jtd_selected(F,I,_), jt_cyclic(F,I).
+
+jtd_complete_selected(F,I,R,M) :- jtd_complete(F,I,R,M), not jtd_existing(F,I).
+
+jtd_complete_index(F,I,R) :- jtd_complete(F,I,R,_).
+
+jtd_selected(F,I,R) :- jtd_table(F,I,R), not jtd_existing(F,I), not jtd_complete_index(F,I,R).
+
+asm_jump_table(F,I,R,M) :- jtd_complete_selected(F,I,R,M).
+
+asm_jump_case(F,I,N,J) :- jtd_complete_selected(F,I,_,M), jtd_case(F,I,N,J), N <= M.
+
+jt_reach(F,I,J) :- jtd_complete_selected(F,I,_,_), asm_edge(F,I,_,J).
+
+asm_jump_repeated(F,I) :- jtd_complete_selected(F,I,_,_), jt_cyclic(F,I).

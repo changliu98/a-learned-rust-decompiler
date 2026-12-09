@@ -1,0 +1,15 @@
+control: fixpoint
+group: machine and control flow
+guideline: Identify members of nonempty directed cycles in the decoded, intrafunction
+  normal CFG and its independently recovered table edges. Compare decoded addresses
+  only to choose search roots; retain function and instruction identities for all
+  joins. No semantic or coverage claim is made.
+inputs:
+- asm_edge
+- asm_inst
+- asm_jump_case
+outputs:
+- cfg_cycle_member
+phase: compute
+role: analysis
+vocabulary: []

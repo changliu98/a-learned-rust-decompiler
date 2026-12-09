@@ -1,0 +1,222 @@
+control: imperative
+group: source type hypotheses
+guideline: Retain complete explicit root-enum tags and all variant/field identities,
+  layouts, tuple positions, named patterns, receiver mutability and a supported
+  declared interface. Result accepts the existing primitive/unit forms, including
+  exact std::io::Result<T> identities with primitive or unit T. Reject niche variants,
+  incomplete discriminants, overlaps, packed field accesses and unsupported generic
+  type spellings. No tag load, condition, payload access, callee or instruction
+  origin is inferred. A consumer must independently prove either a matching tag
+  guard dominates each payload access or that every variant has the same observed
+  field type and layout, and must audit every raw alias.
+implementation:
+  inputs:
+    declared_discriminant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: value
+      type: int
+    declared_field:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: field
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    - name: access
+      type: str
+    declared_impl:
+    - name: function
+      type: scalar
+    - name: kind
+      type: str
+    - name: header
+      type: str
+    declared_param:
+    - name: function
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_result:
+    - name: function
+      type: scalar
+    - name: type
+      type: scalar
+    - name: text
+      type: str
+    declared_tag:
+    - name: type
+      type: scalar
+    - name: offset
+      type: int
+    - name: size
+      type: int
+    declared_type:
+    - name: type
+      type: scalar
+    - name: kind
+      type: str
+    - name: name
+      type: str
+    - name: size
+      type: int
+    - name: align
+      type: int
+    declared_type_arg:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: argument
+      type: scalar
+    declared_variant:
+    - name: type
+      type: scalar
+    - name: index
+      type: int
+    - name: name
+      type: str
+    - name: payload
+      type: scalar
+  language: python
+  outputs:
+    dvp_record:
+    - name: function
+      type: scalar
+    - name: evidence
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Unpublished declaration-only evidence for variant-guarded place\
+    \ recovery.\n\nExplicit complete discriminants only; niche variants are intentionally\
+    \ absent.\nThese declarations do not prove a tag read, branch, payload access\
+    \ or call.\n\"\"\"\nimport re\n\nIDENT = r'[A-Za-z_][A-Za-z_0-9]*'\nPATH = IDENT\
+    \ + r'(?:::' + IDENT + r')*'\nLIFETIME = r\"'(?:_|[A-Za-z][A-Za-z_0-9]*)\"\n\
+    LIFETIMES = r'<\\s*' + LIFETIME + r'(?:\\s*,\\s*' + LIFETIME + r')*\\s*>'\n\
+    KEYWORDS = set('abstract as async await become box break const continue crate\
+    \ do dyn else enum extern false final fn for gen if impl in let loop macro match\
+    \ mod move mut override priv pub ref return self Self static struct super trait\
+    \ true try type typeof union unsafe unsized use virtual where while yield'.split())\n\
+    PRIMITIVES = {'bool': 1, 'u8': 1, 'i8': 1, 'u16': 2, 'i16': 2,\n           \
+    \   'u32': 4, 'i32': 4, 'char': 4, 'f32': 4, 'u64': 8,\n              'i64':\
+    \ 8, 'usize': 8, 'isize': 8, 'f64': 8}\n\n\ndef transform(snapshot, binary=None):\n\
+    \    output = {'dvp_record': []}\n    types = {r[0]: tuple(r[1:]) for r in snapshot.get('declared_type',\
+    \ ())}\n    def grouped(relation):\n        result = {}\n        for owner,\
+    \ *tail in snapshot.get(relation, ()):\n            result.setdefault(owner,\
+    \ []).append(tuple(tail))\n        return result\n    arguments = grouped('declared_type_arg')\n\
+    \    fields = grouped('declared_field')\n    variants = grouped('declared_variant')\n\
+    \    tags = grouped('declared_tag')\n    discriminants = grouped('declared_discriminant')\n\
+    \    implementations = grouped('declared_impl')\n    parameters = grouped('declared_param')\n\
+    \    results = grouped('declared_result')\n    def identifier(name):\n     \
+    \   if re.fullmatch(IDENT, name) is None or name in ('self', 'Self', 'super',\
+    \ 'crate'):\n            return None\n        return ('r#' if name in KEYWORDS\
+    \ else '') + name\n    def one_argument(node):\n        rows = arguments.get(node,\
+    \ ())\n        return rows[0][1] if len(rows) == 1 and rows[0][0] == 0 else\
+    \ None\n    def alignment(node):\n        kind, name, size, align = types.get(node,\
+    \ (None, None, -1, -1))\n        if kind in ('primitive', '()') and name ==\
+    \ '()' and size == 0 and not fields.get(node) and not arguments.get(node):\n\
+    \            return 1\n        return size if kind == 'primitive' and PRIMITIVES.get(name)\
+    \ == size else align\n    def simple(node):\n        ty = types.get(node)\n\
+    \        if ty is None:\n            return None\n        kind, name, size,\
+    \ align = ty\n        if kind == 'primitive' and PRIMITIVES.get(name) == size:\n\
+    \            return name\n        if kind in ('primitive', '()') and name ==\
+    \ '()' and size == 0 and not fields.get(node) and not arguments.get(node):\n\
+    \            return '()'\n        if kind in ('&[]', '&mut []') and (size, align)\
+    \ == (16, 8):\n            child = types.get(one_argument(node))\n         \
+    \   if child and child[:3] == ('primitive', 'u8', 1):\n                return\
+    \ '&[u8]' if kind == '&[]' else '&mut [u8]'\n        return None\n    def result_type(node):\n\
+    \        ty = types.get(node)\n        if ty is None:\n            return None\n\
+    \        if ty[0] == 'enum':\n            rows = sorted(arguments.get(node,\
+    \ ()))\n            if [i for i, _ in rows] == [0, 1]:\n                ok,\
+    \ error = simple(rows[0][1]), types.get(rows[1][1])\n                if (ok\
+    \ in set(PRIMITIVES) | {'()'} and error\n                        and error[:2]\
+    \ == ('struct', 'core::io::error::Error')\n                        and ty[1]\
+    \ == 'core::result::Result<' + ok + ', core::io::error::Error>'):\n        \
+    \            return '::std::io::Result<' + ok + '>'\n        return simple(node)\n\
+    \    for function, params in parameters.items():\n        params = sorted(params)\n\
+    \        if (not params or [r[0] for r in params] != list(range(len(params)))\n\
+    \                or len(implementations.get(function, ())) != 1 or len(results.get(function,\
+    \ ())) > 1):\n            continue\n        receiver = types.get(params[0][2])\n\
+    \        if receiver is None or receiver[0] not in ('&', '&mut') or receiver[2:]\
+    \ != (8, 8):\n            continue\n        root = one_argument(params[0][2])\n\
+    \        ty = types.get(root)\n        if (ty is None or ty[0] != 'enum' or\
+    \ root in arguments or min(ty[2:]) <= 0\n                or re.fullmatch(PATH,\
+    \ ty[1]) is None or len(tags.get(root, ())) != 1):\n            continue\n \
+    \       kind, header = implementations[function][0]\n        prefix = r'impl(?:\\\
+    s*' + LIFETIMES + r')?\\s+'\n        if kind == 'trait':\n            prefix\
+    \ += PATH + r'\\s+for\\s+'\n        elif kind != 'inherent':\n            continue\n\
+    \        match = re.fullmatch(prefix + '(' + IDENT + ')(' + LIFETIMES + ')?',\
+    \ header.strip())\n        if match is None or ty[1].split('::')[-1] != match[1]\
+    \ or identifier(match[1]) != match[1]:\n            continue\n        lifetime_count\
+    \ = len(re.findall(LIFETIME, match[2] or ''))\n        spelling = match[1] +\
+    \ ('<' + ', '.join([\"'_\"] * lifetime_count) + '>' if lifetime_count else '')\n\
+    \        tail = [simple(p[2]) for p in params[1:]]\n        result = result_type(results[function][0][0])\
+    \ if results.get(function) else '()'\n        if any(t is None for t in tail)\
+    \ or result is None:\n            continue\n        tag_offset, tag_size = tags[root][0]\n\
+    \        vr, dr = sorted(variants.get(root, ())), sorted(discriminants.get(root,\
+    \ ()))\n        if (not vr or [r[0] for r in vr] != list(range(len(vr)))\n \
+    \               or [r[0] for r in dr] != [r[0] for r in vr] or len({r[1] for\
+    \ r in dr}) != len(dr)\n                or tag_size not in (1, 2, 4, 8) or not\
+    \ 0 <= tag_offset < tag_offset + tag_size <= ty[2]\n                or any(not\
+    \ 0 <= r[1] < 1 << (8 * tag_size) for r in dr)):\n            continue\n   \
+    \     rows = ['declared-variant-places-v1', 'spelling\\t' + spelling,\n    \
+    \            'receiver\\t' + receiver[0], 'result\\t' + result,\n          \
+    \      'layout\\t' + str(ty[2]) + '\\t' + str(ty[3]),\n                'tag\\\
+    t' + str(tag_offset) + '\\t' + str(tag_size)]\n        rows += ['parameter\\\
+    t' + t for t in tail]\n        valid = True\n        for (index, name, payload),\
+    \ (_, value) in zip(vr, dr):\n            name = identifier(name)\n        \
+    \    payload_ty = types.get(payload)\n            fs = sorted(fields.get(payload,\
+    \ ()))\n            if (name is None or payload != 0 and (payload_ty is None\
+    \ or payload_ty[0] != 'variant' or payload_ty[2:] != ty[2:])\n             \
+    \       or [f[0] for f in fs] != list(range(len(fs)))):\n                valid\
+    \ = False\n                break\n            tuple_fields = bool(fs) and all(f[1]\
+    \ == '__' + str(f[0]) for f in fs)\n            named_fields = bool(fs) and\
+    \ all(identifier(f[1]) is not None and re.fullmatch(r'__[0-9]+', f[1]) is None\
+    \ for f in fs)\n            if fs and not (tuple_fields or named_fields):\n\
+    \                valid = False\n                break\n            rows.append('\\\
+    t'.join(['variant', str(index), name, str(value),\n                        \
+    \           'tuple' if tuple_fields else 'named' if named_fields else 'unit',\
+    \ str(len(fs))]))\n            occupied = [(tag_offset, tag_offset + tag_size)]\n\
+    \            for ordinal, field, node, offset, size, access in fs:\n       \
+    \         ft, align = types.get(node), alignment(node)\n                if (ft\
+    \ is None or size != ft[2] or size < 0 or align <= 0 or ty[3] < align\n    \
+    \                    or offset % align or not 0 <= offset <= offset + size <=\
+    \ ty[2]):\n                    valid = False\n                    break\n  \
+    \              if size:\n                    occupied.append((offset, offset\
+    \ + size))\n                cells = ['field', str(index), str(ordinal), str(ordinal)\
+    \ if tuple_fields else identifier(field),\n                         ft[0], ft[1],\
+    \ str(offset), str(size), str(align)]\n                if any('\\n' in c or\
+    \ '\\t' in c for c in cells):\n                    valid = False\n         \
+    \           break\n                rows.append('\\t'.join(cells))\n        \
+    \    occupied.sort()\n            if any(a[1] > b[0] for a, b in zip(occupied,\
+    \ occupied[1:])):\n                valid = False\n            if not valid:\n\
+    \                break\n        if valid:\n            output['dvp_record'].append((function,\
+    \ '\\n'.join(rows)))\n    return output\n"
+inputs:
+- declared_discriminant
+- declared_field
+- declared_impl
+- declared_param
+- declared_result
+- declared_tag
+- declared_type
+- declared_type_arg
+- declared_variant
+outputs:
+- dvp_record
+phase: compute
+role: analysis
+vocabulary: []

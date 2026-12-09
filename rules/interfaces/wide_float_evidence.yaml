@@ -1,0 +1,185 @@
+control: imperative
+group: memory, ABI and types
+guideline: Trace complete unsigned-wide call observations through all ordinary predecessor
+  origins, full64 MOVs and certified stack reloads. Preserve all unknowns, partial-write
+  and volatile-call clobbers; non-ABI transfers decline. Unique adjacent low/high
+  incoming words support the existing u128 prior with nominal/independent-word ambiguity
+  retained. Require the exact observed entry/end to have a matching readonly-call
+  proof before deriving a source input prior; an initial mutable link word alone
+  no longer selects a signature. Callee-body observation now belongs to wide_float_calls,
+  before stack_origin; this origin stage makes no new effect or coverage claims.
+implementation:
+  inputs:
+    asm_entry:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_op_reg:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: low_bit
+      type: int
+    asm_ordinary_edge:
+    - name: function
+      type: scalar
+    - name: from
+      type: scalar
+    - name: kind
+      type: str
+    - name: to
+      type: scalar
+    asm_ordinary_reachable:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    asm_stack_reload_origin:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: destination
+      type: str
+    - name: incoming
+      type: str
+    asm_target:
+    - name: function
+      type: scalar
+    asm_write:
+    - name: instruction
+      type: scalar
+    - name: register
+      type: str
+    - name: width
+      type: int
+    - name: low_bit
+      type: int
+    wf_readonly_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: protection
+      type: str
+    wf_u128_float_call:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: entry
+      type: int
+    - name: end
+      type: int
+    - name: low
+      type: str
+    - name: high
+      type: str
+    - name: linkage
+      type: str
+  language: python
+  outputs:
+    wf_input_pair:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: slot
+      type: int
+    - name: low
+      type: str
+    - name: high
+      type: str
+    - name: type
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Unsigned wide input priors from a complete stripped conversion\
+    \ body.\n\nThe helper's normalized operation is uint128 -> binary64, nearest-even.\
+    \ Its\naddress only locates evidence. A writable linkage cell is an initial-image\n\
+    observation, not a constant-call or memory-effect summary. No call is replaced\n\
+    and no context instruction contributes target coverage.\n\"\"\"\nABI = ('rdi',\
+    \ 'rsi', 'rdx', 'rcx', 'r8', 'r9')\nVOLATILE = set(ABI) | {'rax', 'r10', 'r11'}\n\
+    REGS = ('rax', 'rbx', 'rcx', 'rdx', 'rsi', 'rdi', 'rbp', 'rsp',\n        'r8',\
+    \ 'r9', 'r10', 'r11', 'r12', 'r13', 'r14', 'r15')\n# Capstone register-access\
+    \ rows do not describe effects in the destination\n# environment. In particular,\
+    \ observed SYSCALL rows have no GPR writes.\nNON_ABI = frozenset(('syscall',\
+    \ 'sysenter', 'sysret', 'sysexit', 'int',\n                     'int1', 'iret',\
+    \ 'iretd', 'iretq', 'xbegin', 'xend', 'xabort'))\n\nclass Decline(Exception):\n\
+    \    pass\n\ndef need(condition, message):\n    if not condition:\n        raise\
+    \ Decline(message)\n\ndef exact_origins(snapshot, function, sites):\n    \"\"\
+    \"Demanded full-word copies, retaining every predecessor and unknown.\"\"\"\n\
+    \    instructions={i:m for f,i,_,_,m in snapshot['asm_inst'] if f==function}\n\
+    \    entries={i for f,i in snapshot['asm_entry'] if f==function}\n    reachable={i\
+    \ for f,i in snapshot['asm_ordinary_reachable'] if f==function}\n    predecessors={}\n\
+    \    for f,i,_,j in snapshot['asm_ordinary_edge']:\n        if f==function and\
+    \ i in reachable and j in reachable:\n            predecessors.setdefault(j,set()).add(i)\n\
+    \    writes={}\n    for i,r,_,_ in snapshot['asm_write']:\n        if i in instructions:writes.setdefault(i,set()).add(r)\n\
+    \    operands={}\n    for i,p,r,w,l in snapshot['asm_op_reg']:\n        operands.setdefault((i,p),set()).add((r,w,l))\n\
+    \    reloads={}\n    for f,i,r,a in snapshot['asm_stack_reload_origin']:\n \
+    \       if f==function:reloads.setdefault((i,r),set()).add(a)\n    def transfer(i,r):\n\
+    \        values=reloads.get((i,r),set())\n        if values:return 'constant',values\n\
+    \        if instructions[i]=='call' and r in VOLATILE:return 'constant',{'?'}\n\
+    \        dst=operands.get((i,0),set());src=operands.get((i,1),set())\n     \
+    \   if instructions[i]=='mov' and dst=={(r,64,0)} and len(src)==1:\n       \
+    \     q,w,l=next(iter(src))\n            if w==64 and l==0 and q in REGS:return\
+    \ 'input',q\n        if r in writes.get(i,set()):return 'constant',{'?'}\n \
+    \       return 'input',r\n    demand=set(sites);pending=list(sites);dependencies={};constants={}\n\
+    \    while pending:\n        key=pending.pop();i,r=key;deps=set();known=set()\n\
+    \        if i in entries:known.add(r if r in ABI else '?')\n        if i not\
+    \ in reachable:known.add('?')\n        for p in predecessors.get(i,()):\n  \
+    \          kind,value=transfer(p,r)\n            if kind=='constant':known.update(value)\n\
+    \            else:deps.add((p,value))\n        if not deps and not known:known.add('?')\n\
+    \        dependencies[key]=deps;constants[key]=known\n        for child in deps-demand:demand.add(child);pending.append(child)\n\
+    \    values={key:set(v) for key,v in constants.items()}\n    changed=True\n\
+    \    while changed:\n        changed=False\n        for key,deps in dependencies.items():\n\
+    \            update=set().union(*(values[d] for d in deps)) if deps else set()\n\
+    \            if not update<=values[key]:values[key].update(update);changed=True\n\
+    \    return {key:values[key] for key in sites}\n\n\ndef transform(snapshot,binary=None):\n\
+    \    out={'wf_input_pair':[]}\n    for (f,) in snapshot['asm_target']:\n   \
+    \     if any(m in NON_ABI for ff,_,_,_,m in snapshot['asm_inst'] if ff==f):\n\
+    \            continue\n        proved={(ff,i,a,b) for ff,i,a,b,_ in snapshot['wf_readonly_call']}\n\
+    \        found=[(i,l,h) for ff,i,a,b,l,h,_ in snapshot['wf_u128_float_call']\
+    \ if ff==f and (ff,i,a,b) in proved]\n        sites={(i,r) for i,l,h in found\
+    \ for r in (l,h)}\n        values=exact_origins(snapshot,f,sites)\n        for\
+    \ i,l,h in found:\n            a,b=values[i,l],values[i,h]\n            if len(a)!=1\
+    \ or len(b)!=1:continue\n            low,high=next(iter(a)),next(iter(b))\n\
+    \            if low in ABI and high in ABI and ABI.index(high)==ABI.index(low)+1:\n\
+    \                out['wf_input_pair'].append((f,i,ABI.index(low),low,high,'u128'))\n\
+    \    return out\n"
+inputs:
+- asm_entry
+- asm_inst
+- asm_op_reg
+- asm_ordinary_edge
+- asm_ordinary_reachable
+- asm_stack_reload_origin
+- asm_target
+- asm_write
+- wf_readonly_call
+- wf_u128_float_call
+outputs:
+- wf_input_pair
+phase: compute
+role: analysis
+vocabulary: []

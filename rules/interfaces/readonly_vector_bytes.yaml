@@ -1,0 +1,143 @@
+control: imperative
+group: recovery candidates
+guideline: Read exact initialized readonly RIP-relative vector literals and scalar
+  SSE load/arithmetic/compare memory operands without loader relocations. Scalar
+  memory loads zero the high XMM lanes according to their decoded width; arithmetic/compare
+  consumers use only the exact low bytes. Preserve exact bytes and execution order;
+  infer no source object or ownership.
+implementation:
+  inputs:
+    asm_inst:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: address
+      type: int
+    - name: size
+      type: int
+    - name: mnemonic
+      type: str
+    asm_op_mem:
+    - name: instruction
+      type: scalar
+    - name: operand
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    - name: width
+      type: int
+    capstone_operand_memory:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: segment_id
+      type: int
+    - name: base_id
+      type: int
+    - name: index_id
+      type: int
+    - name: scale
+      type: int
+    - name: displacement
+      type: int
+    capstone_operand_memory_register:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: role
+      type: str
+    - name: register_id
+      type: int
+    - name: register
+      type: str
+    capstone_prefix:
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    capstone_x86:
+    - name: instruction
+      type: scalar
+    - name: field
+      type: str
+    - name: value
+      type: int
+  language: python
+  outputs:
+    ovc_literal_byte:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: position
+      type: int
+    - name: value
+      type: int
+    ovc_read_refusal:
+    - name: function
+      type: scalar
+    - name: instruction
+      type: scalar
+    - name: reason
+      type: str
+  protocol: rlcrafter.relations.v2
+  source: "\"\"\"Read exact immutable RIP literals; legacy scalar loads clear their\
+    \ upper lanes.\"\"\"\ndef transform(snapshot, binary=None):\n    out = {'ovc_literal_byte':\
+    \ [], 'ovc_read_refusal': []}\n    if binary is None:\n        return out\n\
+    \    memory = {(i,p):(seg,base,index,scale,disp)\n              for i,p,seg,base,index,scale,disp\
+    \ in snapshot['capstone_operand_memory']}\n    operand = {(i,p):(scale,disp,width)\
+    \ for i,p,scale,disp,width in snapshot['asm_op_mem']}\n    registers = {(i,p,role):r\
+    \ for i,p,role,number,r in snapshot['capstone_operand_memory_register']}\n \
+    \   x86 = {(i,k):v for i,k,v in snapshot['capstone_x86']}\n    prefixes = {(i,p):v\
+    \ for i,p,v in snapshot['capstone_prefix']}\n    opcodes = {'movups':(False,0),\
+    \ 'movaps':(True,0),\n               'movupd':(False,102), 'movapd':(True,102),\n\
+    \               'movdqu':(False,0), 'movdqa':(True,102),\n               'movsd':(False,0),\
+    \ 'movss':(False,0)}\n    for operation in ('add','sub','mul','div','ucomi','comi'):\n\
+    \        opcodes[operation+'sd'] = (False,102 if operation in ('ucomi','comi')\
+    \ else 0)\n        opcodes[operation+'ss'] = (False,0)\n    sections = relocations\
+    \ = None\n    for f,i,address,size,mnemonic in sorted(snapshot['asm_inst']):\n\
+    \        if mnemonic not in opcodes:\n            continue\n        aligned,p2\
+    \ = opcodes[mnemonic]\n        byte_count = 8 if mnemonic.endswith('sd') else\
+    \ 4 if mnemonic.endswith('ss') else 16\n        form = memory.get((i,1))\n \
+    \       if (form is None or form[0] != 0 or form[2] != 0 or form[3] != 1 or\n\
+    \                registers.get((i,1,'base')) != 'rip' or\n                operand.get((i,1))\
+    \ != (1,form[4],byte_count*8) or\n                x86.get((i,'op_count')) !=\
+    \ 2 or x86.get((i,'addr_size')) != 8 or\n                tuple(prefixes.get((i,p))\
+    \ for p in range(4)) != (0,0,p2,0)):\n            continue\n        base = address\
+    \ + size + form[4]\n        if aligned and base % 16:\n            out['ovc_read_refusal'].append((f,i,'aligned\
+    \ vector literal address is not 16-byte aligned'))\n            continue\n \
+    \       if sections is None:\n            sections = binary.query(operation='sections')['sections']\n\
+    \            relocations = binary.query(operation='relocations')['relocations']\n\
+    \        spans = [r for r in sections if r['kind'] != 8 and r['flags'] & 2 and\n\
+    \                 not r['flags'] & 1 and r['address'] <= base and\n        \
+    \         base + byte_count <= r['address'] + r['size']]\n        if len(spans)\
+    \ != 1:\n            out['ovc_read_refusal'].append((f,i,'vector literal is\
+    \ not uniquely initialized readonly data'))\n            continue\n        span\
+    \ = spans[0]\n        if any(span['address'] <= r['offset'] < span['address']\
+    \ + span['size']\n               for r in relocations):\n            out['ovc_read_refusal'].append((f,i,'vector\
+    \ literal section has loader relocations'))\n            continue\n        data\
+    \ = bytes.fromhex(binary.query(operation='read',address=base,size=byte_count)['bytes'])\n\
+    \        if len(data) != byte_count:\n            out['ovc_read_refusal'].append((f,i,'incomplete\
+    \ immutable vector byte reply'))\n            continue\n        data += bytes(16-byte_count)\n\
+    \        out['ovc_literal_byte'].extend((f,i,n,value) for n,value in enumerate(data))\n\
+    \    return out\n"
+inputs:
+- asm_inst
+- asm_op_mem
+- capstone_operand_memory
+- capstone_operand_memory_register
+- capstone_prefix
+- capstone_x86
+outputs:
+- ovc_literal_byte
+- ovc_read_refusal
+phase: compute
+role: analysis
+vocabulary: []

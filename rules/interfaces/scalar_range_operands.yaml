@@ -1,0 +1,54 @@
+control: fixpoint
+group: recovery candidates
+guideline: Join unambiguous known expression forms with their unique operands, and
+  distinguish a recovered slice length from a declared, coincident pointer-length
+  pair eligible for machine_borrowed_extent. These facts describe normal values
+  and preserve unresolved and cyclic dependencies.
+inputs:
+- declared_param
+- declared_type
+- declared_type_arg
+- rec_edge
+- rec_node
+- rec_unknown_node
+- rec_value
+- recovered_abi
+- recovered_param
+- scalar_unsigned_bound
+outputs:
+- machine_borrowed_extent
+- range_binary_operands
+- range_flag
+- range_immediate
+- range_parameter_limit
+- range_seed_width
+- range_select_operands
+- range_trunc_operand
+phase: compute
+role: analysis
+vocabulary:
+- mri_adjacent_abi
+- mri_attr
+- mri_attr_conflict
+- mri_attr_role
+- mri_binary_op
+- mri_boolean_op
+- mri_decl_argument_conflict
+- mri_decl_size
+- mri_decl_size_conflict
+- mri_edge_role
+- mri_isize_limit
+- mri_kind
+- mri_kind_conflict
+- mri_len
+- mri_node
+- mri_operand
+- mri_operand_conflict
+- mri_pair
+- mri_pair_conflict
+- mri_register_conflict
+- mri_slice_kind
+- mri_slice_spelling
+- mri_start_conflict
+- mri_type_conflict
+- mri_width
